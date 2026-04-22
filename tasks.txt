@@ -1,0 +1,8 @@
+- locations page
+- sort modals
+- refactor the code to oragnize it
+
+
+-- minor fixes
+- fix the global search bar
+- fix the vehicle status badges
