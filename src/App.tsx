@@ -7,6 +7,7 @@ import { ThemeProvider } from "next-themes";
 import { VerifiedAccounts } from "./pages/accounts/VerifiedAccounts";
 import { PendingAccounts } from "./pages/accounts/PendingAccounts";
 import { Articles } from "./pages/Articles";
+import { Index } from "./pages/Index";
 
 const queryClient = new QueryClient();
 
@@ -19,6 +20,10 @@ const App = () => (
         <BrowserRouter>
           <Routes>
             <Route
+              path="/"
+              element={<Index />}
+            />
+            <Route
               path="/account-management/confirmed"
               element={<VerifiedAccounts />}
             />
@@ -26,10 +31,7 @@ const App = () => (
               path="/account-management/pending"
               element={<PendingAccounts />}
             />
-            <Route
-              path="/articles"
-              element={<Articles />}
-            />
+            <Route path="/articles" element={<Articles />} />
           </Routes>
         </BrowserRouter>
       </TooltipProvider>

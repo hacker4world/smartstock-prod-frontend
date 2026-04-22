@@ -25,6 +25,13 @@ import {
   Power,
   FileSpreadsheet,
   Package,
+  Filter,
+  Layers,
+  TriangleAlert,
+  ListChecks,
+  ListRestart,
+  PackageCheck,
+  PackageX,
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -53,10 +60,66 @@ const navigationItems = [
   { title: "Articles", url: "/articles", icon: Box },
   { title: "Entrées", url: "/vehicles", icon: Warehouse },
   { title: "Sorties", url: "/vehicles", icon: Truck },
+  {
+    title: "Demandes d'Articles",
+    url: "/article-requests",
+    icon: Layers,
+    children: [
+      {
+        title: "Demandes en attentes",
+        url: "/article-requests/pending-requests",
+        icon: ListRestart,
+      },
+      {
+        title: "Demandes confirmés",
+        url: "/article-requests/confirmed-requests",
+        icon: ListChecks,
+      },
+    ],
+  },
+  {
+    title: "Retours d'Articles",
+    url: "/article-returns",
+    icon: TriangleAlert,
+    children: [
+      {
+        title: "Retours en attentes",
+        url: "/article-returns/pending-returns",
+        icon: PackageX,
+      },
+      {
+        title: "Retours confirmés",
+        url: "/article-returns/confirmed-returns",
+        icon: PackageCheck,
+      },
+    ],
+  },
   { title: "Chantiers", url: "/vehicles", icon: HardHat },
   { title: "Fournisseurs", url: "/vehicles", icon: FileSpreadsheet },
   { title: "Fabriquants", url: "/vehicles", icon: Factory },
   { title: "Dépots et Unités", url: "/vehicles", icon: Bolt },
+  {
+    title: "Classement Articles",
+    url: "/classement",
+    icon: Filter,
+    children: [
+      {
+        title: "Familles",
+        url: "/classement/families",
+        icon: ClipboardCheck,
+      },
+      {
+        title: "Sous Familles",
+        url: "/classement/sub-families",
+        icon: ClipboardCheck,
+      },
+      {
+        title: "Catégories",
+        url: "/classement/categories",
+        icon: ClipboardCheck,
+      },
+    ],
+  },
   { title: "Notifications", url: "/vehicles", icon: Bell },
   { title: "Se déconnecter", url: "/vehicles", icon: Power },
 ];
