@@ -37,6 +37,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
 import logo from "@/assets/logo.jfif";
+import { title } from "process";
 
 const navigationItems = [
   { title: "Tableau de bord", url: "/", icon: LayoutDashboard },
@@ -95,9 +96,17 @@ const navigationItems = [
     ],
   },
   { title: "Chantiers", url: "/vehicles", icon: HardHat },
-  { title: "Fournisseurs", url: "/vehicles", icon: FileSpreadsheet },
-  { title: "Fabriquants", url: "/vehicles", icon: Factory },
-  { title: "Dépots et Unités", url: "/vehicles", icon: Bolt },
+  { title: "Fournisseurs", url: "/suppliers", icon: FileSpreadsheet },
+  { title: "Fabricants", url: "/manufacturers", icon: Factory },
+  {
+    title: "Configuration",
+    url: "/config",
+    icon: Wrench,
+    children: [
+      { title: "Dépots", url: "/config/warehouses", icon: Bolt },
+      { title: "Unités", url: "/config/units", icon: Bolt },
+    ],
+  },
   {
     title: "Classement Articles",
     url: "/classement",

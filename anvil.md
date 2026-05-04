@@ -29,8 +29,26 @@ Contains router declaration and the main App component
 8. main.tsx :
 project entry point
 
-### Archiecture :
+### Pages Archiecture :
 Each component or page will have its own dedicated custom hook, that hook contains all the logic of the component,
-The hook will use a function from the /services directory to execute api requests
+The hook will use functions from the /services directory to execute api requests
 
 Each component that involves api operations handles all errors by using the "StatusBanner" component and must handle loading times by disabling buttons and showing a spinner
+
+Each page has :
+- A table used to list entities related to the page with pagination (with the exception of Dépots et Unités page which displays everything in one go)
+- Uses a modal with a form to create the entity
+- Uses a modal to update/show all details of the entity with a switch on to toggle the possiblity of modifying data on or off
+- Uses a modal to filter the entities, the modal contains a form with all possible filtering options, once submitted the modal disappears and filtering occurs (a statusbanner will be showed above the table to indicate that the list is filtered, with a reset button)
+- Uses the confirm-delete modal when clicking on the delete action button in the table, once confirmed, the modal disappears and the entity is deleted and cleared from the list
+- Has a search bar to search for entities
+- Some pages also contain stat cards that shows the number of entities from each category, and some does not
+
+
+### Modal architecture :
+Each modal will contain a form validated by a zod schema and its own hook to handle all business logic and state
+All models handle errors as follows :
+- input format errors will be displayed by zod
+- api errors will be displayed using the status banner component
+All modals handle the loading state by showing a spinner on the submit button and disabling other buttons
+Once a request is successful (ex creation, modification), the modal closes and displays a toast indicating the operation is successful.

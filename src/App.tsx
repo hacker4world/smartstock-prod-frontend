@@ -8,6 +8,12 @@ import { VerifiedAccounts } from "./pages/accounts/VerifiedAccounts";
 import { PendingAccounts } from "./pages/accounts/PendingAccounts";
 import { Articles } from "./pages/Articles";
 import { Index } from "./pages/Index";
+import { Suppliers } from "./pages/Suppliers";
+import { Manufacturers } from "./pages/Manufacturers";
+import { Warehouses } from "./pages/config/Warehouses";
+import { Units } from "./pages/config/Unit";
+import { Login } from "./pages/Login";
+import { Signup } from "./pages/Signup";
 
 const queryClient = new QueryClient();
 
@@ -19,10 +25,9 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <Routes>
-            <Route
-              path="/"
-              element={<Index />}
-            />
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
+            <Route path="/" element={<Index />} />
             <Route
               path="/account-management/confirmed"
               element={<VerifiedAccounts />}
@@ -32,6 +37,10 @@ const App = () => (
               element={<PendingAccounts />}
             />
             <Route path="/articles" element={<Articles />} />
+            <Route path="/suppliers" element={<Suppliers />} />
+            <Route path="/manufacturers" element={<Manufacturers />} />
+            <Route path="/config/warehouses" element={<Warehouses />} />
+            <Route path="/config/units" element={<Units />} />
           </Routes>
         </BrowserRouter>
       </TooltipProvider>
