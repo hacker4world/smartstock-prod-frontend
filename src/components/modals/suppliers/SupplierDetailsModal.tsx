@@ -10,10 +10,20 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { SupplierModel } from "@/models/Supplier.model";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { StatusBanner } from "@/components/reusables/status-banner";
+import type { SupplierModel } from "@/models/Supplier.model";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
-import { IdCard, List, User, Phone, UserRoundPen } from "lucide-react";
+import { useEffect, useState } from "react";
+import { IdCard, List, User, Phone, UserRoundPen, Loader2 } from "lucide-react";
+import { useUpdateSupplier } from "@/hooks/suppliers/updateSupplier.hook";
 
 interface SupplierDetailsModalProps {
   open: boolean;
@@ -28,8 +38,64 @@ export function SupplierDetailsModal({
 }: SupplierDetailsModalProps) {
   const [isEditMode, setIsEditMode] = useState(false);
 
+  // Fallback default so the hook is always called (rules of hooks)
+  const safeSupplier: SupplierModel = supplier ?? {
+    id: 0,
+    name: "",
+    contact: "",
+    createdAt: "",
+    updatedAt: "",
+  };
+
+  const {
+    form,
+    isLoading,
+    error,
+    onSubmit,
+    reset: resetHook,
+    setError,
+  } = useUpdateSupplier(safeSupplier, () => {
+    resetHook();
+    setIsEditMode(false);
+    onOpenChange(false);
+  });
+
+  // Reset form and state when modal opens with a supplier or supplier changes
+  useEffect(() => {
+    if (open && supplier) {
+      form.reset({
+        name: supplier.name,
+        contact: supplier.contact,
+      });
+      setError(null);
+      setIsEditMode(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, supplier]);
+
+  // Intercept close to also reset form state
+  const handleOpenChange = (newOpen: boolean) => {
+    if (!newOpen) {
+      resetHook();
+      setIsEditMode(false);
+    }
+    onOpenChange(newOpen);
+  };
+
+  // Toggle edit mode: reset form to supplier's current data when entering edit
+  const handleEditModeChange = (editMode: boolean) => {
+    setIsEditMode(editMode);
+    if (editMode && supplier) {
+      form.reset({
+        name: supplier.name,
+        contact: supplier.contact,
+      });
+      setError(null);
+    }
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-xl">{supplier?.name}</DialogTitle>
@@ -48,7 +114,7 @@ export function SupplierDetailsModal({
             <Switch
               id="edit-mode"
               checked={isEditMode}
-              onCheckedChange={setIsEditMode}
+              onCheckedChange={handleEditModeChange}
               className="data-[state=checked]:bg-primary"
             />
             <Label
@@ -83,32 +149,93 @@ export function SupplierDetailsModal({
           </TabsList>
 
           <TabsContent value="informations" className="space-y-4 mt-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="name" className="flex items-center gap-2">
-                  <User className="h-3.5 w-3.5 text-muted-foreground" />
-                  Nom :
-                </Label>
-                <Input
-                  id="name"
-                  value={supplier?.name}
-                  disabled={!isEditMode}
-                  className={!isEditMode ? "bg-muted/50" : ""}
-                />
+            {isEditMode ? (
+              <Form {...form}>
+                <form
+                  id="update-supplier-form"
+                  onSubmit={form.handleSubmit(onSubmit)}
+                  className="space-y-4"
+                >
+                  {error && (
+                    <StatusBanner
+                      variant="danger"
+                      title="Erreur"
+                      description={error}
+                    />
+                  )}
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center gap-2">
+                            <User className="h-3.5 w-3.5 text-muted-foreground" />
+                            Nom :
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="Nom du fournisseur"
+                              disabled={isLoading}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="contact"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center gap-2">
+                            <Phone className="h-3.5 w-3.5 text-muted-foreground" />
+                            Contact :
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="Contact du fournisseur"
+                              disabled={isLoading}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </form>
+              </Form>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name" className="flex items-center gap-2">
+                    <User className="h-3.5 w-3.5 text-muted-foreground" />
+                    Nom :
+                  </Label>
+                  <Input
+                    id="name"
+                    value={supplier?.name}
+                    disabled
+                    className="bg-muted/50"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="contact" className="flex items-center gap-2">
+                    <Phone className="h-3.5 w-3.5 text-muted-foreground" />
+                    Contact :
+                  </Label>
+                  <Input
+                    id="contact"
+                    value={supplier?.contact}
+                    disabled
+                    className="bg-muted/50"
+                  />
+                </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="contact" className="flex items-center gap-2">
-                  <Phone className="h-3.5 w-3.5 text-muted-foreground" />
-                  Contact :
-                </Label>
-                <Input
-                  id="contact"
-                  value={supplier?.contact}
-                  disabled={!isEditMode}
-                  className={!isEditMode ? "bg-muted/50" : ""}
-                />
-              </div>
-            </div>
+            )}
           </TabsContent>
 
           <TabsContent value="history" className="space-y-4 mt-4">
@@ -124,12 +251,29 @@ export function SupplierDetailsModal({
         </Tabs>
 
         <DialogFooter className="mt-6">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              resetHook();
+              setIsEditMode(false);
+              onOpenChange(false);
+            }}
+            disabled={isLoading}
+          >
             Fermer
           </Button>
           {isEditMode && (
-            <Button>
-              <UserRoundPen className="h-4 w-4 mr-2" />
+            <Button
+              type="submit"
+              form="update-supplier-form"
+              disabled={isLoading}
+              className="gap-2"
+            >
+              {isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <UserRoundPen className="h-4 w-4" />
+              )}
               Modifier le fournisseur
             </Button>
           )}

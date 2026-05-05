@@ -6,7 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import { VerifiedAccounts } from "./pages/accounts/VerifiedAccounts";
 import { PendingAccounts } from "./pages/accounts/PendingAccounts";
-import { Articles } from "./pages/Articles";
+import { Products } from "./pages/Articles";
 import { Index } from "./pages/Index";
 import { Suppliers } from "./pages/Suppliers";
 import { Manufacturers } from "./pages/Manufacturers";
@@ -14,6 +14,10 @@ import { Warehouses } from "./pages/config/Warehouses";
 import { Units } from "./pages/config/Unit";
 import { Login } from "./pages/Login";
 import { Signup } from "./pages/Signup";
+import { Families } from "./pages/classement/Families";
+import { Subfamilies } from "./pages/classement/Subfamilies";
+import { Categories } from "./pages/classement/Categories";
+import { Sites } from "./pages/Sites";
 
 const queryClient = new QueryClient();
 
@@ -36,11 +40,15 @@ const App = () => (
               path="/account-management/pending"
               element={<PendingAccounts />}
             />
-            <Route path="/articles" element={<Articles />} />
+            <Route path="/products" element={<Products />} />
             <Route path="/suppliers" element={<Suppliers />} />
             <Route path="/manufacturers" element={<Manufacturers />} />
             <Route path="/config/warehouses" element={<Warehouses />} />
             <Route path="/config/units" element={<Units />} />
+            <Route path="/classement/families" element={<Families />} />
+            <Route path="/classement/subfamilies" element={<Subfamilies />} />
+            <Route path="/classement/categories" element={<Categories />} />
+            <Route path="/sites" element={<Sites />} />
           </Routes>
         </BrowserRouter>
       </TooltipProvider>

@@ -11,14 +11,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { StatusBanner } from "@/components/reusables/status-banner";
 import {
   Filter,
+  Loader2,
   RotateCcw,
   User,
   MapPin,
   ListFilter,
   Phone,
 } from "lucide-react";
+import { useFilterManufacturersModal } from "@/hooks/manufacturers/useFilterManufacturersModal";
 
 interface FilterManufacturersModalProps {
   open: boolean;
@@ -29,6 +32,18 @@ export function FilterManufacturersModal({
   open,
   onOpenChange,
 }: FilterManufacturersModalProps) {
+  const {
+    contactInput,
+    setContactInput,
+    addressInput,
+    setAddressInput,
+    isLoading,
+    error,
+    handleApply,
+    handleReset,
+    clearError,
+  } = useFilterManufacturersModal(() => onOpenChange(false));
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
@@ -42,6 +57,13 @@ export function FilterManufacturersModal({
             fabricants.
           </DialogDescription>
         </DialogHeader>
+
+        {/* Error banner */}
+        {error && (
+          <div className="mb-2">
+            <StatusBanner variant="danger" title="Erreur" description={error} />
+          </div>
+        )}
 
         <Tabs defaultValue="basic" className="w-full">
           <TabsList className="grid w-full grid-cols-2">
@@ -63,14 +85,30 @@ export function FilterManufacturersModal({
                   <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
                   Adresse :
                 </Label>
-                <Input id="address" placeholder="Rechercher par adresse" />
+                <Input
+                  id="address"
+                  placeholder="Rechercher par adresse"
+                  value={addressInput}
+                  onChange={(e) => {
+                    setAddressInput(e.target.value);
+                    if (error) clearError();
+                  }}
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="contact" className="flex items-center gap-2">
                   <Phone className="h-3.5 w-3.5 text-muted-foreground" />
                   Contact :
                 </Label>
-                <Input id="contact" placeholder="Rechercher par contact" />
+                <Input
+                  id="contact"
+                  placeholder="Rechercher par contact"
+                  value={contactInput}
+                  onChange={(e) => {
+                    setContactInput(e.target.value);
+                    if (error) clearError();
+                  }}
+                />
               </div>
             </div>
           </TabsContent>
@@ -86,12 +124,25 @@ export function FilterManufacturersModal({
         <Separator className="my-4" />
 
         <DialogFooter className="flex-row justify-between sm:justify-between">
-          <Button variant="outline" className="gap-2">
-            <RotateCcw className="h-4 w-4" />
+          <Button
+            variant="outline"
+            className="gap-2"
+            onClick={handleReset}
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RotateCcw className="h-4 w-4" />
+            )}
             Réinitialiser
           </Button>
-          <Button className="gap-2">
-            <Filter className="h-4 w-4" />
+          <Button className="gap-2" onClick={handleApply} disabled={isLoading}>
+            {isLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Filter className="h-4 w-4" />
+            )}
             Appliquer les filtres
           </Button>
         </DialogFooter>

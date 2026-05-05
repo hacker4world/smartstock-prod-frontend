@@ -15,19 +15,9 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { StatusBanner } from "@/components/reusables/status-banner";
+import { useCreateManufacturer } from "@/hooks/manufacturers/createManufacturer.hook";
 import { Loader2, Plus, User, MapPin, Phone } from "lucide-react";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-
-const createManufacturerSchema = z.object({
-  name: z.string().min(1, "Le nom est requis"),
-  address: z.string().min(1, "L'adresse est requise"),
-  contact: z.string().min(1, "Le contact est requis"),
-});
-
-type CreateManufacturerFormData = z.infer<typeof createManufacturerSchema>;
 
 interface CreateManufacturerModalProps {
   open: boolean;
@@ -38,30 +28,19 @@ export function CreateManufacturerModal({
   open,
   onOpenChange,
 }: CreateManufacturerModalProps) {
-  const [isLoading, setIsLoading] = useState(false);
-
-  const form = useForm<CreateManufacturerFormData>({
-    resolver: zodResolver(createManufacturerSchema),
-    defaultValues: {
-      name: "",
-      address: "",
-      contact: "",
-    },
-  });
-
-  const onSubmit = async (_data: CreateManufacturerFormData) => {
-    setIsLoading(true);
-    // API call will be added later
-    setTimeout(() => {
-      setIsLoading(false);
-      onOpenChange(false);
-      form.reset();
-    }, 500);
-  };
+  const { form, isLoading, error, onSubmit, reset } = useCreateManufacturer(
+    () => onOpenChange(false),
+  );
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+    <Dialog
+      open={open}
+      onOpenChange={(newOpen) => {
+        if (!newOpen) reset();
+        onOpenChange(newOpen);
+      }}
+    >
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
             <Plus className="h-5 w-5" />
@@ -71,6 +50,14 @@ export function CreateManufacturerModal({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            {error && (
+              <StatusBanner
+                variant="danger"
+                title="Erreur"
+                description={error}
+              />
+            )}
+
             <div className="space-y-4">
               <FormField
                 control={form.control}
@@ -113,6 +100,7 @@ export function CreateManufacturerModal({
                   </FormItem>
                 )}
               />
+
               <FormField
                 control={form.control}
                 name="contact"
@@ -139,7 +127,10 @@ export function CreateManufacturerModal({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => onOpenChange(false)}
+                onClick={() => {
+                  reset();
+                  onOpenChange(false);
+                }}
                 disabled={isLoading}
               >
                 Annuler

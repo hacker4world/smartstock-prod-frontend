@@ -64,7 +64,7 @@ export const VerifiedAccounts = () => {
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
         <StatCard
           title="Administrateurs"
           value={"3"}
@@ -73,7 +73,6 @@ export const VerifiedAccounts = () => {
         />
         <StatCard title="Magaziniers" value={"3"} icon={Warehouse} delay={0} />
         <StatCard title="Responsables" value={"3"} icon={HardHat} delay={0} />
-        <StatCard title="Non confirmés" value={"3"} icon={UserX} delay={0} />
       </div>
 
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center justify-between">

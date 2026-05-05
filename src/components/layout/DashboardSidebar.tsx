@@ -58,7 +58,7 @@ const navigationItems = [
       },
     ],
   },
-  { title: "Articles", url: "/articles", icon: Box },
+  { title: "Produits", url: "/products", icon: Box },
   { title: "Entrées", url: "/vehicles", icon: Warehouse },
   { title: "Sorties", url: "/vehicles", icon: Truck },
   {
@@ -95,7 +95,7 @@ const navigationItems = [
       },
     ],
   },
-  { title: "Chantiers", url: "/vehicles", icon: HardHat },
+  { title: "Chantiers", url: "/sites", icon: HardHat },
   { title: "Fournisseurs", url: "/suppliers", icon: FileSpreadsheet },
   { title: "Fabricants", url: "/manufacturers", icon: Factory },
   {
@@ -119,7 +119,7 @@ const navigationItems = [
       },
       {
         title: "Sous Familles",
-        url: "/classement/sub-families",
+        url: "/classement/subfamilies",
         icon: ClipboardCheck,
       },
       {
