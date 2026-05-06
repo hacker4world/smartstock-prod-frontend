@@ -5,15 +5,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { StatusBanner } from "@/components/reusables/status-banner";
 import { UnitModel } from "@/models/Unit.model";
+import { useUpdateUnit } from "@/hooks/units/updateUnit.hook";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
-import { IdCard, List, Ruler, UserRoundPen } from "lucide-react";
+import { useEffect, useState } from "react";
+import { IdCard, List, Ruler, UserRoundPen, Loader2 } from "lucide-react";
 
 interface UnitDetailsModalProps {
   open: boolean;
@@ -28,8 +38,59 @@ export function UnitDetailsModal({
 }: UnitDetailsModalProps) {
   const [isEditMode, setIsEditMode] = useState(false);
 
+  // Fallback default so the hook is always called (rules of hooks)
+  const safeUnit: UnitModel = unit ?? {
+    id: 0,
+    name: "",
+  };
+
+  const {
+    form,
+    isLoading,
+    error,
+    onSubmit,
+    reset: resetForm,
+    setError,
+  } = useUpdateUnit(safeUnit, () => {
+    resetForm();
+    setIsEditMode(false);
+    onOpenChange(false);
+  });
+
+  // Reset the form and edit mode when the modal opens with a new unit
+  useEffect(() => {
+    if (open && unit) {
+      form.reset({
+        name: unit.name,
+      });
+      setError(null);
+      setIsEditMode(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, unit]);
+
+  // Intercept close to also reset form and edit mode
+  const handleOpenChange = (newOpen: boolean) => {
+    if (!newOpen) {
+      resetForm();
+      setIsEditMode(false);
+    }
+    onOpenChange(newOpen);
+  };
+
+  // Toggle edit mode: reset form to unit's current data when entering edit
+  const handleEditModeChange = (editMode: boolean) => {
+    setIsEditMode(editMode);
+    if (editMode && unit) {
+      form.reset({
+        name: unit.name,
+      });
+      setError(null);
+    }
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-xl">{unit?.name}</DialogTitle>
@@ -38,7 +99,7 @@ export function UnitDetailsModal({
         {/* Edit Mode Toggle */}
         <div
           className={cn(
-            "rounded-lg px-4 py-3 flex items-center justify-between border transition-colors",
+            "rounded-lg px-4 py-3 flex items-center justify-between border transition-colors mb-6",
             isEditMode
               ? "bg-primary/5 border-primary/20"
               : "bg-muted/50 border-border",
@@ -48,7 +109,7 @@ export function UnitDetailsModal({
             <Switch
               id="edit-mode"
               checked={isEditMode}
-              onCheckedChange={setIsEditMode}
+              onCheckedChange={handleEditModeChange}
               className="data-[state=checked]:bg-primary"
             />
             <Label
@@ -70,6 +131,11 @@ export function UnitDetailsModal({
           </span>
         </div>
 
+        {/* Error Banner */}
+        {error && (
+          <StatusBanner variant="danger" title="Erreur" description={error} />
+        )}
+
         <Tabs defaultValue="informations" className="w-full">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="informations" className="gap-2">
@@ -83,20 +149,44 @@ export function UnitDetailsModal({
           </TabsList>
 
           <TabsContent value="informations" className="space-y-4 mt-4">
-            <div className="grid grid-cols-1 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="name" className="flex items-center gap-2">
-                  <Ruler className="h-3.5 w-3.5 text-muted-foreground" />
-                  Nom :
-                </Label>
-                <Input
-                  id="name"
-                  value={unit?.name}
-                  disabled={!isEditMode}
-                  className={!isEditMode ? "bg-muted/50" : ""}
-                />
+            {isEditMode ? (
+              <Form {...form}>
+                <form
+                  id="update-unit-form"
+                  onSubmit={form.handleSubmit(onSubmit)}
+                  className="space-y-4"
+                >
+                  <div className="grid grid-cols-1 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem className="space-y-2">
+                          <FormLabel className="flex items-center gap-2">
+                            <Ruler className="h-3.5 w-3.5 text-muted-foreground" />
+                            Nom :
+                          </FormLabel>
+                          <FormControl>
+                            <Input {...field} disabled={isLoading} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </form>
+              </Form>
+            ) : (
+              <div className="grid grid-cols-1 gap-4">
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <Ruler className="h-3.5 w-3.5 text-muted-foreground" />
+                    Nom :
+                  </Label>
+                  <Input value={unit?.name} disabled className="bg-muted/50" />
+                </div>
               </div>
-            </div>
+            )}
           </TabsContent>
 
           <TabsContent value="history" className="space-y-4 mt-4">
@@ -112,12 +202,30 @@ export function UnitDetailsModal({
         </Tabs>
 
         <DialogFooter className="mt-6">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              resetForm();
+              setIsEditMode(false);
+              onOpenChange(false);
+            }}
+            disabled={isLoading}
+          >
             Fermer
           </Button>
           {isEditMode && (
-            <Button>
-              <UserRoundPen className="h-4 w-4 mr-2" />
+            <Button
+              type="submit"
+              form="update-unit-form"
+              disabled={isLoading}
+              className="gap-2"
+            >
+              {isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <UserRoundPen className="h-4 w-4" />
+              )}
               Modifier l'unité
             </Button>
           )}

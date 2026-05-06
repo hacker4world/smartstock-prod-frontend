@@ -2,33 +2,22 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { CreateFamilyModal } from "@/components/modals/families/CreateFamilyModal";
 import { FamilyDetailsModal } from "@/components/modals/families/FamilyDetailsModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
+import { StatusBanner } from "@/components/reusables/status-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFamilies } from "@/hooks/families/useFamilies";
-import { FamilyModel } from "@/models/Family.model";
-import { Eye, FolderTree, Plus, Search, Trash2 } from "lucide-react";
-
-const families: FamilyModel[] = [
-  {
-    id: 1,
-    name: "Électronique",
-  },
-  {
-    id: 2,
-    name: "Mécanique",
-  },
-  {
-    id: 3,
-    name: "Hydraulique",
-  },
-  {
-    id: 4,
-    name: "Pneumatique",
-  },
-];
+import { Eye, FolderTree, Loader2, Plus, Search, Trash2 } from "lucide-react";
 
 export function Families() {
   const {
+    families,
+    total,
+    isLoading,
+    error,
+    isFiltered,
+    searchInput,
+    setSearchInput,
+    clearSearch,
     selectedFamily,
     setSelectedFamily,
     showCreateModal,
@@ -38,7 +27,11 @@ export function Families() {
     showDetailsModal,
     setShowDetailsModal,
     handleConfirmDeleteFamily,
+    handleClearError,
+    handleSearchSubmit,
   } = useFamilies();
+
+  const hasFamilies = families.length > 0;
 
   return (
     <DashboardLayout>
@@ -53,13 +46,24 @@ export function Families() {
         </div>
       </div>
 
+      {/* Search & Actions Bar */}
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center justify-between">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Rechercher familles par nom"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                handleSearchSubmit();
+              }
+            }}
             className="pl-10 h-10 bg-background border-input shadow-sm focus-visible:ring-1"
           />
+          {isLoading && (
+            <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+          )}
         </div>
         <div className="flex gap-2">
           <Button
@@ -72,6 +76,40 @@ export function Families() {
         </div>
       </div>
 
+      {/* Error Banner */}
+      {error && (
+        <div className="mb-6">
+          <StatusBanner
+            variant="danger"
+            title="Erreur"
+            description={error}
+            className="mb-4 relative"
+          />
+        </div>
+      )}
+
+      {/* Filtered List Indicator */}
+      {isFiltered && (
+        <div className="mb-4 flex items-center justify-between rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
+          <p className="text-sm text-primary">
+            Liste filtrée — {total} famille{total !== 1 ? "s" : ""} trouvé
+            {total !== 1 ? "s" : ""}
+          </p>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setSearchInput("");
+              clearSearch();
+            }}
+            className="h-8 text-xs"
+          >
+            Réinitialiser
+          </Button>
+        </div>
+      )}
+
+      {/* Families Table */}
       <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
         <table className="w-full caption-bottom text-sm">
           <thead className="[&_tr]:border-b">
@@ -90,54 +128,78 @@ export function Families() {
             </tr>
           </thead>
           <tbody className="[&_tr:last-child]:border-0">
-            {families.map((family) => (
-              <tr
-                key={family.id}
-                className="border-b border-border/50 transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
-              >
-                <td className="px-6 py-4 align-middle">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm ring-1 ring-primary/20">
-                      <FolderTree className="h-4 w-4" />
-                    </div>
-                    <span className="font-medium text-foreground">
-                      {family.name}
-                    </span>
-                  </div>
-                </td>
-                <td className="px-6 py-4 text-right align-middle">
-                  <div className="flex items-center justify-end gap-2">
-                    {/* View Button */}
-                    <Button
-                      onClick={() => {
-                        setSelectedFamily(family);
-                        setShowDetailsModal(true);
-                      }}
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                    >
-                      <span className="sr-only">Voir détails</span>
-                      <Eye className="h-4 w-4" />
-                    </Button>
-
-                    {/* Delete Button */}
-                    <Button
-                      onClick={() => {
-                        setSelectedFamily(family);
-                        setShowDeleteModal(true);
-                      }}
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                    >
-                      <span className="sr-only">Supprimer</span>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+            {isLoading && families.length === 0 ? (
+              <tr>
+                <td colSpan={2} className="px-6 py-12 text-center">
+                  <div className="flex flex-col items-center gap-3">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    <p className="text-sm text-muted-foreground">
+                      Chargement des familles...
+                    </p>
                   </div>
                 </td>
               </tr>
-            ))}
+            ) : !hasFamilies ? (
+              <tr>
+                <td colSpan={2} className="px-6 py-12 text-center">
+                  <div className="flex flex-col items-center gap-3">
+                    <FolderTree className="h-8 w-8 text-muted-foreground/40" />
+                    <p className="text-sm text-muted-foreground">
+                      Aucune famille trouvée
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              families.map((family) => (
+                <tr
+                  key={family.id}
+                  className="border-b border-border/50 transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
+                >
+                  <td className="px-6 py-4 align-middle">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm ring-1 ring-primary/20">
+                        <FolderTree className="h-4 w-4" />
+                      </div>
+                      <span className="font-medium text-foreground">
+                        {family.name}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 text-right align-middle">
+                    <div className="flex items-center justify-end gap-2">
+                      {/* View Button */}
+                      <Button
+                        onClick={() => {
+                          setSelectedFamily(family);
+                          setShowDetailsModal(true);
+                        }}
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                      >
+                        <span className="sr-only">Voir détails</span>
+                        <Eye className="h-4 w-4" />
+                      </Button>
+
+                      {/* Delete Button */}
+                      <Button
+                        onClick={() => {
+                          setSelectedFamily(family);
+                          setShowDeleteModal(true);
+                        }}
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      >
+                        <span className="sr-only">Supprimer</span>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

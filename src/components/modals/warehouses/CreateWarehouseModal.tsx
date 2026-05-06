@@ -15,17 +15,9 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { StatusBanner } from "@/components/reusables/status-banner";
+import { useCreateWarehouse } from "@/hooks/warehouses/createWarehouse.hook";
 import { Loader2, Plus, Warehouse } from "lucide-react";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-
-const createWarehouseSchema = z.object({
-  name: z.string().min(1, "Le nom est requis"),
-});
-
-type CreateWarehouseFormData = z.infer<typeof createWarehouseSchema>;
 
 interface CreateWarehouseModalProps {
   open: boolean;
@@ -36,27 +28,18 @@ export function CreateWarehouseModal({
   open,
   onOpenChange,
 }: CreateWarehouseModalProps) {
-  const [isLoading, setIsLoading] = useState(false);
-
-  const form = useForm<CreateWarehouseFormData>({
-    resolver: zodResolver(createWarehouseSchema),
-    defaultValues: {
-      name: "",
-    },
-  });
-
-  const onSubmit = async (_data: CreateWarehouseFormData) => {
-    setIsLoading(true);
-    // API call will be added later
-    setTimeout(() => {
-      setIsLoading(false);
-      onOpenChange(false);
-      form.reset();
-    }, 500);
-  };
+  const { form, isLoading, error, onSubmit, reset } = useCreateWarehouse(() =>
+    onOpenChange(false),
+  );
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(newOpen) => {
+        if (!newOpen) reset();
+        onOpenChange(newOpen);
+      }}
+    >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
@@ -67,6 +50,14 @@ export function CreateWarehouseModal({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            {error && (
+              <StatusBanner
+                variant="danger"
+                title="Erreur"
+                description={error}
+              />
+            )}
+
             <div className="space-y-4">
               <FormField
                 control={form.control}
@@ -94,7 +85,10 @@ export function CreateWarehouseModal({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => onOpenChange(false)}
+                onClick={() => {
+                  reset();
+                  onOpenChange(false);
+                }}
                 disabled={isLoading}
               >
                 Annuler
