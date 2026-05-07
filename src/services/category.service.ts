@@ -1,4 +1,9 @@
-import { Category, CreateCategoryDto, ListCategoryRequest, UpdateCategoryDto } from "@/models/classification.model";
+import {
+  Category,
+  CreateCategoryDto,
+  ListCategoryRequest,
+  UpdateCategoryDto,
+} from "@/models/Category.model";
 import { ApiResponse, PaginatedData } from "@/models/global.model";
 import { apiClient } from "./axios.client";
 

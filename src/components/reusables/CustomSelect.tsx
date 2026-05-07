@@ -17,7 +17,7 @@ import {
 import { LucideIcon } from "lucide-react";
 
 export interface IconSelectOption {
-  value: string;
+  value: string | number;
   label: string;
   icon?: LucideIcon;
   iconColor?: string;
@@ -25,8 +25,9 @@ export interface IconSelectOption {
 
 interface IconSelectProps {
   options: IconSelectOption[];
-  value?: string;
-  onValueChange?: (value: string) => void;
+  value?: string | number;
+  onValueChange?: (value: string | number) => void;
+  onSearch?: (query: string) => void;
   placeholder?: string;
   searchable?: boolean;
   disabled?: boolean;
@@ -37,31 +38,55 @@ export function CustomSelect({
   options,
   value,
   onValueChange,
+  onSearch,
   placeholder = "Sélectionner...",
   searchable = false,
   disabled = false,
   className,
 }: IconSelectProps) {
   const [open, setOpen] = React.useState(false);
-  const [searchQuery, setSearchQuery] = React.useState("");
+  const [internalSearchQuery, setInternalSearchQuery] = React.useState("");
 
   const selectedOption = options.find((option) => option.value === value);
 
+  // If no external onSearch is provided, we filter locally as the user types.
+  // If onSearch IS provided, we just show the `options` passed in by the parent.
   const filteredOptions =
-    searchable && searchQuery
+    !onSearch && searchable && internalSearchQuery
       ? options.filter((option) =>
-          option.label.toLowerCase().includes(searchQuery.toLowerCase()),
+          option.label
+            .toLowerCase()
+            .includes(internalSearchQuery.toLowerCase()),
         )
       : options;
 
-  const handleSelect = (selectedValue: string) => {
+  const handleSelect = (selectedValue: string | number) => {
     onValueChange?.(selectedValue);
     setOpen(false);
-    setSearchQuery("");
+  };
+
+  const handleOpenChange = (isOpen: boolean) => {
+    setOpen(isOpen);
+    if (!isOpen) {
+      setInternalSearchQuery(""); // Clean up search when dropdown closes
+    }
+  };
+
+  // Only updates the visual input, does NOT trigger parent search
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setInternalSearchQuery(e.target.value);
+  };
+
+  // Triggers the parent search ONLY when Enter is pressed
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter" && onSearch) {
+      e.preventDefault(); // Prevents unintended form submissions
+      onSearch(internalSearchQuery);
+    }
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen} modal={true}>
+    <Popover open={open} onOpenChange={handleOpenChange} modal={true}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -100,9 +125,10 @@ export function CustomSelect({
               <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
               <input
                 type="text"
-                placeholder="Rechercher..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Rechercher... (Appuyez sur Entrée)"
+                value={internalSearchQuery}
+                onChange={handleSearchChange}
+                onKeyDown={handleSearchKeyDown} // <-- Added KeyDown listener
                 className="flex h-10 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
               />
             </div>
@@ -113,8 +139,8 @@ export function CustomSelect({
                   const IconComponent = option.icon;
                   return (
                     <CommandItem
-                      key={option.value}
-                      value={option.value}
+                      key={String(option.value)}
+                      value={String(option.value)}
                       onSelect={() => handleSelect(option.value)}
                       className="flex items-center gap-2 cursor-pointer"
                     >
@@ -144,7 +170,7 @@ export function CustomSelect({
                 const IconComponent = option.icon;
                 return (
                   <div
-                    key={option.value}
+                    key={String(option.value)}
                     onClick={() => handleSelect(option.value)}
                     className={cn(
                       "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-sm py-1.5 pl-2 pr-8 text-sm outline-none",

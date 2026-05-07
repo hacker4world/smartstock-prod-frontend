@@ -1,4 +1,9 @@
-import { CreateSubfamilyDto, ListSubfamilyRequest, Subfamily, UpdateSubfamilyDto } from "@/models/classification.model";
+import {
+  CreateSubfamilyDto,
+  ListSubfamilyRequest,
+  Subfamily,
+  UpdateSubfamilyDto,
+} from "@/models/Subfamily.model";
 import { ApiResponse, PaginatedData } from "@/models/global.model";
 import { apiClient } from "./axios.client";
 

@@ -5,7 +5,7 @@ import { updateFamily } from "@/services/family.service";
 import { useFamilyStore } from "@/store/familyStore";
 import { toast } from "sonner";
 import type { FamilyModel } from "@/models/Family.model";
-import { UpdateFamilyDto } from "@/models/classification.model";
+import { UpdateFamilyDto } from "@/models/categories.model";
 import {
   updateFamilySchema,
   type UpdateFamilyFormData,

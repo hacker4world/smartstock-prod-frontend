@@ -1,4 +1,9 @@
-import { CreateFamilyDto, Family, ListFamilyRequest, UpdateFamilyDto } from "@/models/classification.model";
+import {
+  CreateFamilyDto,
+  Family,
+  ListFamilyRequest,
+  UpdateFamilyDto,
+} from "@/models/family.model";
 import { ApiResponse, PaginatedData } from "@/models/global.model";
 import { apiClient } from "./axios.client";
 

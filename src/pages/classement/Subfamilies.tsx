@@ -3,55 +3,36 @@ import { CreateSubfamilyModal } from "@/components/modals/subfamilies/CreateSubf
 import { FilterSubfamiliesModal } from "@/components/modals/subfamilies/FilterSubfamiliesModal";
 import { SubfamilyDetailsModal } from "@/components/modals/subfamilies/SubfamilyDetailsModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
+import { StatusBanner } from "@/components/reusables/status-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useSubfamilies } from "@/hooks/subfamilies/useSubfamilies";
-import { SubfamilyModel } from "@/models/Subfamily.model";
 import {
   Eye,
   Filter,
   FolderTree,
   Layers,
+  Loader2,
   Plus,
   Search,
   Trash2,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
-
-const subfamilies: SubfamilyModel[] = [
-  {
-    id: 1,
-    name: "Composants électroniques",
-    familyId: 1,
-    familyName: "Électronique",
-  },
-  {
-    id: 2,
-    name: "Circuits imprimés",
-    familyId: 1,
-    familyName: "Électronique",
-  },
-  {
-    id: 3,
-    name: "Pièces moteur",
-    familyId: 2,
-    familyName: "Mécanique",
-  },
-  {
-    id: 4,
-    name: "Vannes hydrauliques",
-    familyId: 3,
-    familyName: "Hydraulique",
-  },
-  {
-    id: 5,
-    name: "Vérins pneumatiques",
-    familyId: 4,
-    familyName: "Pneumatique",
-  },
-];
 
 export function Subfamilies() {
   const {
+    subfamilies,
+    total,
+    page,
+    pageSize,
+    lastPage,
+    isLoading,
+    error,
+    isFiltered,
+    searchInput,
+    setSearchInput,
+    clearSearch,
     selectedSubfamily,
     setSelectedSubfamily,
     showCreateModal,
@@ -62,8 +43,13 @@ export function Subfamilies() {
     setShowDetailsModal,
     filterModal,
     setFilterModal,
+    loadNextPage,
+    hasMore,
+    fetchSubfamilies,
     handleConfirmDeleteSubfamily,
+    handleSearchSubmit,
   } = useSubfamilies();
+  const hasSubfamilies = subfamilies.length > 0;
 
   return (
     <DashboardLayout>
@@ -78,13 +64,24 @@ export function Subfamilies() {
         </div>
       </div>
 
+      {/* Search & Actions Bar */}
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center justify-between">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Rechercher sous-familles par nom"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                handleSearchSubmit();
+              }
+            }}
             className="pl-10 h-10 bg-background border-input shadow-sm focus-visible:ring-1"
           />
+          {isLoading && (
+            <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+          )}
         </div>
         <div className="flex gap-2">
           <Button
@@ -105,6 +102,40 @@ export function Subfamilies() {
         </div>
       </div>
 
+      {/* Error Banner */}
+      {error && (
+        <div className="mb-6">
+          <StatusBanner
+            variant="danger"
+            title="Erreur"
+            description={error}
+            className="mb-4 relative"
+          />
+        </div>
+      )}
+
+      {/* Filtered List Indicator */}
+      {isFiltered && (
+        <div className="mb-4 flex items-center justify-between rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
+          <p className="text-sm text-primary">
+            Liste filtrée — {total} sous-famille{total !== 1 ? "s" : ""} trouvé
+            {total !== 1 ? "s" : ""}
+          </p>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setSearchInput("");
+              clearSearch();
+            }}
+            className="h-8 text-xs"
+          >
+            Réinitialiser
+          </Button>
+        </div>
+      )}
+
+      {/* Subfamilies Table */}
       <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
         <table className="w-full caption-bottom text-sm">
           <thead className="[&_tr]:border-b">
@@ -131,63 +162,129 @@ export function Subfamilies() {
             </tr>
           </thead>
           <tbody className="[&_tr:last-child]:border-0">
-            {subfamilies.map((subfamily) => (
-              <tr
-                key={subfamily.id}
-                className="border-b border-border/50 transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
-              >
-                <td className="px-6 py-4 align-middle">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm ring-1 ring-primary/20">
-                      <FolderTree className="h-4 w-4" />
-                    </div>
-                    <span className="font-medium text-foreground">
-                      {subfamily.name}
-                    </span>
-                  </div>
-                </td>
-                <td className="px-6 py-4 align-middle">
-                  <div className="flex items-center gap-2 text-foreground/80">
-                    <Layers className="h-3.5 w-3.5 text-muted-foreground" />
-                    {subfamily.familyName}
-                  </div>
-                </td>
-                <td className="px-6 py-4 text-right align-middle">
-                  <div className="flex items-center justify-end gap-2">
-                    {/* View Button */}
-                    <Button
-                      onClick={() => {
-                        setSelectedSubfamily(subfamily);
-                        setShowDetailsModal(true);
-                      }}
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                    >
-                      <span className="sr-only">Voir détails</span>
-                      <Eye className="h-4 w-4" />
-                    </Button>
-
-                    {/* Delete Button */}
-                    <Button
-                      onClick={() => {
-                        setSelectedSubfamily(subfamily);
-                        setShowDeleteModal(true);
-                      }}
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                    >
-                      <span className="sr-only">Supprimer</span>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+            {isLoading && subfamilies.length === 0 ? (
+              <tr>
+                <td colSpan={3} className="px-6 py-12 text-center">
+                  <div className="flex flex-col items-center gap-3">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    <p className="text-sm text-muted-foreground">
+                      Chargement des sous-familles...
+                    </p>
                   </div>
                 </td>
               </tr>
-            ))}
+            ) : !hasSubfamilies ? (
+              <tr>
+                <td colSpan={3} className="px-6 py-12 text-center">
+                  <div className="flex flex-col items-center gap-3">
+                    <FolderTree className="h-8 w-8 text-muted-foreground/40" />
+                    <p className="text-sm text-muted-foreground">
+                      Aucune sous-famille trouvée
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              subfamilies.map((subfamily) => (
+                <tr
+                  key={subfamily.id}
+                  className="border-b border-border/50 transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
+                >
+                  <td className="px-6 py-4 align-middle">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm ring-1 ring-primary/20">
+                        <FolderTree className="h-4 w-4" />
+                      </div>
+                      <span className="font-medium text-foreground">
+                        {subfamily.name}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 align-middle">
+                    <div className="flex items-center gap-2 text-foreground/80">
+                      <Layers className="h-3.5 w-3.5 text-muted-foreground" />
+                      {subfamily.familyName || "—"}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 text-right align-middle">
+                    <div className="flex items-center justify-end gap-2">
+                      {/* View Button */}
+                      <Button
+                        onClick={() => {
+                          setSelectedSubfamily(subfamily);
+                          setShowDetailsModal(true);
+                        }}
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                      >
+                        <span className="sr-only">Voir détails</span>
+                        <Eye className="h-4 w-4" />
+                      </Button>
+
+                      {/* Delete Button */}
+                      <Button
+                        onClick={() => {
+                          setSelectedSubfamily(subfamily);
+                          setShowDeleteModal(true);
+                        }}
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      >
+                        <span className="sr-only">Supprimer</span>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
+
+      {/* Pagination Controls */}
+      {hasSubfamilies && (
+        <div className="mt-6 flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">
+            Page {page} sur {Math.ceil(total / pageSize) || 1} — {total}{" "}
+            sous-famille
+            {total !== 1 ? "s" : ""} au total
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1 || isLoading}
+              onClick={() => {
+                fetchSubfamilies(true);
+              }}
+              className="gap-1"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Précédent
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={lastPage || isLoading}
+              onClick={loadNextPage}
+              className="gap-1"
+            >
+              Suivant
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Loading more indicator */}
+      {isLoading && subfamilies.length > 0 && (
+        <div className="mt-6 flex justify-center">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      )}
 
       {/* Create Subfamily Modal */}
       <CreateSubfamilyModal

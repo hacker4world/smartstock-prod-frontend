@@ -10,24 +10,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import {
-  CustomSelect,
-  IconSelectOption,
-} from "@/components/reusables/CustomSelect";
+import { CustomSelect } from "@/components/reusables/CustomSelect";
+import { StatusBanner } from "@/components/reusables/status-banner";
 import {
   Filter,
   Layers,
   ListFilter,
+  Loader2,
   RotateCcw,
   FolderTree,
 } from "lucide-react";
-
-const families: IconSelectOption[] = [
-  { value: "1", label: "Électronique" },
-  { value: "2", label: "Mécanique" },
-  { value: "3", label: "Hydraulique" },
-  { value: "4", label: "Pneumatique" },
-];
+import { useFilterSubfamiliesModal } from "@/hooks/subfamilies/useFilterSubfamiliesModal";
 
 interface FilterSubfamiliesModalProps {
   open: boolean;
@@ -38,6 +31,19 @@ export function FilterSubfamiliesModal({
   open,
   onOpenChange,
 }: FilterSubfamiliesModalProps) {
+  const {
+    selectedFamilyId,
+    setSelectedFamilyId,
+    isLoading,
+    error,
+    familyOptions,
+    loadingFamilies,
+    familyError,
+    handleApply,
+    handleReset,
+    clearError,
+  } = useFilterSubfamiliesModal(() => onOpenChange(false));
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
@@ -52,6 +58,13 @@ export function FilterSubfamiliesModal({
           </DialogDescription>
         </DialogHeader>
 
+        {/* Error banner */}
+        {error && (
+          <div className="mb-2">
+            <StatusBanner variant="danger" title="Erreur" description={error} />
+          </div>
+        )}
+
         <Tabs defaultValue="basic" className="w-full">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="basic" className="gap-2">
@@ -65,19 +78,33 @@ export function FilterSubfamiliesModal({
           </TabsList>
 
           {/* Basic Filters Tab */}
+          {/* Basic Filters Tab */}
           <TabsContent value="basic" className="space-y-4 mt-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="family" className="flex items-center gap-2">
-                  <Layers className="h-3.5 w-3.5 text-muted-foreground" />
-                  Famille :
-                </Label>
-                <CustomSelect
-                  options={families}
-                  placeholder="Filtrer par famille"
-                  searchable
-                />
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="family" className="flex items-center gap-2">
+                <Layers className="h-3.5 w-3.5 text-muted-foreground" />
+                Famille :
+              </Label>
+              <CustomSelect
+                options={familyOptions}
+                value={selectedFamilyId}
+                onValueChange={(value) => {
+                  setSelectedFamilyId(String(value));
+                  if (error) clearError();
+                }}
+                placeholder={
+                  loadingFamilies
+                    ? "Chargement des familles..."
+                    : "Filtrer par famille"
+                }
+                searchable
+                disabled={isLoading || loadingFamilies}
+              />
+              {familyError && (
+                <p className="text-sm font-medium text-destructive mt-1">
+                  {familyError}
+                </p>
+              )}
             </div>
           </TabsContent>
 
@@ -92,12 +119,25 @@ export function FilterSubfamiliesModal({
         <Separator className="my-4" />
 
         <DialogFooter className="flex-row justify-between sm:justify-between">
-          <Button variant="outline" className="gap-2">
-            <RotateCcw className="h-4 w-4" />
+          <Button
+            variant="outline"
+            className="gap-2"
+            onClick={handleReset}
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RotateCcw className="h-4 w-4" />
+            )}
             Réinitialiser
           </Button>
-          <Button className="gap-2">
-            <Filter className="h-4 w-4" />
+          <Button className="gap-2" onClick={handleApply} disabled={isLoading}>
+            {isLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Filter className="h-4 w-4" />
+            )}
             Appliquer les filtres
           </Button>
         </DialogFooter>

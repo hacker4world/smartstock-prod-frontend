@@ -4,7 +4,7 @@ import { useState } from "react";
 import { createFamily } from "@/services/family.service";
 import { useFamilyStore } from "@/store/familyStore";
 import { toast } from "sonner";
-import { CreateFamilyDto } from "@/models/classification.model";
+import { CreateFamilyDto } from "@/models/categories.model";
 import { z } from "zod";
 import axios from "axios";
 

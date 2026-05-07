@@ -15,30 +15,10 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-  CustomSelect,
-  IconSelectOption,
-} from "@/components/reusables/CustomSelect";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { FolderTree, Layers, Loader2, Plus, Tag } from "lucide-react";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-
-const subfamilies: IconSelectOption[] = [
-  { value: "1", label: "Composants électroniques" },
-  { value: "2", label: "Circuits imprimés" },
-  { value: "3", label: "Pièces moteur" },
-  { value: "4", label: "Vannes hydrauliques" },
-  { value: "5", label: "Vérins pneumatiques" },
-];
-
-const createCategorySchema = z.object({
-  name: z.string().min(1, "Le nom est requis"),
-  subfamilyId: z.string().min(1, "La sous-famille est requise"),
-});
-
-type CreateCategoryFormData = z.infer<typeof createCategorySchema>;
+import { CustomSelect } from "@/components/reusables/CustomSelect";
+import { StatusBanner } from "@/components/reusables/status-banner";
+import { useCreateCategory } from "@/hooks/categories/useCreateCategory";
+import { Layers, Loader2, Plus, Tag } from "lucide-react";
 
 interface CreateCategoryModalProps {
   open: boolean;
@@ -49,28 +29,26 @@ export function CreateCategoryModal({
   open,
   onOpenChange,
 }: CreateCategoryModalProps) {
-  const [isLoading, setIsLoading] = useState(false);
-
-  const form = useForm<CreateCategoryFormData>({
-    resolver: zodResolver(createCategorySchema),
-    defaultValues: {
-      name: "",
-      subfamilyId: "",
-    },
-  });
-
-  const onSubmit = async (_data: CreateCategoryFormData) => {
-    setIsLoading(true);
-    // API call will be added later
-    setTimeout(() => {
-      setIsLoading(false);
-      onOpenChange(false);
-      form.reset();
-    }, 500);
-  };
+  const {
+    form,
+    isLoading,
+    error,
+    subfamilyOptions,
+    loadingSubfamilies,
+    subfamilyError,
+    handleSubfamilySearch,
+    onSubmit,
+    reset,
+  } = useCreateCategory(() => onOpenChange(false));
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(newOpen) => {
+        if (!newOpen) reset();
+        onOpenChange(newOpen);
+      }}
+    >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
@@ -81,6 +59,14 @@ export function CreateCategoryModal({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            {error && (
+              <StatusBanner
+                variant="danger"
+                title="Erreur"
+                description={error}
+              />
+            )}
+
             <div className="space-y-4">
               <FormField
                 control={form.control}
@@ -114,14 +100,24 @@ export function CreateCategoryModal({
                     </FormLabel>
                     <FormControl>
                       <CustomSelect
-                        options={subfamilies}
+                        options={subfamilyOptions}
                         value={field.value}
                         onValueChange={field.onChange}
-                        placeholder="Sélectionner une sous-famille"
+                        onSearch={handleSubfamilySearch}
+                        placeholder={
+                          loadingSubfamilies
+                            ? "Chargement des sous-familles..."
+                            : "Sélectionner une sous-famille"
+                        }
                         searchable
-                        disabled={isLoading}
+                        disabled={isLoading || loadingSubfamilies}
                       />
                     </FormControl>
+                    {subfamilyError && (
+                      <p className="text-sm font-medium text-destructive mt-1">
+                        {subfamilyError}
+                      </p>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}
@@ -132,7 +128,10 @@ export function CreateCategoryModal({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => onOpenChange(false)}
+                onClick={() => {
+                  reset();
+                  onOpenChange(false);
+                }}
                 disabled={isLoading}
               >
                 Annuler

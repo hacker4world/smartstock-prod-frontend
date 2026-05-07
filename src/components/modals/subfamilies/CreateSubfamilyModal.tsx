@@ -15,29 +15,10 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-  CustomSelect,
-  IconSelectOption,
-} from "@/components/reusables/CustomSelect";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { CustomSelect } from "@/components/reusables/CustomSelect";
+import { StatusBanner } from "@/components/reusables/status-banner";
+import { useCreateSubfamily } from "@/hooks/subfamilies/useCreateSubfamily";
 import { FolderTree, Layers, Loader2, Plus } from "lucide-react";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-
-const families: IconSelectOption[] = [
-  { value: "1", label: "Électronique" },
-  { value: "2", label: "Mécanique" },
-  { value: "3", label: "Hydraulique" },
-  { value: "4", label: "Pneumatique" },
-];
-
-const createSubfamilySchema = z.object({
-  name: z.string().min(1, "Le nom est requis"),
-  familyId: z.string().min(1, "La famille est requise"),
-});
-
-type CreateSubfamilyFormData = z.infer<typeof createSubfamilySchema>;
 
 interface CreateSubfamilyModalProps {
   open: boolean;
@@ -48,28 +29,25 @@ export function CreateSubfamilyModal({
   open,
   onOpenChange,
 }: CreateSubfamilyModalProps) {
-  const [isLoading, setIsLoading] = useState(false);
-
-  const form = useForm<CreateSubfamilyFormData>({
-    resolver: zodResolver(createSubfamilySchema),
-    defaultValues: {
-      name: "",
-      familyId: "",
-    },
-  });
-
-  const onSubmit = async (_data: CreateSubfamilyFormData) => {
-    setIsLoading(true);
-    // API call will be added later
-    setTimeout(() => {
-      setIsLoading(false);
-      onOpenChange(false);
-      form.reset();
-    }, 500);
-  };
+  const {
+    form,
+    isLoading,
+    error,
+    familyOptions,
+    loadingFamilies,
+    familyError,
+    onSubmit,
+    reset,
+  } = useCreateSubfamily(() => onOpenChange(false));
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(newOpen) => {
+        if (!newOpen) reset();
+        onOpenChange(newOpen);
+      }}
+    >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
@@ -80,6 +58,14 @@ export function CreateSubfamilyModal({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            {error && (
+              <StatusBanner
+                variant="danger"
+                title="Erreur"
+                description={error}
+              />
+            )}
+
             <div className="space-y-4">
               <FormField
                 control={form.control}
@@ -113,14 +99,22 @@ export function CreateSubfamilyModal({
                     </FormLabel>
                     <FormControl>
                       <CustomSelect
-                        options={families}
+                        options={familyOptions}
                         value={field.value}
                         onValueChange={field.onChange}
-                        placeholder="Sélectionner une famille"
-                        searchable
-                        disabled={isLoading}
+                        placeholder={
+                          loadingFamilies
+                            ? "Chargement des familles..."
+                            : "Sélectionner une famille"
+                        }
+                        disabled={isLoading || loadingFamilies}
                       />
                     </FormControl>
+                    {familyError && (
+                      <p className="text-sm font-medium text-destructive mt-1">
+                        {familyError}
+                      </p>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}
@@ -131,7 +125,10 @@ export function CreateSubfamilyModal({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => onOpenChange(false)}
+                onClick={() => {
+                  reset();
+                  onOpenChange(false);
+                }}
                 disabled={isLoading}
               >
                 Annuler
