@@ -15,19 +15,10 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { CustomSelect } from "@/components/reusables/CustomSelect";
+import { StatusBanner } from "@/components/reusables/status-banner";
+import { useCreateSite } from "@/hooks/sites/useCreateSite";
 import { HardHat, Loader2, MapPin, Plus, User } from "lucide-react";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-
-const createSiteSchema = z.object({
-  name: z.string().min(1, "Le nom est requis"),
-  address: z.string().min(1, "L'adresse est requise"),
-  managerName: z.string().min(1, "Le nom du responsable est requis"),
-});
-
-type CreateSiteFormData = z.infer<typeof createSiteSchema>;
 
 interface CreateSiteModalProps {
   open: boolean;
@@ -35,28 +26,26 @@ interface CreateSiteModalProps {
 }
 
 export function CreateSiteModal({ open, onOpenChange }: CreateSiteModalProps) {
-  const [isLoading, setIsLoading] = useState(false);
-
-  const form = useForm<CreateSiteFormData>({
-    resolver: zodResolver(createSiteSchema),
-    defaultValues: {
-      name: "",
-      address: "",
-      managerName: "",
-    },
-  });
-
-  const onSubmit = async (_data: CreateSiteFormData) => {
-    setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      onOpenChange(false);
-      form.reset();
-    }, 500);
-  };
+  const {
+    form,
+    isLoading,
+    error,
+    managerOptions,
+    loadingManagers,
+    managerError,
+    handleManagerSearch,
+    onSubmit,
+    reset,
+  } = useCreateSite(() => onOpenChange(false));
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(newOpen) => {
+        if (!newOpen) reset();
+        onOpenChange(newOpen);
+      }}
+    >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
@@ -67,6 +56,14 @@ export function CreateSiteModal({ open, onOpenChange }: CreateSiteModalProps) {
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            {error && (
+              <StatusBanner
+                variant="danger"
+                title="Erreur"
+                description={error}
+              />
+            )}
+
             <div className="space-y-4">
               <FormField
                 control={form.control}
@@ -112,7 +109,7 @@ export function CreateSiteModal({ open, onOpenChange }: CreateSiteModalProps) {
 
               <FormField
                 control={form.control}
-                name="managerName"
+                name="managerId"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>
@@ -120,12 +117,25 @@ export function CreateSiteModal({ open, onOpenChange }: CreateSiteModalProps) {
                       Responsable
                     </FormLabel>
                     <FormControl>
-                      <Input
-                        placeholder="Entrez le nom du responsable"
-                        disabled={isLoading}
-                        {...field}
+                      <CustomSelect
+                        options={managerOptions}
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        onSearch={handleManagerSearch}
+                        placeholder={
+                          loadingManagers
+                            ? "Chargement des responsables..."
+                            : "Sélectionner un responsable"
+                        }
+                        searchable
+                        disabled={isLoading || loadingManagers}
                       />
                     </FormControl>
+                    {managerError && (
+                      <p className="text-sm font-medium text-destructive mt-1">
+                        {managerError}
+                      </p>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}
@@ -136,7 +146,10 @@ export function CreateSiteModal({ open, onOpenChange }: CreateSiteModalProps) {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => onOpenChange(false)}
+                onClick={() => {
+                  reset();
+                  onOpenChange(false);
+                }}
                 disabled={isLoading}
               >
                 Annuler

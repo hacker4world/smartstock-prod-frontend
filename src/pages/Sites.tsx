@@ -3,39 +3,41 @@ import { CreateSiteModal } from "@/components/modals/sites/CreateSiteModal";
 import { FilterSitesModal } from "@/components/modals/sites/FilterSitesModal";
 import { SiteDetailsModal } from "@/components/modals/sites/SiteDetailsModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
+import { StatusBanner } from "@/components/reusables/status-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useSites } from "@/hooks/sites/useSites";
 import { SiteModel } from "@/models/Site.model";
+import { useConstructionSiteStore } from "@/store/constructionSiteStore";
 import {
   Building2,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   Filter,
   HardHat,
+  Loader2,
   MapPin,
   Plus,
   Search,
   Trash2,
   User,
+  X,
 } from "lucide-react";
-
-const sites: SiteModel[] = [
-  {
-    id: 1,
-    name: "Chantier A",
-    address: "123 Rue Example, Tunis",
-    managerName: "Ahmed Ben Ali",
-  },
-  {
-    id: 2,
-    name: "Chantier B",
-    address: "456 Avenue Centrale, Sfax",
-    managerName: "Sarra Trabelsi",
-  },
-];
 
 export function Sites() {
   const {
+    sites,
+    total,
+    page,
+    pageSize,
+    lastPage,
+    isLoading,
+    error,
+    isFiltered,
+    searchInput,
+    setSearchInput,
+    clearSearch,
     selectedSite,
     setSelectedSite,
     showCreateModal,
@@ -47,7 +49,13 @@ export function Sites() {
     filterModal,
     setFilterModal,
     handleConfirmDeleteSite,
+    handleLoadNextPage,
+    handleClearError,
+    handleSearchSubmit,
   } = useSites();
+
+  const totalPages = Math.ceil(total / pageSize);
+  const hasSites = sites.length > 0;
 
   return (
     <DashboardLayout>
@@ -62,13 +70,24 @@ export function Sites() {
         </div>
       </div>
 
+      {/* Search & Actions Bar */}
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center justify-between">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Rechercher chantiers par nom"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                handleSearchSubmit();
+              }
+            }}
             className="pl-10 h-10 bg-background border-input shadow-sm focus-visible:ring-1"
           />
+          {isLoading && (
+            <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+          )}
         </div>
         <div className="flex gap-2">
           <Button
@@ -89,6 +108,40 @@ export function Sites() {
         </div>
       </div>
 
+      {/* Error Banner */}
+      {error && (
+        <div className="mb-6">
+          <StatusBanner
+            variant="danger"
+            title="Erreur"
+            description={error}
+            className="mb-4 relative"
+          />
+        </div>
+      )}
+
+      {/* Filtered List Indicator */}
+      {isFiltered && (
+        <div className="mb-4 flex items-center justify-between rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
+          <p className="text-sm text-primary">
+            Liste filtrée — {total} chantier{total !== 1 ? "s" : ""} trouvé
+            {total !== 1 ? "s" : ""}
+          </p>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setSearchInput("");
+              clearSearch();
+            }}
+            className="h-8 text-xs"
+          >
+            Réinitialiser
+          </Button>
+        </div>
+      )}
+
+      {/* Construction Sites Table */}
       <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
         <table className="w-full caption-bottom text-sm">
           <thead className="[&_tr]:border-b">
@@ -123,83 +176,148 @@ export function Sites() {
             </tr>
           </thead>
           <tbody className="[&_tr:last-child]:border-0">
-            {sites.map((site) => (
-              <tr
-                key={site.id}
-                className="border-b border-border/50 transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
-              >
-                <td className="px-6 py-4 align-middle">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm ring-1 ring-primary/20">
-                      <HardHat className="h-4 w-4" />
-                    </div>
-                    <span className="font-medium text-foreground">
-                      {site.name}
-                    </span>
-                  </div>
-                </td>
-                <td className="px-6 py-4 align-middle">
-                  <div className="flex items-center gap-2 text-foreground/80">
-                    <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
-                    {site.address}
-                  </div>
-                </td>
-                <td className="px-6 py-4 align-middle">
-                  <div className="flex items-center gap-2 text-foreground/80">
-                    <User className="h-3.5 w-3.5 text-muted-foreground" />
-                    {site.managerName}
-                  </div>
-                </td>
-                <td className="px-6 py-4 text-right align-middle">
-                  <div className="flex items-center justify-end gap-2">
-                    <Button
-                      onClick={() => {
-                        setSelectedSite(site);
-                        setShowDetailsModal(true);
-                      }}
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                    >
-                      <span className="sr-only">Voir détails</span>
-                      <Eye className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      onClick={() => {
-                        setSelectedSite(site);
-                        setShowDeleteModal(true);
-                      }}
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                    >
-                      <span className="sr-only">Supprimer</span>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+            {isLoading && sites.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="px-6 py-12 text-center">
+                  <div className="flex flex-col items-center gap-3">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    <p className="text-sm text-muted-foreground">
+                      Chargement des chantiers...
+                    </p>
                   </div>
                 </td>
               </tr>
-            ))}
+            ) : !hasSites ? (
+              <tr>
+                <td colSpan={4} className="px-6 py-12 text-center">
+                  <div className="flex flex-col items-center gap-3">
+                    <Building2 className="h-8 w-8 text-muted-foreground/40" />
+                    <p className="text-sm text-muted-foreground">
+                      Aucun chantier trouvé
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              sites.map((site: SiteModel) => (
+                <tr
+                  key={site.id}
+                  className="border-b border-border/50 transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
+                >
+                  <td className="px-6 py-4 align-middle">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm ring-1 ring-primary/20">
+                        <HardHat className="h-4 w-4" />
+                      </div>
+                      <span className="font-medium text-foreground">
+                        {site.name}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 align-middle">
+                    <div className="flex items-center gap-2 text-foreground/80">
+                      <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                      {site.address}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 align-middle">
+                    <div className="flex items-center gap-2 text-foreground/80">
+                      <User className="h-3.5 w-3.5 text-muted-foreground" />
+                      {site.managerName}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 text-right align-middle">
+                    <div className="flex items-center justify-end gap-2">
+                      {/* View Button */}
+                      <Button
+                        onClick={() => {
+                          setSelectedSite(site);
+                          setShowDetailsModal(true);
+                        }}
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                      >
+                        <span className="sr-only">Voir détails</span>
+                        <Eye className="h-4 w-4" />
+                      </Button>
+
+                      {/* Delete Button */}
+                      <Button
+                        onClick={() => {
+                          setSelectedSite(site);
+                          setShowDeleteModal(true);
+                        }}
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      >
+                        <span className="sr-only">Supprimer</span>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
 
+      {/* Pagination Controls */}
+      {hasSites && (
+        <div className="mt-6 flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">
+            Page {page} sur {totalPages || 1} — {total} chantier
+            {total !== 1 ? "s" : ""} au total
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1 || isLoading}
+              onClick={() => {
+                useConstructionSiteStore.getState().fetchSites(true);
+              }}
+              className="gap-1"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Précédent
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={lastPage || isLoading}
+              onClick={handleLoadNextPage}
+              className="gap-1"
+            >
+              Suivant
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Create Site Modal */}
       <CreateSiteModal
         open={showCreateModal}
         onOpenChange={setShowCreateModal}
       />
 
+      {/* Details/Update Site Modal */}
       <SiteDetailsModal
         open={showDetailsModal}
         onOpenChange={() => setShowDetailsModal(false)}
         site={selectedSite ?? null}
       />
 
+      {/* Filter Sites Modal */}
       <FilterSitesModal
         open={filterModal}
         onOpenChange={() => setFilterModal(false)}
       />
 
+      {/* Confirm Delete Modal */}
       <ConfirmDeleteModal
         title="Supprimer le chantier"
         description="Voulez-vous vraiment supprimer ce chantier ? Cette action est irréversible."

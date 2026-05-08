@@ -1,28 +1,17 @@
 import {
-  Car,
   Calendar,
-  AlertTriangle,
   Clock,
   IdCard,
-  Globe,
   User,
-  Phone,
-  CreditCard,
-  FileText,
-  StickyNote,
-  Paperclip,
   List,
-  Map,
-  Tag,
-  ArrowRightToLine,
   Loader2,
   ShieldPlus,
   Warehouse,
   HardHat,
-  Truck,
-  NotepadText,
   UserRoundPen,
   ClipboardCheck,
+  NotepadText,
+  Truck,
 } from "lucide-react";
 
 import {
@@ -36,8 +25,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Form,
@@ -47,61 +34,134 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { cn } from "@/lib/utils";
+import { StatusBanner } from "@/components/reusables/status-banner";
 import {
   CustomSelect,
   IconSelectOption,
 } from "@/components/reusables/CustomSelect";
-import { AccountModel } from "@/models/Account.model";
-import { useState } from "react";
+import { Account, AccountRole } from "@/models/Account.model";
+import { useUpdateVerifiedAccount } from "@/hooks/verified-accounts/updateVerifiedAccount.hook";
+import { cn } from "@/lib/utils";
+import { useEffect, useState } from "react";
 
-interface CustomerDetailsModalProps {
+interface VerifiedAccountDetailsModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  account: AccountModel | null;
+  account: Account | null;
 }
 
 const roleOptions: IconSelectOption[] = [
   {
     label: "Administrateur",
-    value: "admin",
+    value: AccountRole.ADMIN,
     icon: ShieldPlus,
   },
   {
     label: "Administrateur 1",
-    value: "admin1",
+    value: AccountRole.ADMIN1,
     icon: ShieldPlus,
   },
   {
     label: "Administrateur 2",
-    value: "admin2",
+    value: AccountRole.ADMIN2,
     icon: ShieldPlus,
   },
   {
     label: "Magazinier",
-    value: "magazinier",
+    value: AccountRole.PRODUCT_KEEPER,
     icon: Warehouse,
   },
   {
     label: "Responsable Chantier",
-    value: "responsable-chantier",
+    value: AccountRole.CONSTRUCTION_SITE_MANAGER,
     icon: HardHat,
   },
 ];
+
+const roleLabels: Record<AccountRole, string> = {
+  [AccountRole.ADMIN]: "Administrateur",
+  [AccountRole.ADMIN1]: "Administrateur 1",
+  [AccountRole.ADMIN2]: "Administrateur 2",
+  [AccountRole.PRODUCT_KEEPER]: "Magazinier",
+  [AccountRole.CONSTRUCTION_SITE_MANAGER]: "Responsable Chantier",
+};
 
 export function VerifiedAccountDetailsModal({
   open,
   onOpenChange,
   account,
-}: CustomerDetailsModalProps) {
+}: VerifiedAccountDetailsModalProps) {
   const [isEditMode, setIsEditMode] = useState(false);
 
+  // Fallback for rules of hooks
+  const safeAccount: Account = account ?? {
+    id: 0,
+    firstname: "",
+    lastname: "",
+    username: "",
+    role: AccountRole.ADMIN,
+    confirmed: true,
+    createdAt: "",
+    updatedAt: "",
+  };
+
+  const {
+    form,
+    isLoading,
+    error,
+    onSubmit,
+    reset: resetForm,
+    setError,
+  } = useUpdateVerifiedAccount(safeAccount, () => {
+    resetForm();
+    setIsEditMode(false);
+    onOpenChange(false);
+  });
+
+  // Reset form and edit mode when modal opens with a new account
+  useEffect(() => {
+    if (open && account) {
+      form.reset({
+        firstname: account.firstname,
+        lastname: account.lastname,
+        username: account.username,
+        role: account.role,
+      });
+      setError(null);
+      setIsEditMode(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, account]);
+
+  // Intercept close to reset form and edit mode
+  const handleOpenChange = (newOpen: boolean) => {
+    if (!newOpen) {
+      resetForm();
+      setIsEditMode(false);
+    }
+    onOpenChange(newOpen);
+  };
+
+  // Toggle edit mode: reset form to current data when entering edit mode
+  const handleEditModeChange = (editMode: boolean) => {
+    setIsEditMode(editMode);
+    if (editMode && account) {
+      form.reset({
+        firstname: account.firstname,
+        lastname: account.lastname,
+        username: account.username,
+        role: account.role,
+      });
+      setError(null);
+    }
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-xl">
-            {account?.nom} {account?.prenom}
+            {account?.firstname} {account?.lastname}
           </DialogTitle>
         </DialogHeader>
 
@@ -118,7 +178,7 @@ export function VerifiedAccountDetailsModal({
             <Switch
               id="edit-mode"
               checked={isEditMode}
-              onCheckedChange={setIsEditMode}
+              onCheckedChange={handleEditModeChange}
               className="data-[state=checked]:bg-primary"
             />
             <Label
@@ -140,6 +200,11 @@ export function VerifiedAccountDetailsModal({
           </span>
         </div>
 
+        {/* Error Banner */}
+        {error && (
+          <StatusBanner variant="danger" title="Erreur" description={error} />
+        )}
+
         <Tabs defaultValue="informations" className="w-full">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="informations" className="gap-2">
@@ -153,77 +218,145 @@ export function VerifiedAccountDetailsModal({
           </TabsList>
 
           <TabsContent value="informations" className="space-y-4 mt-4">
-            <div className="space-y-4">
+            {isEditMode ? (
+              <Form {...form}>
+                <form
+                  id="update-verified-account-form"
+                  onSubmit={form.handleSubmit(onSubmit)}
+                  className="space-y-4"
+                >
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="firstname"
+                      render={({ field }) => (
+                        <FormItem className="space-y-2">
+                          <FormLabel className="flex items-center gap-2">
+                            <User className="h-3.5 w-3.5 text-muted-foreground" />
+                            Prénom :
+                          </FormLabel>
+                          <FormControl>
+                            <Input {...field} disabled={isLoading} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="lastname"
+                      render={({ field }) => (
+                        <FormItem className="space-y-2">
+                          <FormLabel className="flex items-center gap-2">
+                            <User className="h-3.5 w-3.5 text-muted-foreground" />
+                            Nom :
+                          </FormLabel>
+                          <FormControl>
+                            <Input {...field} disabled={isLoading} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="username"
+                      render={({ field }) => (
+                        <FormItem className="space-y-2">
+                          <FormLabel className="flex items-center gap-2">
+                            <UserRoundPen className="h-3.5 w-3.5 text-muted-foreground" />
+                            Nom d'Utilisateur :
+                          </FormLabel>
+                          <FormControl>
+                            <Input {...field} disabled={isLoading} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="role"
+                      render={({ field }) => (
+                        <FormItem className="space-y-2">
+                          <FormLabel className="flex items-center gap-2">
+                            <ClipboardCheck className="h-3.5 w-3.5 text-muted-foreground" />
+                            Rôle
+                          </FormLabel>
+                          <FormControl>
+                            <CustomSelect
+                              options={roleOptions}
+                              value={field.value}
+                              onValueChange={field.onChange}
+                              placeholder="Sélectionner un rôle"
+                              disabled={isLoading}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </form>
+              </Form>
+            ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label
-                    htmlFor="matricule"
-                    className="flex items-center gap-2"
-                  >
+                  <Label className="flex items-center gap-2">
+                    <User className="h-3.5 w-3.5 text-muted-foreground" />
+                    Prénom :
+                  </Label>
+                  <Input
+                    value={account?.firstname}
+                    disabled
+                    className="bg-muted/50"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
                     <User className="h-3.5 w-3.5 text-muted-foreground" />
                     Nom :
                   </Label>
                   <Input
-                    id="nom"
-                    value={account?.nom}
-                    disabled={!isEditMode}
-                    className={!isEditMode ? "bg-muted/50" : ""}
+                    value={account?.lastname}
+                    disabled
+                    className="bg-muted/50"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="prenom" className="flex items-center gap-2">
-                    <User className="h-3.5 w-3.5 text-muted-foreground" />
-                    Prenom :
-                  </Label>
-                  <Input
-                    id="prenom"
-                    value={account?.prenom}
-                    disabled={!isEditMode}
-                    className={!isEditMode ? "bg-muted/50" : ""}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="nom_utilisateur"
-                    className="flex items-center gap-2"
-                  >
+                  <Label className="flex items-center gap-2">
                     <UserRoundPen className="h-3.5 w-3.5 text-muted-foreground" />
                     Nom d'Utilisateur :
                   </Label>
                   <Input
-                    id="nom_utilisateur"
-                    value={account?.nom_utilisateur}
-                    disabled={!isEditMode}
-                    className={!isEditMode ? "bg-muted/50" : ""}
+                    value={account?.username}
+                    disabled
+                    className="bg-muted/50"
                   />
                 </div>
-
                 <div className="space-y-2">
-                  <Label
-                    htmlFor="nom_utilisateur"
-                    className="flex items-center gap-2"
-                  >
+                  <Label className="flex items-center gap-2">
                     <ClipboardCheck className="h-3.5 w-3.5 text-muted-foreground" />
-                    Role
+                    Rôle
                   </Label>
-                  <CustomSelect
-                    options={roleOptions}
-                    disabled={!isEditMode}
-                    value={account?.role}
+                  <Input
+                    value={account ? roleLabels[account.role] : ""}
+                    disabled
+                    className="bg-muted/50"
                   />
                 </div>
               </div>
-            </div>
+            )}
           </TabsContent>
 
           <TabsContent value="history" className="space-y-4 mt-4">
-            {/* Statistics Tabs */}
             <div className="space-y-4">
               <h3 className="text-base font-semibold text-foreground">
-                Historique du client :
+                Historique du compte :
               </h3>
-
               <Tabs defaultValue="rentals" className="w-full">
                 <TabsList className="grid grid-cols-3 w-full">
                   <TabsTrigger value="rentals" className="gap-2">
@@ -239,18 +372,12 @@ export function VerifiedAccountDetailsModal({
                     <span>Demandes articles</span>
                   </TabsTrigger>
                 </TabsList>
-
-                {/* Rentals Tab */}
                 <TabsContent value="rentals" className="mt-4">
                   <div className="space-y-3"></div>
                 </TabsContent>
-
-                {/* Reservations Tab */}
                 <TabsContent value="reservations" className="mt-4">
                   <div className="space-y-3"></div>
                 </TabsContent>
-
-                {/* Accidents Tab */}
                 <TabsContent value="accidents" className="mt-4">
                   <div className="space-y-3"></div>
                 </TabsContent>
@@ -260,10 +387,33 @@ export function VerifiedAccountDetailsModal({
         </Tabs>
 
         <DialogFooter className="mt-6">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              resetForm();
+              setIsEditMode(false);
+              onOpenChange(false);
+            }}
+            disabled={isLoading}
+          >
             Fermer
           </Button>
-          {isEditMode && <Button>Modifier compte</Button>}
+          {isEditMode && (
+            <Button
+              type="submit"
+              form="update-verified-account-form"
+              disabled={isLoading}
+              className="gap-2"
+            >
+              {isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <UserRoundPen className="h-4 w-4" />
+              )}
+              Modifier compte
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

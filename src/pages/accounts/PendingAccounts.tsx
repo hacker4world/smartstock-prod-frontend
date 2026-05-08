@@ -1,25 +1,62 @@
-import { StatCard } from "@/components/dashboard/StatCard";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
+import { StatusBanner } from "@/components/reusables/status-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { usePendingAccounts } from "@/hooks/pending-accounts/usePendingAccounts";
+import { Account, AccountRole } from "@/models/Account.model";
+import { usePendingAccountStore } from "@/store/pendingAccountStore";
 import {
   Badge,
-  BarChart3,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
-  CreditCard,
   Filter,
-  HardHat,
-  Phone,
-  Plus,
+  Loader2,
   Search,
-  ShieldCheck,
+  Trash2,
   User,
-  UserX,
-  Warehouse,
+  UserRoundPen,
 } from "lucide-react";
 import React from "react";
 
+const ROLE_LABELS: Record<AccountRole, string> = {
+  [AccountRole.ADMIN]: "Administrateur",
+  [AccountRole.ADMIN1]: "Administrateur 1",
+  [AccountRole.ADMIN2]: "Administrateur 2",
+  [AccountRole.PRODUCT_KEEPER]: "Magazinier",
+  [AccountRole.CONSTRUCTION_SITE_MANAGER]: "Responsable Chantier",
+};
+
 export const PendingAccounts = () => {
+  const {
+    accounts,
+    total,
+    page,
+    pageSize,
+    lastPage,
+    isLoading,
+    error,
+    isFiltered,
+    searchInput,
+    setSearchInput,
+    clearSearch,
+    selectedAccount,
+    setSelectedAccount,
+    showDeleteModal,
+    setShowDeleteModal,
+    filterModal,
+    setFilterModal,
+    handleConfirmDeleteAccount,
+    handleLoadNextPage,
+    handleSearchSubmit,
+    handleConfirmAccount,
+    confirmingId,
+  } = usePendingAccounts();
+
+  const totalPages = Math.ceil(total / pageSize);
+  const hasAccounts = accounts.length > 0;
+
   return (
     <DashboardLayout>
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -33,26 +70,61 @@ export const PendingAccounts = () => {
         </div>
       </div>
 
-      
+      {/* Search & Actions Bar */}
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center justify-between">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Rechercher comptes par nom ou prénom"
+            placeholder="Rechercher comptes par nom"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                handleSearchSubmit();
+              }
+            }}
             className="pl-10 h-10 bg-background border-input shadow-sm focus-visible:ring-1"
           />
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            className="gap-2 border-border h-10 shadow-sm"
-          >
-            <Filter className="h-4 w-4" />
-            Filtres avancés
-          </Button>
+          {isLoading && (
+            <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+          )}
         </div>
       </div>
 
+      {/* Error Banner */}
+      {error && (
+        <div className="mb-6">
+          <StatusBanner
+            variant="danger"
+            title="Erreur"
+            description={error}
+            className="mb-4 relative"
+          />
+        </div>
+      )}
+
+      {/* Filtered List Indicator */}
+      {isFiltered && (
+        <div className="mb-4 flex items-center justify-between rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
+          <p className="text-sm text-primary">
+            Liste filtrée — {total} compte{total !== 1 ? "s" : ""} trouvé
+            {total !== 1 ? "s" : ""}
+          </p>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setSearchInput("");
+              clearSearch();
+            }}
+            className="h-8 text-xs"
+          >
+            Réinitialiser
+          </Button>
+        </div>
+      )}
+
+      {/* Accounts Table */}
       <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
         <table className="w-full caption-bottom text-sm">
           <thead className="[&_tr]:border-b">
@@ -73,13 +145,12 @@ export const PendingAccounts = () => {
               </th>
               <th className="h-12 px-6 align-middle font-medium text-muted-foreground">
                 <div className="flex items-center gap-2">
-                  <Badge className="h-4 w-4 text-primary" />
+                  <UserRoundPen className="h-4 w-4 text-primary" />
                   <span className="uppercase text-xs tracking-wider">
                     Nom Utilisateur
                   </span>
                 </div>
               </th>
-              
               <th className="h-12 px-6 text-right align-middle font-medium text-muted-foreground">
                 <span className="uppercase text-xs tracking-wider">
                   Actions
@@ -87,9 +158,137 @@ export const PendingAccounts = () => {
               </th>
             </tr>
           </thead>
-          <tbody className="[&_tr:last-child]:border-0"></tbody>
+          <tbody className="[&_tr:last-child]:border-0">
+            {isLoading && accounts.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="px-6 py-12 text-center">
+                  <div className="flex flex-col items-center gap-3">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    <p className="text-sm text-muted-foreground">
+                      Chargement des comptes en attente...
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            ) : !hasAccounts ? (
+              <tr>
+                <td colSpan={5} className="px-6 py-12 text-center">
+                  <div className="flex flex-col items-center gap-3">
+                    <Badge className="h-8 w-8 text-muted-foreground/40" />
+                    <p className="text-sm text-muted-foreground">
+                      Aucun compte en attente trouvé
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              accounts.map((account: Account) => (
+                <tr
+                  key={account.id}
+                  className="border-b border-border/50 transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
+                >
+                  <td className="px-6 py-4 align-middle">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm ring-1 ring-primary/20">
+                        <User className="h-4 w-4" />
+                      </div>
+                      <span className="font-medium text-foreground">
+                        {account.firstname}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 align-middle">
+                    <span className="text-foreground/80">
+                      {account.lastname}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 align-middle">
+                    <span className="text-foreground/80">
+                      {account.username}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 text-right align-middle">
+                    <div className="flex items-center justify-end gap-2">
+                      <Button
+                        onClick={() => handleConfirmAccount(account)}
+                        variant="ghost"
+                        size="sm"
+                        disabled={confirmingId === account.id || isLoading}
+                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                      >
+                        <span className="sr-only">Confirmer</span>
+                        {confirmingId === account.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <ClipboardCheck className="h-4 w-4" />
+                        )}
+                      </Button>
+                      {/* Delete Button */}
+                      <Button
+                        onClick={() => {
+                          setSelectedAccount(account);
+                          setShowDeleteModal(true);
+                        }}
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      >
+                        <span className="sr-only">Supprimer</span>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
         </table>
       </div>
+
+      {/* Pagination Controls */}
+      {hasAccounts && (
+        <div className="mt-6 flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">
+            Page {page} sur {totalPages || 1} — {total} compte
+            {total !== 1 ? "s" : ""} au total
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1 || isLoading}
+              onClick={() => {
+                usePendingAccountStore.getState().fetchAccounts(true);
+              }}
+              className="gap-1"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Précédent
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={lastPage || isLoading}
+              onClick={handleLoadNextPage}
+              className="gap-1"
+            >
+              Suivant
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Delete Modal */}
+      <ConfirmDeleteModal
+        title="Supprimer le compte"
+        description="Voulez-vous vraiment supprimer ce compte en attente ? Cette action est irréversible."
+        onOpenChange={setShowDeleteModal}
+        onConfirm={() => {
+          handleConfirmDeleteAccount();
+        }}
+        open={showDeleteModal}
+      />
     </DashboardLayout>
   );
 };
