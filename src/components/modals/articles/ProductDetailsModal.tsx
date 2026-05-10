@@ -15,7 +15,7 @@ import {
   CustomSelect,
   IconSelectOption,
 } from "@/components/reusables/CustomSelect";
-import { ArticleModel } from "@/models/Article.model";
+import { ArticleModel } from "@/models/Product.model.ts";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import {
@@ -63,7 +63,7 @@ export function ProductDetailsModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-xl">{article?.name}</DialogTitle>
         </DialogHeader>
@@ -132,7 +132,7 @@ export function ProductDetailsModal({
               <div className="space-y-2">
                 <Label htmlFor="stock" className="flex items-center gap-2">
                   <Package className="h-3.5 w-3.5 text-muted-foreground" />
-                  Stock actuel :
+                  Stock minimum :
                 </Label>
                 <Input
                   id="stock"

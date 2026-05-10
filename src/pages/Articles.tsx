@@ -1,68 +1,44 @@
-// /src/pages/Articles.tsx
+import { CreateProductModal } from "@/components/modals/articles/CreateProductModal";
+import { FilterProductsModal } from "@/components/modals/articles/FilterProductsModal";
+import { ProductDetailsModal } from "@/components/modals/articles/ProductDetailsModal";
+import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
+import { StatusBanner } from "@/components/reusables/status-banner";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { CreateProductModal } from "@/components/modals/articles/CreateProductModal";
-import { ProductDetailsModal } from "@/components/modals/articles/ProductDetailsModal";
-import { FilterProductsModal } from "@/components/modals/articles/FilterProductsModal";
-import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useArticles } from "@/hooks/articles/useArticles";
-import { ArticleModel } from "@/models/Article.model";
+import { useProductStore } from "@/store/productStore";
 import {
-  Badge,
+  Building2,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   Filter,
+  Loader2,
   Package,
   PackageMinus,
   PackageX,
   Plus,
+  Ruler,
   Search,
+  Tag,
   Trash2,
-  User,
 } from "lucide-react";
-
-const articles: ArticleModel[] = [
-  {
-    id: 1,
-    name: "Résistance 220Ω",
-    currentStock: 150,
-    averagePrice: 0.35,
-    warehouseId: 1,
-    warehouseName: "Entrepôt Principal",
-    unitId: 1,
-    unitName: "Pièce",
-    categoryId: 1,
-    categoryName: "Résistances",
-  },
-  {
-    id: 2,
-    name: "Condensateur 100µF",
-    currentStock: 3,
-    averagePrice: 1.2,
-    warehouseId: 1,
-    warehouseName: "Entrepôt Principal",
-    unitId: 1,
-    unitName: "Pièce",
-    categoryId: 2,
-    categoryName: "Condensateurs",
-  },
-  {
-    id: 3,
-    name: "PCB Simple Face",
-    currentStock: 0,
-    averagePrice: 5.5,
-    warehouseId: 2,
-    warehouseName: "Entrepôt Secondaire",
-    unitId: 1,
-    unitName: "Pièce",
-    categoryId: 3,
-    categoryName: "PCB simples",
-  },
-];
 
 export const Products = () => {
   const {
+    articles,
+    total,
+    page,
+    pageSize,
+    lastPage,
+    isLoading,
+    error,
+    isFiltered,
+    searchInput,
+    setSearchInput,
+    clearSearch,
     selectedArticle,
     setSelectedArticle,
     showCreateModal,
@@ -74,15 +50,17 @@ export const Products = () => {
     filterModal,
     setFilterModal,
     handleConfirmDeleteArticle,
+    handleLoadNextPage,
+    handleClearError,
+    handleSearchSubmit,
   } = useArticles();
 
-  const totalArticles = articles.length;
-  const limitedStockArticles = articles.filter(
-    (a) => a.currentStock > 0 && a.currentStock <= 5,
-  ).length;
-  const outOfStockArticles = articles.filter(
-    (a) => a.currentStock === 0,
-  ).length;
+  const totalPages = Math.ceil(total / pageSize);
+  const hasArticles = articles.length > 0;
+
+  // Compute stats from loaded articles
+  const totalProducts = total;
+  const outOfStockCount = articles.filter((a) => a.currentStock === 0).length;
 
   return (
     <DashboardLayout>
@@ -97,34 +75,46 @@ export const Products = () => {
         </div>
       </div>
 
+      {/* Stat Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
         <StatCard
           title="Produits totaux"
-          value={totalArticles.toString()}
+          value={totalProducts.toString()}
           icon={Package}
           delay={0}
         />
         <StatCard
           title="Produits à quantité limitée"
-          value={limitedStockArticles.toString()}
+          value={"0"}
           icon={PackageMinus}
           delay={0}
         />
         <StatCard
           title="Produits épuisés"
-          value={outOfStockArticles.toString()}
+          value={outOfStockCount.toString()}
           icon={PackageX}
           delay={0}
         />
       </div>
 
+      {/* Search & Actions Bar */}
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center justify-between">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Rechercher produits par nom"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                handleSearchSubmit();
+              }
+            }}
             className="pl-10 h-10 bg-background border-input shadow-sm focus-visible:ring-1"
           />
+          {isLoading && (
+            <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+          )}
         </div>
         <div className="flex gap-2">
           <Button
@@ -145,37 +135,69 @@ export const Products = () => {
         </div>
       </div>
 
+      {/* Error Banner */}
+      {error && (
+        <div className="mb-6">
+          <StatusBanner
+            variant="danger"
+            title="Erreur"
+            description={error}
+            className="mb-4 relative"
+          />
+        </div>
+      )}
+
+      {/* Filtered List Indicator */}
+      {isFiltered && (
+        <div className="mb-4 flex items-center justify-between rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
+          <p className="text-sm text-primary">
+            Liste filtrée — {total} produit{total !== 1 ? "s" : ""} trouvé
+            {total !== 1 ? "s" : ""}
+          </p>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setSearchInput("");
+              clearSearch();
+            }}
+            className="h-8 text-xs"
+          >
+            Réinitialiser
+          </Button>
+        </div>
+      )}
+
+      {/* Products Table */}
       <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
         <table className="w-full caption-bottom text-sm">
           <thead className="[&_tr]:border-b">
             <tr className="border-b border-border/50 bg-muted/30 transition-colors hover:bg-muted/40">
               <th className="h-12 px-6 align-middle font-medium text-muted-foreground">
                 <div className="flex items-center gap-2">
-                  <User className="h-4 w-4 text-primary/70" />
+                  <Package className="h-4 w-4 text-primary" />
                   <span className="uppercase text-xs tracking-wider">Nom</span>
                 </div>
               </th>
               <th className="h-12 px-6 align-middle font-medium text-muted-foreground">
                 <div className="flex items-center gap-2">
-                  <Badge className="h-4 w-4 text-primary" />
+                  <PackageMinus className="h-4 w-4 text-primary/70" />
                   <span className="uppercase text-xs tracking-wider">
-                    Stock actuel
+                    Stock
                   </span>
                 </div>
               </th>
-
               <th className="h-12 px-6 align-middle font-medium text-muted-foreground">
                 <div className="flex items-center gap-2">
-                  <Badge className="h-4 w-4 text-primary" />
+                  <Tag className="h-4 w-4 text-primary/70" />
                   <span className="uppercase text-xs tracking-wider">
                     Prix moyen
                   </span>
                 </div>
               </th>
-
               <th className="h-12 px-6 align-middle font-medium text-muted-foreground">
                 <div className="flex items-center gap-2">
-                  <Badge className="h-4 w-4 text-primary" />
+                  <Building2 className="h-4 w-4 text-primary/70" />
                   <span className="uppercase text-xs tracking-wider">
                     Dépôt
                   </span>
@@ -183,22 +205,20 @@ export const Products = () => {
               </th>
               <th className="h-12 px-6 align-middle font-medium text-muted-foreground">
                 <div className="flex items-center gap-2">
-                  <Badge className="h-4 w-4 text-primary" />
+                  <Ruler className="h-4 w-4 text-primary/70" />
                   <span className="uppercase text-xs tracking-wider">
                     Unité
                   </span>
                 </div>
               </th>
-
               <th className="h-12 px-6 align-middle font-medium text-muted-foreground">
                 <div className="flex items-center gap-2">
-                  <Badge className="h-4 w-4 text-primary" />
+                  <Tag className="h-4 w-4 text-primary/70" />
                   <span className="uppercase text-xs tracking-wider">
                     Catégorie
                   </span>
                 </div>
               </th>
-
               <th className="h-12 px-6 text-right align-middle font-medium text-muted-foreground">
                 <span className="uppercase text-xs tracking-wider">
                   Actions
@@ -207,82 +227,156 @@ export const Products = () => {
             </tr>
           </thead>
           <tbody className="[&_tr:last-child]:border-0">
-            {articles.map((article) => (
-              <tr
-                key={article.id}
-                className="border-b border-border/50 transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
-              >
-                <td className="px-6 py-4 align-middle">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm ring-1 ring-primary/20">
-                      <Package className="h-4 w-4" />
-                    </div>
-                    <span className="font-medium text-foreground">
-                      {article.name}
-                    </span>
-                  </div>
-                </td>
-                <td className="px-6 py-4 align-middle">
-                  <span
-                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                      article.currentStock === 0
-                        ? "bg-red-100 text-red-700"
-                        : article.currentStock <= 5
-                          ? "bg-amber-100 text-amber-700"
-                          : "bg-green-100 text-green-700"
-                    }`}
-                  >
-                    {article.currentStock}
-                  </span>
-                </td>
-                <td className="px-6 py-4 align-middle text-foreground/80">
-                  {article.averagePrice.toFixed(2)} TND
-                </td>
-                <td className="px-6 py-4 align-middle text-foreground/80">
-                  {article.warehouseName}
-                </td>
-                <td className="px-6 py-4 align-middle text-foreground/80">
-                  {article.unitName}
-                </td>
-                <td className="px-6 py-4 align-middle text-foreground/80">
-                  {article.categoryName}
-                </td>
-                <td className="px-6 py-4 text-right align-middle">
-                  <div className="flex items-center justify-end gap-2">
-                    {/* View Button */}
-                    <Button
-                      onClick={() => {
-                        setSelectedArticle(article);
-                        setShowDetailsModal(true);
-                      }}
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                    >
-                      <span className="sr-only">Voir détails</span>
-                      <Eye className="h-4 w-4" />
-                    </Button>
-
-                    {/* Delete Button */}
-                    <Button
-                      onClick={() => {
-                        setSelectedArticle(article);
-                        setShowDeleteModal(true);
-                      }}
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                    >
-                      <span className="sr-only">Supprimer</span>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+            {isLoading && articles.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="px-6 py-12 text-center">
+                  <div className="flex flex-col items-center gap-3">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    <p className="text-sm text-muted-foreground">
+                      Chargement des produits...
+                    </p>
                   </div>
                 </td>
               </tr>
-            ))}
+            ) : !hasArticles ? (
+              <tr>
+                <td colSpan={7} className="px-6 py-12 text-center">
+                  <div className="flex flex-col items-center gap-3">
+                    <Package className="h-8 w-8 text-muted-foreground/40" />
+                    <p className="text-sm text-muted-foreground">
+                      Aucun produit trouvé
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              articles.map((article) => (
+                <tr
+                  key={article.id}
+                  className="border-b border-border/50 transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
+                >
+                  <td className="px-6 py-4 align-middle">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm ring-1 ring-primary/20">
+                        <Package className="h-4 w-4" />
+                      </div>
+                      <span className="font-medium text-foreground">
+                        {article.name}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 align-middle">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                          article.currentStock === 0
+                            ? "bg-destructive/10 text-destructive"
+                            : article.currentStock <= 10
+                              ? "bg-amber-500/10 text-amber-600"
+                              : "bg-emerald-500/10 text-emerald-600"
+                        }`}
+                      >
+                        {article.currentStock}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 align-middle">
+                    <span className="text-foreground/80">
+                      {article.averagePrice.toLocaleString("fr-FR", {
+                        style: "currency",
+                        currency: "TND",
+                      })}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 align-middle">
+                    <div className="flex items-center gap-2 text-foreground/80">
+                      <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
+                      {article.warehouseName}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 align-middle">
+                    <div className="flex items-center gap-2 text-foreground/80">
+                      <Ruler className="h-3.5 w-3.5 text-muted-foreground" />
+                      {article.unitName}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 align-middle">
+                    <div className="flex items-center gap-2 text-foreground/80">
+                      <Tag className="h-3.5 w-3.5 text-muted-foreground" />
+                      {article.categoryName}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 text-right align-middle">
+                    <div className="flex items-center justify-end gap-2">
+                      {/* View Button */}
+                      <Button
+                        onClick={() => {
+                          setSelectedArticle(article);
+                          setShowDetailsModal(true);
+                        }}
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                      >
+                        <span className="sr-only">Voir détails</span>
+                        <Eye className="h-4 w-4" />
+                      </Button>
+
+                      {/* Delete Button */}
+                      <Button
+                        onClick={() => {
+                          setSelectedArticle(article);
+                          setShowDeleteModal(true);
+                        }}
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      >
+                        <span className="sr-only">Supprimer</span>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
+
+      {/* Pagination Controls */}
+      {hasArticles && (
+        <div className="mt-6 flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">
+            Page {page} sur {totalPages || 1} — {total} produit
+            {total !== 1 ? "s" : ""} au total
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1 || isLoading}
+              onClick={() => {
+                useProductStore.getState().fetchArticles(true);
+              }}
+              className="gap-1"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Précédent
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={lastPage || isLoading}
+              onClick={handleLoadNextPage}
+              className="gap-1"
+            >
+              Suivant
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Create Product Modal */}
       <CreateProductModal
@@ -297,7 +391,7 @@ export const Products = () => {
         article={selectedArticle ?? null}
       />
 
-      {/* Filter Products Modal */}
+      {/* Filter Product Modal */}
       <FilterProductsModal
         open={filterModal}
         onOpenChange={() => setFilterModal(false)}

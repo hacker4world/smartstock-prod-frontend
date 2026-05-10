@@ -1,4 +1,3 @@
-// /src/components/modals/articles/CreateProductModal.tsx
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,46 +15,10 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-  CustomSelect,
-  IconSelectOption,
-} from "@/components/reusables/CustomSelect";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { CustomSelect } from "@/components/reusables/CustomSelect";
+import { StatusBanner } from "@/components/reusables/status-banner";
+import { useCreateProduct } from "@/hooks/articles/useCreateProduct";
 import { Loader2, Plus, Package, Building2, Ruler, Tag } from "lucide-react";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-
-const warehouses: IconSelectOption[] = [
-  { value: "1", label: "Entrepôt Principal" },
-  { value: "2", label: "Entrepôt Secondaire" },
-];
-
-const units: IconSelectOption[] = [
-  { value: "1", label: "Pièce" },
-  { value: "2", label: "Kg" },
-  { value: "3", label: "Litre" },
-  { value: "4", label: "Mètre" },
-];
-
-const categories: IconSelectOption[] = [
-  { value: "1", label: "Résistances" },
-  { value: "2", label: "Condensateurs" },
-  { value: "3", label: "PCB simples" },
-  { value: "4", label: "Pistons" },
-  { value: "5", label: "Vannes de régulation" },
-];
-
-const createProductSchema = z.object({
-  name: z.string().min(1, "Le nom est requis"),
-  currentStock: z.string().min(1, "Le stock actuel est requis"),
-  averagePrice: z.string().min(1, "Le prix moyen est requis"),
-  warehouseId: z.string().min(1, "Le dépôt est requis"),
-  unitId: z.string().min(1, "L'unité est requise"),
-  categoryId: z.string().min(1, "La catégorie est requise"),
-});
-
-type CreateProductFormData = z.infer<typeof createProductSchema>;
 
 interface CreateProductModalProps {
   open: boolean;
@@ -66,33 +29,36 @@ export function CreateProductModal({
   open,
   onOpenChange,
 }: CreateProductModalProps) {
-  const [isLoading, setIsLoading] = useState(false);
-
-  const form = useForm<CreateProductFormData>({
-    resolver: zodResolver(createProductSchema),
-    defaultValues: {
-      name: "",
-      currentStock: "",
-      averagePrice: "",
-      warehouseId: "",
-      unitId: "",
-      categoryId: "",
-    },
+  const {
+    form,
+    isLoading,
+    error,
+    unitOptions,
+    warehouseOptions,
+    categoryOptions,
+    loadingUnits,
+    loadingWarehouses,
+    loadingCategories,
+    unitsError,
+    warehousesError,
+    categoriesError,
+    handleCategorySearch,
+    onSubmit,
+    reset,
+  } = useCreateProduct(() => {
+    onOpenChange(false);
   });
 
-  const onSubmit = async (_data: CreateProductFormData) => {
-    setIsLoading(true);
-    // API call will be added later
-    setTimeout(() => {
-      setIsLoading(false);
-      onOpenChange(false);
-      form.reset();
-    }, 500);
+  const handleOpenChange = (newOpen: boolean) => {
+    if (!newOpen) {
+      reset();
+    }
+    onOpenChange(newOpen);
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
             <Plus className="h-5 w-5" />
@@ -102,6 +68,15 @@ export function CreateProductModal({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            {/* Global error banner */}
+            {error && (
+              <StatusBanner
+                variant="danger"
+                title={"Erreur de création du produit"}
+                description={error}
+              />
+            )}
+
             <div className="space-y-4">
               <FormField
                 control={form.control}
@@ -124,70 +99,21 @@ export function CreateProductModal({
                 )}
               />
 
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="currentStock"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        <Package className="h-3.5 w-3.5 text-muted-foreground" />
-                        Stock actuel
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          placeholder="0"
-                          disabled={isLoading}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="averagePrice"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        <Tag className="h-3.5 w-3.5 text-muted-foreground" />
-                        Prix moyen
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          placeholder="0.00"
-                          disabled={isLoading}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
               <FormField
                 control={form.control}
-                name="warehouseId"
+                name="currentStock"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>
-                      <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-                      Dépôt
+                      <Package className="h-3.5 w-3.5 text-muted-foreground" />
+                      Stock minimum
                     </FormLabel>
                     <FormControl>
-                      <CustomSelect
-                        options={warehouses}
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        placeholder="Sélectionner un dépôt"
-                        searchable
+                      <Input
+                        type="number"
+                        placeholder="0"
                         disabled={isLoading}
+                        {...field}
                       />
                     </FormControl>
                     <FormMessage />
@@ -207,14 +133,21 @@ export function CreateProductModal({
                       </FormLabel>
                       <FormControl>
                         <CustomSelect
-                          options={units}
-                          value={field.value}
-                          onValueChange={field.onChange}
-                          placeholder="Sélectionner une unité"
-                          searchable
-                          disabled={isLoading}
+                          options={unitOptions}
+                          value={field.value ? Number(field.value) : ""}
+                          onValueChange={(val) => field.onChange(String(val))}
+                          placeholder={
+                            loadingUnits
+                              ? "Chargement des unités..."
+                              : "Sélectionner une unité"
+                          }
+                          searchable={false}
+                          disabled={isLoading || loadingUnits}
                         />
                       </FormControl>
+                      {unitsError && (
+                        <p className="text-sm text-destructive">{unitsError}</p>
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}
@@ -231,19 +164,62 @@ export function CreateProductModal({
                       </FormLabel>
                       <FormControl>
                         <CustomSelect
-                          options={categories}
-                          value={field.value}
-                          onValueChange={field.onChange}
-                          placeholder="Sélectionner une catégorie"
+                          options={categoryOptions}
+                          value={field.value ? Number(field.value) : ""}
+                          onValueChange={(val) => field.onChange(String(val))}
+                          onSearch={handleCategorySearch}
+                          placeholder={
+                            loadingCategories
+                              ? "Chargement des catégories..."
+                              : "Sélectionner une catégorie"
+                          }
                           searchable
-                          disabled={isLoading}
+                          disabled={isLoading || loadingCategories}
                         />
                       </FormControl>
+                      {categoriesError && (
+                        <p className="text-sm text-destructive">
+                          {categoriesError}
+                        </p>
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}
                 />
               </div>
+
+              <FormField
+                control={form.control}
+                name="warehouseId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
+                      Dépôt
+                    </FormLabel>
+                    <FormControl>
+                      <CustomSelect
+                        options={warehouseOptions}
+                        value={field.value ? Number(field.value) : ""}
+                        onValueChange={(val) => field.onChange(String(val))}
+                        placeholder={
+                          loadingWarehouses
+                            ? "Chargement des dépôts..."
+                            : "Sélectionner un dépôt"
+                        }
+                        searchable={false}
+                        disabled={isLoading || loadingWarehouses}
+                      />
+                    </FormControl>
+                    {warehousesError && (
+                      <p className="text-sm text-destructive">
+                        {warehousesError}
+                      </p>
+                    )}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </div>
 
             <DialogFooter className="gap-2">
