@@ -7,6 +7,8 @@ import {
   SuccessResponse,
   PaginatedAccounts,
   AccountStats,
+  LoginDto,
+  LoginResponseData,
 } from "../models/Account.model";
 
 const BASE_URL = "/accounts";
@@ -65,6 +67,16 @@ export const getAccountStats = async (): Promise<
 > => {
   const { data } = await apiClient.get<SuccessResponse<AccountStats>>(
     `${BASE_URL}/stats`,
+  );
+  return data;
+};
+
+export const login = async (
+  dto: LoginDto,
+): Promise<SuccessResponse<LoginResponseData>> => {
+  const { data } = await apiClient.post<SuccessResponse<LoginResponseData>>(
+    `${BASE_URL}/login`,
+    dto,
   );
   return data;
 };

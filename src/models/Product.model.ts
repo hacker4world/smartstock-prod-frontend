@@ -20,6 +20,19 @@ export interface Product {
 }
 
 // ──────────────────────────────────────────────
+// Filters (matches backend ProductFilters DTO)
+// ──────────────────────────────────────────────
+export interface ProductFilters {
+  name?: string;
+  stock?: number;
+  minimumStock?: number;
+  averagePrice?: number;
+  unitId?: number;
+  warehouseId?: number;
+  categoryId?: number;
+}
+
+// ──────────────────────────────────────────────
 // UI Model (flat fields — used by existing modals)
 // ──────────────────────────────────────────────
 export interface ArticleModel {
@@ -52,10 +65,6 @@ export interface UpdateProductRequest {
   unitId?: number;
   warehouseId?: number;
   categoryId?: number;
-}
-
-export interface ProductFilters {
-  name?: string;
 }
 
 export interface ListProductRequest {

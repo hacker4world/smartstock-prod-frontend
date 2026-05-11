@@ -20,6 +20,14 @@ interface ProductState {
   searchQuery: string;
   isFiltered: boolean;
 
+  // Advanced filter state
+  currentStockFilter: string;
+  minimumStockFilter: string;
+  averagePriceFilter: string;
+  unitFilter: string;
+  warehouseFilter: string;
+  categoryFilter: string;
+
   // UI state
   isLoading: boolean;
   error: string | null;
@@ -30,6 +38,14 @@ interface ProductState {
   setSearchQuery: (query: string) => void;
   searchArticles: () => Promise<void>;
   clearSearch: () => Promise<void>;
+  setCurrentStockFilter: (value: string) => void;
+  setMinimumStockFilter: (value: string) => void;
+  setAveragePriceFilter: (value: string) => void;
+  setUnitFilter: (value: string) => void;
+  setWarehouseFilter: (value: string) => void;
+  setCategoryFilter: (value: string) => void;
+  applyFilters: () => Promise<void>;
+  clearFilters: () => Promise<void>;
   addArticle: (article: ArticleModel) => void;
   updateArticle: (id: number, data: Partial<ArticleModel>) => void;
   removeArticle: (id: number) => void;
@@ -45,6 +61,12 @@ const initialState = {
   lastPage: false,
   searchQuery: "",
   isFiltered: false,
+  currentStockFilter: "",
+  minimumStockFilter: "",
+  averagePriceFilter: "",
+  unitFilter: "",
+  warehouseFilter: "",
+  categoryFilter: "",
   isLoading: false,
   error: null,
 };
@@ -68,12 +90,30 @@ function extractErrorMessage(err: unknown, defaultMessage: string): string {
 }
 
 /**
- * Builds the filters object from the current search query.
+ * Builds the filters object from the current search query and advanced filters.
  * Returns undefined if no filters are active.
  */
-function buildFilters(searchQuery: string): ProductFilters | undefined {
+function buildFilters(
+  searchQuery: string,
+  currentStockFilter: string,
+  minimumStockFilter: string,
+  averagePriceFilter: string,
+  unitFilter: string,
+  warehouseFilter: string,
+  categoryFilter: string,
+): ProductFilters | undefined {
   const filters: ProductFilters = {};
   if (searchQuery.trim()) filters.name = searchQuery.trim();
+  if (currentStockFilter.trim())
+    filters.stock = Number(currentStockFilter.trim()); // ← changed from currentStock to stock
+  if (minimumStockFilter.trim())
+    filters.minimumStock = Number(minimumStockFilter.trim());
+  if (averagePriceFilter.trim())
+    filters.averagePrice = Number(averagePriceFilter.trim());
+  if (unitFilter.trim()) filters.unitId = Number(unitFilter.trim());
+  if (warehouseFilter.trim())
+    filters.warehouseId = Number(warehouseFilter.trim());
+  if (categoryFilter.trim()) filters.categoryId = Number(categoryFilter.trim());
   return Object.keys(filters).length > 0 ? filters : undefined;
 }
 
@@ -93,7 +133,15 @@ export const useProductStore = create<ProductState>()((set, get) => ({
     const params: ListProductRequest = {
       page: currentPage,
       pageSize: state.pageSize,
-      filters: buildFilters(state.searchQuery),
+      filters: buildFilters(
+        state.searchQuery,
+        state.currentStockFilter,
+        state.minimumStockFilter,
+        state.averagePriceFilter,
+        state.unitFilter,
+        state.warehouseFilter,
+        state.categoryFilter,
+      ),
     };
 
     try {
@@ -144,7 +192,15 @@ export const useProductStore = create<ProductState>()((set, get) => ({
     const params: ListProductRequest = {
       page: 1,
       pageSize: state.pageSize,
-      filters: buildFilters(state.searchQuery),
+      filters: buildFilters(
+        state.searchQuery,
+        state.currentStockFilter,
+        state.minimumStockFilter,
+        state.averagePriceFilter,
+        state.unitFilter,
+        state.warehouseFilter,
+        state.categoryFilter,
+      ),
     };
 
     try {
@@ -181,6 +237,122 @@ export const useProductStore = create<ProductState>()((set, get) => ({
     const params: ListProductRequest = {
       page: 1,
       pageSize: get().pageSize,
+    };
+
+    try {
+      const response = await productClient.getFiltered(params);
+      const { items, total, page, pageSize, lastPage } = response.data.data;
+
+      set({
+        articles: items.map(productToArticleModel),
+        total,
+        page,
+        pageSize,
+        lastPage,
+        isLoading: false,
+      });
+    } catch (err: unknown) {
+      const message = extractErrorMessage(
+        err,
+        "Erreur lors du chargement des produits",
+      );
+      set({ error: message, isLoading: false });
+    }
+  },
+
+  // ── Advanced filter setters ──────────────────────────────
+
+  setCurrentStockFilter: (value: string) => {
+    set({ currentStockFilter: value });
+  },
+
+  setMinimumStockFilter: (value: string) => {
+    set({ minimumStockFilter: value });
+  },
+
+  setAveragePriceFilter: (value: string) => {
+    set({ averagePriceFilter: value });
+  },
+
+  setUnitFilter: (value: string) => {
+    set({ unitFilter: value });
+  },
+
+  setWarehouseFilter: (value: string) => {
+    set({ warehouseFilter: value });
+  },
+
+  setCategoryFilter: (value: string) => {
+    set({ categoryFilter: value });
+  },
+
+  // ── Apply / Clear filters ────────────────────────────────
+
+  applyFilters: async () => {
+    set({
+      articles: [],
+      page: 1,
+      isFiltered: true,
+      error: null,
+      isLoading: true,
+    });
+
+    const state = get();
+    const params: ListProductRequest = {
+      page: 1,
+      pageSize: state.pageSize,
+      filters: buildFilters(
+        state.searchQuery,
+        state.currentStockFilter,
+        state.minimumStockFilter,
+        state.averagePriceFilter,
+        state.unitFilter,
+        state.warehouseFilter,
+        state.categoryFilter,
+      ),
+    };
+
+    try {
+      const response = await productClient.getFiltered(params);
+      const { items, total, page, pageSize, lastPage } = response.data.data;
+
+      set({
+        articles: items.map(productToArticleModel),
+        total,
+        page,
+        pageSize,
+        lastPage,
+        isLoading: false,
+      });
+    } catch (err: unknown) {
+      const message = extractErrorMessage(
+        err,
+        "Erreur lors de l'application des filtres",
+      );
+      set({ error: message, isLoading: false });
+    }
+  },
+
+  clearFilters: async () => {
+    set({
+      currentStockFilter: "",
+      minimumStockFilter: "",
+      averagePriceFilter: "",
+      unitFilter: "",
+      warehouseFilter: "",
+      categoryFilter: "",
+      isFiltered: get().searchQuery ? true : false,
+      articles: [],
+      page: 1,
+      error: null,
+      isLoading: true,
+    });
+
+    const state = get();
+    const params: ListProductRequest = {
+      page: 1,
+      pageSize: state.pageSize,
+      filters: buildFilters(state.searchQuery, "", "", "", "", "", ""),
     };
 
     try {

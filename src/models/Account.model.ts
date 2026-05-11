@@ -22,7 +22,6 @@ export interface CreateAccountDto {
   lastname: string;
   username: string;
   password: string;
-  role: AccountRole;
 }
 
 export interface UpdateAccountDto {
@@ -70,3 +69,21 @@ export interface AccountStats {
   constructionSiteManagers: number;
   productKeepers: number;
 }
+
+export interface LoginDto {
+  username: string;
+  password: string;
+}
+
+export interface LoginResponseData {
+  account: Account;
+  token: string;
+}
+
+export const roleLabels: Record<AccountRole, string> = {
+  [AccountRole.ADMIN]: "Administrateur",
+  [AccountRole.ADMIN1]: "Administrateur 1",
+  [AccountRole.ADMIN2]: "Administrateur 2",
+  [AccountRole.PRODUCT_KEEPER]: "Magazinier",
+  [AccountRole.CONSTRUCTION_SITE_MANAGER]: "Responsable Chantier",
+};

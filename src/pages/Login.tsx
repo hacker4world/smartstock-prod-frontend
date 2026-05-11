@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Package, Eye, EyeOff, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { isAxiosError } from "axios";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -14,14 +16,60 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { StatusBanner } from "@/components/reusables/status-banner";
+import { login } from "@/services/account.service";
+import { useAuthStore } from "@/store/authStore";
+import { AccountRole } from "@/models/Account.model";
 
 export const Login = () => {
+  const navigate = useNavigate();
+  const setAuth = useAuthStore((state) => state.setAuth);
+
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // No real auth logic — just UI placeholder
+    setError(null);
+    setIsLoading(true);
+
+    try {
+      const response = await login({ username, password });
+      const { account, token } = response.data;
+
+      // Construction site managers cannot use the web dashboard
+      if (account.role === AccountRole.CONSTRUCTION_SITE_MANAGER) {
+        setError(
+          "Les chefs de chantier ne peuvent utiliser que l'application mobile. Le tableau de bord web leur est inaccessible.",
+        );
+        return;
+      }
+
+      setAuth(account, token);
+      toast.success(response.message || "Connexion réussie");
+      navigate("/");
+    } catch (err: unknown) {
+      if (isAxiosError(err)) {
+        if (err.response?.data?.message) {
+          setError(err.response.data.message);
+        } else if (!err.response) {
+          setError(
+            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
+          );
+        } else {
+          setError("Erreur lors de la connexion. Veuillez réessayer.");
+        }
+      } else if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Erreur lors de la connexion. Veuillez réessayer.");
+      }
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -37,7 +85,7 @@ export const Login = () => {
         <div className="absolute -bottom-40 -right-40 h-80 w-80 rounded-full bg-primary/10 blur-3xl" />
       </div>
 
-      <Card className="w-full max-w-md animate-fade-in border-border/50 shadow-card backdrop-blur-sm">
+      <Card className="w-full max-w-xl animate-fade-in border-border/50 shadow-card backdrop-blur-sm">
         <CardHeader className="space-y-1 text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-green shadow-glow">
             <Package className="h-7 w-7 text-white" />
@@ -50,6 +98,14 @@ export const Login = () => {
 
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">
+            {error && (
+              <StatusBanner
+                variant="danger"
+                title="Erreur de connexion"
+                description={error}
+              />
+            )}
+
             <div className="space-y-2">
               <Label htmlFor="username">Nom d'utilisateur</Label>
               <Input
@@ -59,6 +115,8 @@ export const Login = () => {
                 required
                 disabled={isLoading}
                 className="h-11"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
               />
             </div>
 
@@ -72,6 +130,8 @@ export const Login = () => {
                   required
                   disabled={isLoading}
                   className="h-11 pr-10"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                 />
                 <button
                   type="button"

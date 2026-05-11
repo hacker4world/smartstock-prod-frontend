@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Package, Eye, EyeOff, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { isAxiosError } from "axios";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -14,14 +16,83 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { StatusBanner } from "@/components/reusables/status-banner";
+import { CustomSelect } from "@/components/reusables/CustomSelect";
+import { createAccount } from "@/services/account.service";
+import { AccountRole } from "@/models/Account.model";
+import {
+  createAccountSchema,
+  CreateAccountFormData,
+} from "@/models/form-validations/account.schema";
+
+const ROLE_OPTIONS = [
+  { value: AccountRole.ADMIN, label: "Administrateur" },
+  { value: AccountRole.ADMIN1, label: "Admin 1" },
+  { value: AccountRole.ADMIN2, label: "Admin 2" },
+  {
+    value: AccountRole.CONSTRUCTION_SITE_MANAGER,
+    label: "Chef de chantier",
+  },
+  { value: AccountRole.PRODUCT_KEEPER, label: "Magasinier" },
+];
 
 export const Signup = () => {
+  const navigate = useNavigate();
+
+  const [firstname, setFirstname] = useState("");
+  const [lastname, setLastname] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [role, setRole] = useState<AccountRole | "">("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // No real auth logic — just UI placeholder
+    setError(null);
+
+    // Client-side validation via Zod
+    const formData: CreateAccountFormData = {
+      firstname,
+      lastname,
+      username,
+      password,
+    };
+
+    const validation = createAccountSchema.safeParse(formData);
+    if (!validation.success) {
+      const firstIssue = validation.error.issues[0];
+      setError(firstIssue.message);
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const response = await createAccount(validation.data as any);
+
+      toast.success(response.message || "Compte créé avec succès");
+      navigate("/login");
+    } catch (err: unknown) {
+      if (isAxiosError(err)) {
+        if (err.response?.data?.message) {
+          setError(err.response.data.message);
+        } else if (!err.response) {
+          setError(
+            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
+          );
+        } else {
+          setError("Erreur lors de la création du compte. Veuillez réessayer.");
+        }
+      } else if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Erreur lors de la création du compte. Veuillez réessayer.");
+      }
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -37,7 +108,7 @@ export const Signup = () => {
         <div className="absolute -bottom-40 -right-40 h-80 w-80 rounded-full bg-primary/10 blur-3xl" />
       </div>
 
-      <Card className="w-full max-w-md animate-fade-in border-border/50 shadow-card backdrop-blur-sm">
+      <Card className="w-full max-w-xl animate-fade-in border-border/50 shadow-card backdrop-blur-sm">
         <CardHeader className="space-y-1 text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-green shadow-glow">
             <Package className="h-7 w-7 text-white" />
@@ -48,6 +119,14 @@ export const Signup = () => {
 
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">
+            {error && (
+              <StatusBanner
+                variant="danger"
+                title="Erreur d'inscription"
+                description={error}
+              />
+            )}
+
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="firstname">Prénom</Label>
@@ -58,6 +137,8 @@ export const Signup = () => {
                   required
                   disabled={isLoading}
                   className="h-11"
+                  value={firstname}
+                  onChange={(e) => setFirstname(e.target.value)}
                 />
               </div>
 
@@ -70,6 +151,8 @@ export const Signup = () => {
                   required
                   disabled={isLoading}
                   className="h-11"
+                  value={lastname}
+                  onChange={(e) => setLastname(e.target.value)}
                 />
               </div>
             </div>
@@ -83,6 +166,8 @@ export const Signup = () => {
                 required
                 disabled={isLoading}
                 className="h-11"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
               />
             </div>
 
@@ -96,6 +181,8 @@ export const Signup = () => {
                   required
                   disabled={isLoading}
                   className="h-11 pr-10"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                 />
                 <button
                   type="button"

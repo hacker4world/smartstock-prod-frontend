@@ -39,7 +39,7 @@ import {
   CustomSelect,
   IconSelectOption,
 } from "@/components/reusables/CustomSelect";
-import { Account, AccountRole } from "@/models/Account.model";
+import { Account, AccountRole, roleLabels } from "@/models/Account.model";
 import { useUpdateVerifiedAccount } from "@/hooks/verified-accounts/updateVerifiedAccount.hook";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
@@ -77,14 +77,6 @@ const roleOptions: IconSelectOption[] = [
     icon: HardHat,
   },
 ];
-
-const roleLabels: Record<AccountRole, string> = {
-  [AccountRole.ADMIN]: "Administrateur",
-  [AccountRole.ADMIN1]: "Administrateur 1",
-  [AccountRole.ADMIN2]: "Administrateur 2",
-  [AccountRole.PRODUCT_KEEPER]: "Magazinier",
-  [AccountRole.CONSTRUCTION_SITE_MANAGER]: "Responsable Chantier",
-};
 
 export function VerifiedAccountDetailsModal({
   open,

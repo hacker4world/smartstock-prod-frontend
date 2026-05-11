@@ -38,6 +38,8 @@ import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
 import logo from "@/assets/logo.jfif";
 import { title } from "process";
+import { useAuthStore } from "@/store/authStore";
+import { roleLabels } from "@/models/Account.model";
 
 const navigationItems = [
   { title: "Tableau de bord", url: "/", icon: LayoutDashboard },
@@ -309,13 +311,31 @@ export function DashboardSidebar() {
         <div className="flex-shrink-0 border-t border-sidebar-border p-4">
           <div className="flex items-center gap-3 rounded-lg bg-secondary/50 p-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
-              <span className="text-sm font-medium text-foreground">AA</span>
+              <span className="text-sm font-medium text-foreground">
+                {(() => {
+                  const account = useAuthStore((state) => state.account);
+                  if (!account) return "??";
+                  return (
+                    account.firstname.charAt(0) + account.lastname.charAt(0)
+                  ).toUpperCase();
+                })()}
+              </span>
             </div>
             <div className="flex-1 truncate">
               <p className="text-sm font-medium text-foreground">
-                Abdelaziz Arfaoui
+                {(() => {
+                  const account = useAuthStore((state) => state.account);
+                  if (!account) return "Non connecté";
+                  return `${account.firstname} ${account.lastname}`;
+                })()}
               </p>
-              <p className="text-xs text-muted-foreground">Développeur</p>
+              <p className="text-xs text-muted-foreground">
+                {(() => {
+                  const account = useAuthStore((state) => state.account);
+                  if (!account) return "";
+                  return roleLabels[account.role];
+                })()}
+              </p>
             </div>
           </div>
         </div>

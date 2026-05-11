@@ -6,47 +6,35 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  CustomSelect,
-  IconSelectOption,
-} from "@/components/reusables/CustomSelect";
-import { ArticleModel } from "@/models/Product.model.ts";
+import { CustomSelect } from "@/components/reusables/CustomSelect";
+import { StatusBanner } from "@/components/reusables/status-banner";
+import { ArticleModel } from "@/models/Product.model";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import {
   Building2,
   IdCard,
   List,
+  Loader2,
   Package,
   Ruler,
   Tag,
   UserRoundPen,
 } from "lucide-react";
-
-const warehouses: IconSelectOption[] = [
-  { value: "1", label: "Entrepôt Principal" },
-  { value: "2", label: "Entrepôt Secondaire" },
-];
-
-const units: IconSelectOption[] = [
-  { value: "1", label: "Pièce" },
-  { value: "2", label: "Kg" },
-  { value: "3", label: "Litre" },
-  { value: "4", label: "Mètre" },
-];
-
-const categories: IconSelectOption[] = [
-  { value: "1", label: "Résistances" },
-  { value: "2", label: "Condensateurs" },
-  { value: "3", label: "PCB simples" },
-  { value: "4", label: "Pistons" },
-  { value: "5", label: "Vannes de régulation" },
-];
+import { useProductDetails } from "@/hooks/articles/useProductDetails";
 
 interface ProductDetailsModalProps {
   open: boolean;
@@ -61,8 +49,37 @@ export function ProductDetailsModal({
 }: ProductDetailsModalProps) {
   const [isEditMode, setIsEditMode] = useState(false);
 
+  const {
+    form,
+    isLoading,
+    error,
+    setError,
+    unitOptions,
+    warehouseOptions,
+    categoryOptions,
+    loadingUnits,
+    loadingWarehouses,
+    loadingCategories,
+    unitsError,
+    warehousesError,
+    categoriesError,
+    handleCategorySearch,
+    onSubmit,
+    reset,
+  } = useProductDetails(article, () => {
+    onOpenChange(false);
+  });
+
+  const handleOpenChange = (newOpen: boolean) => {
+    if (!newOpen) {
+      setIsEditMode(false);
+      reset();
+    }
+    onOpenChange(newOpen);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-xl">{article?.name}</DialogTitle>
@@ -81,7 +98,11 @@ export function ProductDetailsModal({
             <Switch
               id="edit-mode"
               checked={isEditMode}
-              onCheckedChange={setIsEditMode}
+              onCheckedChange={(checked) => {
+                setIsEditMode(checked);
+                setError?.(null);
+              }}
+              disabled={isLoading}
               className="data-[state=checked]:bg-primary"
             />
             <Label
@@ -116,107 +137,231 @@ export function ProductDetailsModal({
           </TabsList>
 
           <TabsContent value="informations" className="space-y-4 mt-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="name" className="flex items-center gap-2">
-                  <Package className="h-3.5 w-3.5 text-muted-foreground" />
-                  Nom :
-                </Label>
-                <Input
-                  id="name"
-                  value={article?.name}
-                  disabled={!isEditMode}
-                  className={!isEditMode ? "bg-muted/50" : ""}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="stock" className="flex items-center gap-2">
-                  <Package className="h-3.5 w-3.5 text-muted-foreground" />
-                  Stock minimum :
-                </Label>
-                <Input
-                  id="stock"
-                  value={article?.currentStock}
-                  disabled={!isEditMode}
-                  className={!isEditMode ? "bg-muted/50" : ""}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="price" className="flex items-center gap-2">
-                  <Tag className="h-3.5 w-3.5 text-muted-foreground" />
-                  Prix moyen :
-                </Label>
-                <Input
-                  id="price"
-                  value={article?.averagePrice}
-                  disabled={!isEditMode}
-                  className={!isEditMode ? "bg-muted/50" : ""}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="warehouse" className="flex items-center gap-2">
-                  <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-                  Dépôt :
-                </Label>
-                {isEditMode ? (
-                  <CustomSelect
-                    options={warehouses}
-                    value={article?.warehouseId?.toString()}
-                    placeholder="Sélectionner un dépôt"
-                    searchable
-                  />
-                ) : (
-                  <Input
-                    id="warehouse"
-                    value={article?.warehouseName || ""}
-                    disabled
-                    className="bg-muted/50"
+            <Form {...form}>
+              <form
+                onSubmit={form.handleSubmit(onSubmit)}
+                className="space-y-6"
+              >
+                {/* Global error banner */}
+                {error && (
+                  <StatusBanner
+                    variant="danger"
+                    title="Erreur de modification du produit"
+                    description={error}
                   />
                 )}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="unit" className="flex items-center gap-2">
-                  <Ruler className="h-3.5 w-3.5 text-muted-foreground" />
-                  Unité :
-                </Label>
-                {isEditMode ? (
-                  <CustomSelect
-                    options={units}
-                    value={article?.unitId?.toString()}
-                    placeholder="Sélectionner une unité"
-                    searchable
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Name */}
+                  <div className="space-y-2">
+                    <Label htmlFor="name" className="flex items-center gap-2">
+                      <Package className="h-3.5 w-3.5 text-muted-foreground" />
+                      Nom :
+                    </Label>
+                    {isEditMode ? (
+                      <FormField
+                        control={form.control}
+                        name="name"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <Input
+                                id="name"
+                                placeholder="Entrez le nom du produit"
+                                disabled={isLoading}
+                                {...field}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    ) : (
+                      <Input
+                        id="name"
+                        value={article?.name || ""}
+                        disabled
+                        className="bg-muted/50"
+                      />
+                    )}
+                  </div>
+
+                  {/* Stock minimum */}
+                  <div className="space-y-2">
+                    <Label htmlFor="stock" className="flex items-center gap-2">
+                      <Package className="h-3.5 w-3.5 text-muted-foreground" />
+                      Stock minimum :
+                    </Label>
+                    {isEditMode ? (
+                      <FormField
+                        control={form.control}
+                        name="currentStock"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <Input
+                                id="stock"
+                                type="number"
+                                placeholder="0"
+                                disabled={isLoading}
+                                {...field}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    ) : (
+                      <Input
+                        id="stock"
+                        value={article?.currentStock ?? ""}
+                        disabled
+                        className="bg-muted/50"
+                      />
+                    )}
+                  </div>
+
+                  <FormField
+                    control={form.control}
+                    name="categoryId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          <Tag className="h-3.5 w-3.5 text-muted-foreground" />
+                          Catégorie :
+                        </FormLabel>
+                        {isEditMode ? (
+                          <>
+                            <FormControl>
+                              <CustomSelect
+                                options={categoryOptions}
+                                value={field.value ? Number(field.value) : ""}
+                                onValueChange={(val) =>
+                                  field.onChange(String(val))
+                                }
+                                onSearch={handleCategorySearch}
+                                placeholder={
+                                  loadingCategories
+                                    ? "Chargement des catégories..."
+                                    : "Sélectionner une catégorie"
+                                }
+                                searchable
+                                disabled={isLoading || loadingCategories}
+                              />
+                            </FormControl>
+                            {categoriesError && (
+                              <p className="text-sm text-destructive">
+                                {categoriesError}
+                              </p>
+                            )}
+                            <FormMessage />
+                          </>
+                        ) : (
+                          <Input
+                            value={article?.categoryName || ""}
+                            disabled
+                            className="bg-muted/50"
+                          />
+                        )}
+                      </FormItem>
+                    )}
                   />
-                ) : (
-                  <Input
-                    id="unit"
-                    value={article?.unitName || ""}
-                    disabled
-                    className="bg-muted/50"
+
+                  {/* Unité */}
+                  <FormField
+                    control={form.control}
+                    name="unitId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          <Ruler className="h-3.5 w-3.5 text-muted-foreground" />
+                          Unité :
+                        </FormLabel>
+                        {isEditMode ? (
+                          <>
+                            <FormControl>
+                              <CustomSelect
+                                options={unitOptions}
+                                value={field.value ? Number(field.value) : ""}
+                                onValueChange={(val) =>
+                                  field.onChange(String(val))
+                                }
+                                placeholder={
+                                  loadingUnits
+                                    ? "Chargement des unités..."
+                                    : "Sélectionner une unité"
+                                }
+                                searchable={false}
+                                disabled={isLoading || loadingUnits}
+                              />
+                            </FormControl>
+                            {unitsError && (
+                              <p className="text-sm text-destructive">
+                                {unitsError}
+                              </p>
+                            )}
+                            <FormMessage />
+                          </>
+                        ) : (
+                          <Input
+                            value={article?.unitName || ""}
+                            disabled
+                            className="bg-muted/50"
+                          />
+                        )}
+                      </FormItem>
+                    )}
                   />
-                )}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="category" className="flex items-center gap-2">
-                  <Tag className="h-3.5 w-3.5 text-muted-foreground" />
-                  Catégorie :
-                </Label>
-                {isEditMode ? (
-                  <CustomSelect
-                    options={categories}
-                    value={article?.categoryId?.toString()}
-                    placeholder="Sélectionner une catégorie"
-                    searchable
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="warehouseId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
+                          Dépôt :
+                        </FormLabel>
+                        {isEditMode ? (
+                          <>
+                            <FormControl>
+                              <CustomSelect
+                                options={warehouseOptions}
+                                value={field.value ? Number(field.value) : ""}
+                                onValueChange={(val) =>
+                                  field.onChange(String(val))
+                                }
+                                placeholder={
+                                  loadingWarehouses
+                                    ? "Chargement des dépôts..."
+                                    : "Sélectionner un dépôt"
+                                }
+                                searchable={false}
+                                disabled={isLoading || loadingWarehouses}
+                              />
+                            </FormControl>
+                            {warehousesError && (
+                              <p className="text-sm text-destructive">
+                                {warehousesError}
+                              </p>
+                            )}
+                            <FormMessage />
+                          </>
+                        ) : (
+                          <Input
+                            value={article?.warehouseName || ""}
+                            disabled
+                            className="bg-muted/50"
+                          />
+                        )}
+                      </FormItem>
+                    )}
                   />
-                ) : (
-                  <Input
-                    id="category"
-                    value={article?.categoryName || ""}
-                    disabled
-                    className="bg-muted/50"
-                  />
-                )}
-              </div>
-            </div>
+                </div>
+              </form>
+            </Form>
           </TabsContent>
 
           <TabsContent value="history" className="space-y-4 mt-4">
@@ -232,12 +377,25 @@ export function ProductDetailsModal({
         </Tabs>
 
         <DialogFooter className="mt-6">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={isLoading}
+          >
             Fermer
           </Button>
           {isEditMode && (
-            <Button>
-              <UserRoundPen className="h-4 w-4 mr-2" />
+            <Button
+              type="button"
+              onClick={form.handleSubmit(onSubmit)}
+              disabled={isLoading}
+              className="gap-2"
+            >
+              {isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <UserRoundPen className="h-4 w-4" />
+              )}
               Modifier le produit
             </Button>
           )}

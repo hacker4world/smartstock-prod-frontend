@@ -24,6 +24,8 @@ export const productClient = {
 
   /** POST /products/list — Paginated, filtered product listing */
   getFiltered(data: ListProductRequest) {
+    console.log(data);
+
     return apiClient.post<ApiResponse<PaginatedData<Product>>>(
       `${BASE_PATH}/list`,
       data,
@@ -36,11 +38,8 @@ export const productClient = {
   },
 
   /** PATCH /products/:id — Update a product */
-  update(
-    id: number,
-    data: UpdateProductRequest,
-  ): Promise<ApiResponse<Product>> {
-    return apiClient.patch(`${BASE_PATH}/${id}`, data);
+  update(id: number, data: UpdateProductRequest) {
+    return apiClient.patch<ApiResponse<Product>>(`${BASE_PATH}/${id}`, data);
   },
 
   /** DELETE /products/:id — Delete a product */
