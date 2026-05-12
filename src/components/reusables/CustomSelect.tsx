@@ -80,7 +80,8 @@ export function CustomSelect({
   // Triggers the parent search ONLY when Enter is pressed
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && onSearch) {
-      e.preventDefault(); // Prevents unintended form submissions
+      e.preventDefault();
+      e.stopPropagation(); // <-- Prevents Command from handling Enter and closing the dropdown
       onSearch(internalSearchQuery);
     }
   };

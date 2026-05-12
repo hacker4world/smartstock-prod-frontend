@@ -61,7 +61,23 @@ const navigationItems = [
     ],
   },
   { title: "Produits", url: "/products", icon: Box },
-  { title: "Entrées", url: "/vehicles", icon: Warehouse },
+  {
+    title: "Gestion des Entrées",
+    url: "/imports",
+    icon: Warehouse,
+    children: [
+      {
+        title: "Entrées en attentes",
+        url: "/imports/pending",
+        icon: Box,
+      },
+      {
+        title: "Entrées confirmés",
+        url: "/imports/confirmed",
+        icon: Box,
+      },
+    ],
+  },
   { title: "Sorties", url: "/vehicles", icon: Truck },
   {
     title: "Demandes d'Articles",

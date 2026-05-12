@@ -18,6 +18,7 @@ import { Families } from "./pages/classement/Families";
 import { Subfamilies } from "./pages/classement/Subfamilies";
 import { Categories } from "./pages/classement/Categories";
 import { Sites } from "./pages/Sites";
+import { PendingImports } from "./pages/imports/PendingImports";
 
 const queryClient = new QueryClient();
 
@@ -49,6 +50,7 @@ const App = () => (
             <Route path="/classement/subfamilies" element={<Subfamilies />} />
             <Route path="/classement/categories" element={<Categories />} />
             <Route path="/sites" element={<Sites />} />
+            <Route path="/imports/pending" element={<PendingImports />} />
           </Routes>
         </BrowserRouter>
       </TooltipProvider>
