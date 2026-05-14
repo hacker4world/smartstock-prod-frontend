@@ -12,6 +12,14 @@ export function usePendingImports() {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
 
+  const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [selectedImportForDetails, setSelectedImportForDetails] = useState<
+    ImportResponse | undefined
+  >();
+
+  // ── NEW: Filter modal state ─────────────────────
+  const [showFilterModal, setShowFilterModal] = useState(false);
+
   // Zustand store
   const {
     imports,
@@ -113,5 +121,13 @@ export function usePendingImports() {
     deletingId,
     showCreateModal,
     setShowCreateModal,
+    showDetailsModal,
+    setShowDetailsModal,
+    selectedImportForDetails,
+    setSelectedImportForDetails,
+
+    // ── NEW: Filter modal ─────────────────────────
+    showFilterModal,
+    setShowFilterModal,
   };
 }

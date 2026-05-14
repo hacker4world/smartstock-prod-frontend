@@ -39,6 +39,10 @@ function buildImportFormData(
     formData.append("manufacturerId", String(dto.manufacturerId));
   }
 
+  if ("accountId" in dto && dto.accountId !== undefined) {
+    formData.append("accountId", String(dto.accountId));
+  }
+
   // Append importItems as a JSON string (backend will parse it)
   if (dto.importItems !== undefined) {
     formData.append("importItems", JSON.stringify(dto.importItems));
@@ -65,6 +69,8 @@ export async function createImport(
   data: CreateImportDto,
   files?: { bonDeCommande?: File; bonDeLivraison?: File },
 ): Promise<SuccessResponse<ImportResponse>> {
+  console.log(data);
+
   const formData = buildImportFormData(data, files);
   const response = await apiClient.post<SuccessResponse<ImportResponse>>(
     BASE_URL,

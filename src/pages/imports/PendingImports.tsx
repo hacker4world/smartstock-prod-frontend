@@ -1,5 +1,7 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { CreateImportModal } from "@/components/modals/imports/CreateImportModal";
+import { FilterPendingImportsModal } from "@/components/modals/imports/FilterPendingImportsModal"; // ← NEW
+import { ImportDetailsModal } from "@/components/modals/imports/ImportDetailsModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { Button } from "@/components/ui/button";
@@ -22,6 +24,7 @@ import {
   ChevronRight,
   Filter,
   Plus,
+  Eye,
 } from "lucide-react";
 
 export function PendingImports() {
@@ -47,6 +50,12 @@ export function PendingImports() {
     deletingId,
     showCreateModal,
     setShowCreateModal,
+    showDetailsModal,
+    setShowDetailsModal,
+    selectedImportForDetails,
+    setSelectedImportForDetails,
+    showFilterModal, // ← NEW
+    setShowFilterModal, // ← NEW
   } = usePendingImports();
 
   const totalPages = Math.ceil(total / pageSize);
@@ -88,6 +97,7 @@ export function PendingImports() {
           <Button
             variant="outline"
             className="gap-2 border-border h-10 shadow-sm"
+            onClick={() => setShowFilterModal(true)} // ← WIRED
           >
             <Filter className="h-4 w-4" />
             Filtres avancés
@@ -255,6 +265,19 @@ export function PendingImports() {
                     <div className="flex items-center justify-end gap-2">
                       <Button
                         onClick={() => {
+                          setSelectedImportForDetails(imp);
+                          setShowDetailsModal(true);
+                        }}
+                        variant="ghost"
+                        size="sm"
+                        disabled={isLoading}
+                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                      >
+                        <span className="sr-only">Voir les détails</span>
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        onClick={() => {
                           setSelectedImport(imp);
                           setShowDeleteModal(true);
                         }}
@@ -327,6 +350,24 @@ export function PendingImports() {
       <CreateImportModal
         open={showCreateModal}
         onOpenChange={() => setShowCreateModal(false)}
+      />
+
+      {/* Import Details Modal */}
+      {selectedImportForDetails && (
+        <ImportDetailsModal
+          open={showDetailsModal}
+          onOpenChange={(open) => {
+            setShowDetailsModal(open);
+            if (!open) setSelectedImportForDetails(undefined);
+          }}
+          importData={selectedImportForDetails}
+        />
+      )}
+
+      {/* ── NEW: Filter Pending Imports Modal ────── */}
+      <FilterPendingImportsModal
+        open={showFilterModal}
+        onOpenChange={setShowFilterModal}
       />
     </DashboardLayout>
   );

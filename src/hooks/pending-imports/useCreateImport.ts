@@ -18,16 +18,25 @@ import {
   createImportSchema,
   CreateImportFormData,
   ImportItemFormData,
+  importItemSchema,
 } from "@/models/form-validations/import.schema";
 import axios from "axios";
+import z from "zod";
+import { CreateImportItemDto } from "@/models/import-export.dtos";
+import { createImport } from "@/services/import-export.service";
+import { usePendingImportStore } from "@/store/pendingImportStore";
+import { toast } from "sonner";
+import { useAuthStore } from "@/store/authStore";
 
 export type ImportTab = "basic" | "products" | "documents";
 
 const EMPTY_ITEM: ImportItemFormData = {
-  productId: "",
+  productId: 0,
   enteredStock: "",
   unitPrice: "",
 };
+
+type ProductFieldErrors = Record<number, Record<string, string>>;
 
 interface UseCreateImportReturn {
   form: ReturnType<typeof useForm<CreateImportFormData>>;
@@ -63,7 +72,7 @@ interface UseCreateImportReturn {
   updateItem: (
     index: number,
     field: keyof ImportItemFormData,
-    value: string,
+    value: string | number,
   ) => void;
 
   // Files
@@ -77,6 +86,8 @@ interface UseCreateImportReturn {
   error: string | null;
   onSubmit: (data: CreateImportFormData) => Promise<void>;
   reset: () => void;
+  productsValidationErrors: ProductFieldErrors;
+  documentsError: string | null;
 }
 
 export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
@@ -116,16 +127,40 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
     null,
   );
 
+  // Add this after the other state declarations
+  const [productsValidationError, setProductsValidationError] = useState<
+    string | null
+  >(null);
+
+  const [productsValidationErrors, setProductsValidationErrors] =
+    useState<ProductFieldErrors>({});
+
+  const [documentsError, setDocumentsError] = useState<string | null>(null);
+
   const form = useForm<CreateImportFormData>({
     resolver: zodResolver(createImportSchema),
     defaultValues: {
       date: "",
       observation: "",
-      supplierId: "",
-      manufacturerId: "",
+      supplierId: 0,
+      manufacturerId: 0,
       importItems: [{ ...EMPTY_ITEM }],
     },
   });
+
+  useEffect(() => {
+    form.setValue(
+      "importItems",
+      importItems as [
+        typeof importItemSchema._type,
+        ...(typeof importItemSchema._type)[],
+      ],
+      {
+        shouldValidate: false,
+        shouldDirty: false,
+      },
+    );
+  }, [importItems, form]);
 
   // ── Load suppliers on mount ─────────────────────────────
   useEffect(() => {
@@ -362,13 +397,45 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
   };
 
   // ── Tab navigation ──────────────────────────────────────
-  const goToNextTab = useCallback(() => {
-    setActiveTab((prev) => {
-      if (prev === "basic") return "products";
-      if (prev === "products") return "documents";
-      return prev;
-    });
-  }, []);
+  const goToNextTab = useCallback(async () => {
+    let isValid = true;
+
+    if (activeTab === "basic") {
+      isValid = await form.trigger(["date", "supplierId", "manufacturerId"]);
+    } else if (activeTab === "products") {
+      const result = z.array(importItemSchema).safeParse(importItems);
+      if (!result.success) {
+        isValid = false;
+        // Parse Zod issues into per-item, per-field errors
+        const fieldErrors: ProductFieldErrors = {};
+        for (const issue of result.error.issues) {
+          const path = issue.path;
+          if (path.length >= 2) {
+            const itemIndex = path[0] as number;
+            const fieldName = path[1] as string;
+            if (!fieldErrors[itemIndex]) {
+              fieldErrors[itemIndex] = {};
+            }
+            // Only set the first error per field (Zod may return multiple)
+            if (!fieldErrors[itemIndex][fieldName]) {
+              fieldErrors[itemIndex][fieldName] = issue.message;
+            }
+          }
+        }
+        setProductsValidationErrors(fieldErrors);
+      } else {
+        setProductsValidationErrors({});
+      }
+    }
+
+    if (isValid) {
+      setActiveTab((prev) => {
+        if (prev === "basic") return "products";
+        if (prev === "products") return "documents";
+        return prev;
+      });
+    }
+  }, [activeTab, form, importItems]);
 
   const goToPrevTab = useCallback(() => {
     setActiveTab((prev) => {
@@ -391,24 +458,99 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
   }, []);
 
   const updateItem = useCallback(
-    (index: number, field: keyof ImportItemFormData, value: string) => {
+    (
+      index: number,
+      field: keyof ImportItemFormData,
+      value: string | number,
+    ) => {
       setImportItems((prev) =>
         prev.map((item, i) =>
           i === index ? { ...item, [field]: value } : item,
         ),
       );
+
+      setProductsValidationErrors((prev) => {
+        if (!prev[index]) return prev;
+        const { [field]: _, ...rest } = prev[index];
+        if (Object.keys(rest).length === 0) {
+          const updated = { ...prev };
+          delete updated[index];
+          return updated;
+        }
+        return { ...prev, [index]: rest };
+      });
     },
     [],
   );
 
   // ── Form submission (placeholder) ───────────────────────
   const onSubmit = async (data: CreateImportFormData) => {
-    const payload = {
-      ...data,
-      importItems,
-    };
-    console.log("Submit payload (not implemented yet):", payload);
-    // TODO: Implement API call in the future
+    setError(null);
+
+    if (!bonDeCommandeFile && !bonDeLivraisonFile) {
+      setDocumentsError(
+        "Veuillez joindre au moins un document (bon de commande ou bon de livraison).",
+      );
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const currentAccount = useAuthStore.getState().account;
+
+      // Convert form items to DTO format (strings → numbers)
+      const importItemsDto: CreateImportItemDto[] = importItems.map((item) => ({
+        productId: item.productId,
+        enteredStock: Number(item.enteredStock),
+        unitPrice: Number(item.unitPrice),
+      }));
+
+      const payload = {
+        date: data.date,
+        observation: data.observation || undefined,
+        supplierId: data.supplierId,
+        manufacturerId: data.manufacturerId,
+        importItems: importItemsDto,
+        accountId: currentAccount.id,
+      };
+
+      const files = {
+        ...(bonDeCommandeFile ? { bonDeCommande: bonDeCommandeFile } : {}),
+        ...(bonDeLivraisonFile ? { bonDeLivraison: bonDeLivraisonFile } : {}),
+      };
+
+      const response = await createImport(
+        payload,
+
+        Object.keys(files).length > 0 ? files : undefined,
+      );
+
+      // Update zustand store with the newly created import
+      usePendingImportStore.getState().addImport(response.data);
+
+      toast.success("Entrée créée avec succès");
+      reset();
+      onSuccess();
+    } catch (err: unknown) {
+      console.log(err);
+
+      if (axios.isAxiosError(err)) {
+        if (err.response) {
+          const apiMessage = (err.response.data as { message?: string })
+            ?.message;
+          setError(apiMessage || "Erreur lors de la création de l'entrée");
+        } else {
+          setError(
+            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
+          );
+        }
+      } else {
+        setError("Erreur lors de la création de l'entrée");
+      }
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const reset = () => {
@@ -418,6 +560,10 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
     setBonDeLivraisonFile(null);
     setActiveTab("basic");
     setError(null);
+    setProductsValidationError(null);
+
+    setProductsValidationErrors({});
+    setDocumentsError(null);
   };
 
   return {
@@ -447,8 +593,10 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
     setBonDeCommandeFile,
     setBonDeLivraisonFile,
     isLoading,
+    productsValidationErrors,
     error,
     onSubmit,
     reset,
+    documentsError,
   };
 }

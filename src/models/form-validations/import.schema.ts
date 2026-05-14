@@ -1,8 +1,12 @@
-// /src/models/form-validations/import.schema.ts
 import { z } from "zod";
 
 export const importItemSchema = z.object({
-  productId: z.string().min(1, "Le produit est requis"),
+  productId: z.coerce
+    .number({
+      required_error: "Le produit est requis",
+      invalid_type_error: "Le produit est requis",
+    })
+    .min(1, "Le produit est requis"),
   enteredStock: z
     .string()
     .min(1, "Le stock entré est requis")
@@ -20,8 +24,18 @@ export const importItemSchema = z.object({
 export const createImportSchema = z.object({
   date: z.string().min(1, "La date est requise"),
   observation: z.string().optional(),
-  supplierId: z.string().min(1, "Le fournisseur est requis"),
-  manufacturerId: z.string().min(1, "Le fabricant est requis"),
+  supplierId: z.coerce
+    .number({
+      required_error: "Le fournisseur est requis",
+      invalid_type_error: "Le fournisseur est requis",
+    })
+    .min(1, "Le fournisseur est requis"),
+  manufacturerId: z.coerce
+    .number({
+      required_error: "Le fabricant est requis",
+      invalid_type_error: "Le fabricant est requis",
+    })
+    .min(1, "Le fabricant est requis"),
   importItems: z
     .array(importItemSchema)
     .min(1, "Au moins un produit est requis"),

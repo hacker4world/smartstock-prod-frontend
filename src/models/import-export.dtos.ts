@@ -17,6 +17,7 @@ export interface CreateImportDto {
   supplierId: number;
   manufacturerId: number;
   importItems?: CreateImportItemDto[];
+  accountId: number;
 }
 
 export interface UpdateImportItemDto {
@@ -40,8 +41,16 @@ export interface ImportFilters {
   supplierId?: number;
   manufacturerId?: number;
   confirmed?: boolean;
-  dateFrom?: string; // ISO date string
-  dateTo?: string; // ISO date string
+  dateFrom?: string;
+  dateTo?: string;
+  accountId?: number; // <-- NEW
+
+  // --- Filters on ImportItem ---
+  productId?: number;
+  unitPriceFrom?: number;
+  unitPriceTo?: number;
+  enteredStockFrom?: number;
+  enteredStockTo?: number;
 }
 
 export interface ListImportDto {
