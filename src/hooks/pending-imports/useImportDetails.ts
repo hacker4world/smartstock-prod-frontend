@@ -6,6 +6,7 @@ import { useProductStore } from "@/store/productStore";
 import { SupplierModel } from "@/models/Supplier.model";
 import { toast } from "sonner";
 import axios from "axios";
+import { useConfirmedImportStore } from "@/store/confirmedImportsStore";
 
 export type ImportDetailsTab = "basic" | "products" | "documents";
 
@@ -15,8 +16,15 @@ interface UseImportDetailsReturn {
   isConfirming: boolean;
   isDeleting: boolean;
   error: string | null;
+  showConfirmModal: boolean;
+  setShowConfirmModal: (open: boolean) => void;
+  showDeleteModal: boolean;
+  setShowDeleteModal: (open: boolean) => void;
   handleConfirm: () => Promise<void>;
+  handleOpenConfirmModal: () => void;
   handleDelete: () => Promise<void>;
+  handleOpenDeleteModal: () => void;
+  handleConfirmDelete: () => Promise<void>;
   reset: () => void;
 }
 
@@ -28,6 +36,26 @@ export function useImportDetails(
   const [isConfirming, setIsConfirming] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+
+  const handleOpenDeleteModal = useCallback(() => {
+    setShowDeleteModal(true);
+  }, []);
+
+  const handleOpenConfirmModal = useCallback(() => {
+    setShowConfirmModal(true);
+  }, []);
+
+  const reset = useCallback(() => {
+    setActiveTab("basic");
+    setError(null);
+    setIsConfirming(false);
+    setIsDeleting(false);
+    setShowConfirmModal(false);
+    setShowDeleteModal(false);
+  }, []);
 
   const handleConfirm = useCallback(async () => {
     setIsConfirming(true);
@@ -73,6 +101,7 @@ export function useImportDetails(
 
       // Remove the import from the pending list
       usePendingImportStore.getState().removeImport(importData.id);
+      useConfirmedImportStore.getState().addImport(confirmedImport);
 
       toast.success("Entrée confirmée avec succès");
       onClose();
@@ -123,12 +152,10 @@ export function useImportDetails(
     }
   }, [importData.id, onClose]);
 
-  const reset = useCallback(() => {
-    setActiveTab("basic");
-    setError(null);
-    setIsConfirming(false);
-    setIsDeleting(false);
-  }, []);
+  const handleConfirmDelete = useCallback(async () => {
+    await handleDelete();
+    setShowDeleteModal(false);
+  }, [handleDelete]);
 
   return {
     activeTab,
@@ -136,8 +163,15 @@ export function useImportDetails(
     isConfirming,
     isDeleting,
     error,
+    showConfirmModal,
+    setShowConfirmModal,
+    showDeleteModal,
+    setShowDeleteModal,
     handleConfirm,
+    handleOpenConfirmModal,
     handleDelete,
+    handleOpenDeleteModal,
+    handleConfirmDelete,
     reset,
   };
 }

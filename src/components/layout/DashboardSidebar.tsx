@@ -1,20 +1,11 @@
 import {
-  Users,
-  Car,
-  CalendarDays,
-  Tag,
-  CreditCard,
   Wrench,
   Bell,
-  Settings,
   LayoutDashboard,
   ChevronLeft,
   ChevronRight,
-  Sheet,
-  Key,
   ClipboardCheck,
   CalendarSync,
-  CalendarCheck,
   CircleUser,
   Box,
   Warehouse,
@@ -38,7 +29,7 @@ import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
 import logo from "@/assets/logo.jfif";
 import { title } from "process";
-import { useAuthStore } from "@/store/authStore";
+import { AuthState, useAuthStore } from "@/store/authStore";
 import { roleLabels } from "@/models/Account.model";
 
 const navigationItems = [
@@ -78,7 +69,23 @@ const navigationItems = [
       },
     ],
   },
-  { title: "Sorties", url: "/vehicles", icon: Truck },
+  {
+    title: "Gestion des Sorties",
+    url: "/exports",
+    icon: Truck,
+    children: [
+      {
+        title: "Sorties en attentes",
+        url: "/exports/pending",
+        icon: PackageX,
+      },
+      {
+        title: "Sorties confirmées",
+        url: "/exports/confirmed",
+        icon: PackageCheck,
+      },
+    ],
+  },
   {
     title: "Demandes d'Articles",
     url: "/article-requests",
@@ -147,7 +154,7 @@ const navigationItems = [
       },
     ],
   },
-  { title: "Notifications", url: "/vehicles", icon: Bell },
+  { title: "Notifications", url: "/notifications", icon: Bell },
   { title: "Se déconnecter", url: "/vehicles", icon: Power },
 ];
 
@@ -155,6 +162,8 @@ export function DashboardSidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
   const location = useLocation();
+
+  const { account } = useAuthStore((state: AuthState) => state);
 
   useEffect(() => {
     if (collapsed) {
@@ -329,7 +338,6 @@ export function DashboardSidebar() {
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
               <span className="text-sm font-medium text-foreground">
                 {(() => {
-                  const account = useAuthStore((state) => state.account);
                   if (!account) return "??";
                   return (
                     account.firstname.charAt(0) + account.lastname.charAt(0)
@@ -340,14 +348,12 @@ export function DashboardSidebar() {
             <div className="flex-1 truncate">
               <p className="text-sm font-medium text-foreground">
                 {(() => {
-                  const account = useAuthStore((state) => state.account);
                   if (!account) return "Non connecté";
                   return `${account.firstname} ${account.lastname}`;
                 })()}
               </p>
               <p className="text-xs text-muted-foreground">
                 {(() => {
-                  const account = useAuthStore((state) => state.account);
                   if (!account) return "";
                   return roleLabels[account.role];
                 })()}

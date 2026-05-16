@@ -1,5 +1,6 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { ConfirmedImportDetailsModal } from "@/components/modals/imports/ConfirmedImportDetailsModal";
+import { FilterConfirmedImportsModal } from "@/components/modals/imports/FilterConfirmedImportsModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ import {
   Warehouse,
   ChevronLeft,
   ChevronRight,
+  Filter,
   Eye,
 } from "lucide-react";
 
@@ -48,6 +50,9 @@ export function ConfirmedImports() {
     setShowDetailsModal,
     selectedImportForDetails,
     setSelectedImportForDetails,
+    showFilterModal,
+    setShowFilterModal,
+    clearFilters,
   } = useConfirmedImports();
 
   const totalPages = Math.ceil(total / pageSize);
@@ -85,6 +90,16 @@ export function ConfirmedImports() {
             <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
           )}
         </div>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            className="gap-2 border-border h-10 shadow-sm"
+            onClick={() => setShowFilterModal(true)}
+          >
+            <Filter className="h-4 w-4" />
+            Filtres avancés
+          </Button>
+        </div>
       </div>
 
       {/* Error Banner */}
@@ -111,7 +126,7 @@ export function ConfirmedImports() {
             size="sm"
             onClick={() => {
               setSearchInput("");
-              clearSearch();
+              clearFilters();
             }}
             className="h-8 text-xs"
           >
@@ -129,7 +144,7 @@ export function ConfirmedImports() {
                 <div className="flex items-center gap-2">
                   <User className="h-4 w-4 text-primary" />
                   <span className="uppercase text-xs tracking-wider">
-                    Magazinier
+                    Magasinier
                   </span>
                 </div>
               </th>
@@ -208,7 +223,11 @@ export function ConfirmedImports() {
                   className="border-b border-border/50 transition-colors hover:bg-muted/50"
                 >
                   <td className="px-6 py-4 align-middle">
-                    <span className="text-foreground/50">—</span>
+                    <span className="font-medium text-foreground">
+                      {imp.account
+                        ? `${imp.account.firstname} ${imp.account.lastname}`
+                        : "—"}
+                    </span>
                   </td>
                   <td className="px-6 py-4 align-middle">
                     <span className="text-foreground/80">
@@ -333,6 +352,12 @@ export function ConfirmedImports() {
           importData={selectedImportForDetails}
         />
       )}
+
+      {/* Filter Confirmed Imports Modal */}
+      <FilterConfirmedImportsModal
+        open={showFilterModal}
+        onOpenChange={setShowFilterModal}
+      />
     </DashboardLayout>
   );
 }

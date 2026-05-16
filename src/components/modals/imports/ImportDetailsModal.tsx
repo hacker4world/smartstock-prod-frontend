@@ -32,6 +32,8 @@ import {
 } from "lucide-react";
 import { useEffect } from "react";
 import { base_url } from "@/services/axios.client";
+import { ConfirmActionModal } from "@/components/reusables/ConfirmActionModal";
+import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 
 interface ImportDetailsModalProps {
   open: boolean;
@@ -50,8 +52,15 @@ export function ImportDetailsModal({
     isConfirming,
     isDeleting,
     error,
+    showConfirmModal,
+    setShowConfirmModal,
+    showDeleteModal,
+    setShowDeleteModal,
     handleConfirm,
+    handleOpenConfirmModal,
     handleDelete,
+    handleOpenDeleteModal,
+    handleConfirmDelete,
     reset,
   } = useImportDetails(importData, () => onOpenChange(false));
 
@@ -331,7 +340,7 @@ export function ImportDetailsModal({
               <Button
                 type="button"
                 variant="destructive"
-                onClick={handleDelete}
+                onClick={handleOpenDeleteModal}
                 disabled={isOperating}
                 className="gap-2"
               >
@@ -345,7 +354,7 @@ export function ImportDetailsModal({
 
               <Button
                 type="button"
-                onClick={handleConfirm}
+                onClick={handleOpenConfirmModal}
                 disabled={isOperating}
                 className="gap-2"
               >
@@ -359,6 +368,20 @@ export function ImportDetailsModal({
             </div>
           </DialogFooter>
         </div>
+        <ConfirmDeleteModal
+          title="Supprimer l'entrée"
+          description={`Voulez-vous vraiment supprimer l'entrée #${importData.id} ? Cette action est irréversible.`}
+          onOpenChange={setShowDeleteModal}
+          onConfirm={handleConfirmDelete}
+          open={showDeleteModal}
+        />
+        <ConfirmActionModal
+          title="Confirmer l'entrée"
+          description={`Voulez-vous vraiment confirmer l'entrée #${importData.id} ? Cette action est irréversible.`}
+          onOpenChange={setShowConfirmModal}
+          onConfirm={handleConfirm}
+          open={showConfirmModal}
+        />
       </DialogContent>
     </Dialog>
   );

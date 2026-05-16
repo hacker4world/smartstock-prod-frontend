@@ -15,6 +15,9 @@ export function useConfirmedImports() {
     ImportResponse | undefined
   >();
 
+  // ── Filter modal state ───────────────────────────
+  const [showFilterModal, setShowFilterModal] = useState(false);
+
   // Zustand store
   const {
     imports,
@@ -32,6 +35,7 @@ export function useConfirmedImports() {
     clearSearch,
     removeImport,
     clearError,
+    clearFilters,
   } = useConfirmedImportStore();
 
   // Search input local state
@@ -118,6 +122,11 @@ export function useConfirmedImports() {
     setShowDetailsModal,
     selectedImportForDetails,
     setSelectedImportForDetails,
+
+    // ── Filter modal ───────────────────────────────
+    showFilterModal,
+    setShowFilterModal,
+    clearFilters,
 
     clearError,
   };

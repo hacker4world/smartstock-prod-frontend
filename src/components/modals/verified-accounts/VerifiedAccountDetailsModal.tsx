@@ -67,7 +67,7 @@ const roleOptions: IconSelectOption[] = [
     icon: ShieldPlus,
   },
   {
-    label: "Magazinier",
+    label: "Magasinier",
     value: AccountRole.PRODUCT_KEEPER,
     icon: Warehouse,
   },

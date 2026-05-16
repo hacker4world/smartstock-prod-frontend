@@ -37,6 +37,7 @@ export function usePendingImports() {
     clearSearch,
     removeImport,
     clearError,
+    clearFilters,
   } = usePendingImportStore();
 
   // Search input local state
@@ -129,5 +130,6 @@ export function usePendingImports() {
     // ── NEW: Filter modal ─────────────────────────
     showFilterModal,
     setShowFilterModal,
+    clearFilters,
   };
 }

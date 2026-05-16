@@ -20,6 +20,9 @@ import { Categories } from "./pages/classement/Categories";
 import { Sites } from "./pages/Sites";
 import { PendingImports } from "./pages/imports/PendingImports";
 import { ConfirmedImports } from "./pages/imports/ConfirmedImports";
+import { PendingExports } from "./pages/exports/PendingExports";
+import { ConfirmedExports } from "./pages/exports/ConfirmedExports";
+import { Notifications } from "./pages/Notifications";
 
 const queryClient = new QueryClient();
 
@@ -53,6 +56,9 @@ const App = () => (
             <Route path="/sites" element={<Sites />} />
             <Route path="/imports/pending" element={<PendingImports />} />
             <Route path="/imports/confirmed" element={<ConfirmedImports />} />
+            <Route path="/exports/pending" element={<PendingExports />} />
+            <Route path="/exports/confirmed" element={<ConfirmedExports />} />
+            <Route path="/notifications" element={<Notifications />} />
           </Routes>
         </BrowserRouter>
       </TooltipProvider>

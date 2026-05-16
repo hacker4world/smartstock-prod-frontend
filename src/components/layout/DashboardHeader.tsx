@@ -5,11 +5,11 @@ import {
   Car,
   Calendar,
   MapPin,
-  ArrowRight,
   X,
-  ClipboardCheck,
-  Clock,
-  Wrench,
+  Layers,
+  TriangleAlert,
+  PackageMinus,
+  PackageX,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -20,45 +20,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-
-// Mock Data for demonstration
-const mockResults = {
-  clients: [
-    {
-      id: "1",
-      name: "Jean Dupont",
-      sub: "Client VIP • +33 6 12 34 56 78",
-      type: "client",
-    },
-  ],
-  vehicules: [
-    {
-      id: "2",
-      name: "Peugeot 3008",
-      sub: "AA-123-BB • Essence • Disponible",
-      type: "vehicle",
-    },
-  ],
-  locations: [
-    {
-      id: "3",
-      name: "Location #L-902",
-      sub: "Jean Dupont • Peugeot 3008 • En cours",
-      type: "location",
-    },
-  ],
-  reservations: [
-    {
-      id: "4",
-      name: "Réservation #R-105",
-      sub: "Marie Curie • Renault Clio • Demain 09:00",
-      type: "reservation",
-    },
-  ],
-};
 
 export function DashboardHeader() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -83,51 +46,6 @@ export function DashboardHeader() {
     // Capitalize the first letter (French grammatical rule for dates)
     setCurrentDate(dateStr.charAt(0).toUpperCase() + dateStr.slice(1));
   }, []);
-
-  const notificationData = {
-    reservations: [
-      {
-        id: 1,
-        title: "Nouvelle réservation",
-        desc: "Peugeot 3008 - Jean Dupont",
-        time: "Il y a 2 min",
-      },
-      {
-        id: 2,
-        title: "Location en retard",
-        desc: "Renault Clio - Marie Curie",
-        time: "Il y a 1 heure",
-      },
-    ],
-    maintenance: [
-      {
-        id: 3,
-        title: "Vidange programmée",
-        desc: "Citroën C3 - 50,000km",
-        time: "Demain 09:00",
-      },
-      {
-        id: 4,
-        title: "Usure pneus",
-        desc: "Peugeot 308 - Contrôle requis",
-        time: "Hier",
-      },
-    ],
-    visite: [
-      {
-        id: 5,
-        title: "Visite technique",
-        desc: "Fiat 500 - Centre Auto Nord",
-        time: "Lundi 14:00",
-      },
-      {
-        id: 6,
-        title: "Rappel visite",
-        desc: "Toyota Yaris - Dernier délai",
-        time: "Semaine prochaine",
-      },
-    ],
-  };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
@@ -216,27 +134,6 @@ export function DashboardHeader() {
                 value="clients"
                 className="mt-0 space-y-2 focus:outline-none"
               >
-                {mockResults.clients.map((item) => (
-                  <button
-                    key={item.id}
-                    className="flex w-full items-center justify-between rounded-lg border border-border bg-card p-3 text-left transition-colors hover:bg-accent hover:border-primary/50 group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400">
-                        <User className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-foreground">
-                          {item.name}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {item.sub}
-                        </p>
-                      </div>
-                    </div>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
-                  </button>
-                ))}
                 <div className="text-center py-2">
                   <span className="text-xs text-muted-foreground italic">
                     1 résultat trouvé pour "{searchQuery}"
@@ -249,27 +146,6 @@ export function DashboardHeader() {
                 value="vehicules"
                 className="mt-0 space-y-2 focus:outline-none"
               >
-                {mockResults.vehicules.map((item) => (
-                  <button
-                    key={item.id}
-                    className="flex w-full items-center justify-between rounded-lg border border-border bg-card p-3 text-left transition-colors hover:bg-accent hover:border-primary/50 group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400">
-                        <Car className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-foreground">
-                          {item.name}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {item.sub}
-                        </p>
-                      </div>
-                    </div>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
-                  </button>
-                ))}
                 <div className="text-center py-2">
                   <span className="text-xs text-muted-foreground italic">
                     1 résultat trouvé pour "{searchQuery}"
@@ -282,33 +158,6 @@ export function DashboardHeader() {
                 value="locations"
                 className="mt-0 space-y-2 focus:outline-none"
               >
-                {mockResults.locations.map((item) => (
-                  <button
-                    key={item.id}
-                    className="flex w-full items-center justify-between rounded-lg border border-border bg-card p-3 text-left transition-colors hover:bg-accent hover:border-primary/50 group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400">
-                        <MapPin className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-foreground flex items-center gap-2">
-                          {item.name}
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] h-4 px-1 border-orange-200 text-orange-700 bg-orange-50 dark:bg-orange-900/20 dark:border-orange-800 dark:text-orange-400"
-                          >
-                            Active
-                          </Badge>
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {item.sub}
-                        </p>
-                      </div>
-                    </div>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
-                  </button>
-                ))}
                 <div className="text-center py-2">
                   <span className="text-xs text-muted-foreground italic">
                     1 résultat trouvé pour "{searchQuery}"
@@ -321,27 +170,6 @@ export function DashboardHeader() {
                 value="reservations"
                 className="mt-0 space-y-2 focus:outline-none"
               >
-                {mockResults.reservations.map((item) => (
-                  <button
-                    key={item.id}
-                    className="flex w-full items-center justify-between rounded-lg border border-border bg-card p-3 text-left transition-colors hover:bg-accent hover:border-primary/50 group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-purple-100 text-purple-600 dark:bg-purple-900/20 dark:text-purple-400">
-                        <Calendar className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-foreground">
-                          {item.name}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {item.sub}
-                        </p>
-                      </div>
-                    </div>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
-                  </button>
-                ))}
                 <div className="text-center py-2">
                   <span className="text-xs text-muted-foreground italic">
                     1 résultat trouvé pour "{searchQuery}"
@@ -391,29 +219,37 @@ export function DashboardHeader() {
               onValueChange={setNotifTab}
               className="w-full"
             >
-              <TabsList className="grid w-full grid-cols-3 h-14 rounded-none border-b border-border bg-transparent p-0">
+              <TabsList className="grid w-full grid-cols-4 h-14 rounded-none border-b border-border bg-transparent p-0">
                 <TabsTrigger
-                  value="reservations"
+                  value="demandes"
                   className="flex flex-col items-center justify-center gap-1.5 text-[11px] font-medium text-muted-foreground data-[state=active]:text-blue-600 dark:data-[state=active]:text-blue-400 data-[state=active]:bg-blue-50/50 dark:data-[state=active]:bg-blue-950/20 transition-all hover:text-foreground border-b-2 border-transparent data-[state=active]:border-blue-600"
                 >
-                  <Calendar className="h-4.5 w-4.5" />
-                  <span>Réservations</span>
+                  <Layers className="h-4.5 w-4.5" />
+                  <span>Demandes articles</span>
+                </TabsTrigger>
+
+                <TabsTrigger
+                  value="retours"
+                  className="flex flex-col items-center justify-center gap-1.5 text-[11px] font-medium text-muted-foreground data-[state=active]:text-blue-600 dark:data-[state=active]:text-blue-400 data-[state=active]:bg-blue-50/50 dark:data-[state=active]:bg-blue-950/20 transition-all hover:text-foreground border-b-2 border-transparent data-[state=active]:border-blue-600"
+                >
+                  <TriangleAlert className="h-4.5 w-4.5" />
+                  <span>Retours articles</span>
                 </TabsTrigger>
 
                 <TabsTrigger
                   value="maintenance"
                   className="flex flex-col items-center justify-center gap-1.5 text-[11px] font-medium text-muted-foreground data-[state=active]:text-orange-600 dark:data-[state=active]:text-orange-400 data-[state=active]:bg-orange-50/50 dark:data-[state=active]:bg-orange-950/20 transition-all hover:text-foreground border-b-2 border-transparent data-[state=active]:border-orange-600"
                 >
-                  <Wrench className="h-4.5 w-4.5" />
-                  <span>Maintenance</span>
+                  <PackageMinus className="h-4.5 w-4.5" />
+                  <span>Produits presque épuisées</span>
                 </TabsTrigger>
 
                 <TabsTrigger
                   value="visite"
                   className="flex flex-col items-center justify-center gap-1.5 text-[11px] font-medium text-muted-foreground data-[state=active]:text-purple-600 dark:data-[state=active]:text-purple-400 data-[state=active]:bg-purple-50/50 dark:data-[state=active]:bg-purple-950/20 transition-all hover:text-foreground border-b-2 border-transparent data-[state=active]:border-purple-600"
                 >
-                  <ClipboardCheck className="h-4.5 w-4.5" />
-                  <span>Visite</span>
+                  <PackageX className="h-4.5 w-4.5" />
+                  <span>Produits épuisées</span>
                 </TabsTrigger>
               </TabsList>
 
@@ -422,85 +258,19 @@ export function DashboardHeader() {
                 <TabsContent
                   value="reservations"
                   className="mt-0 focus:outline-none"
-                >
-                  {notificationData.reservations.map((notif) => (
-                    <div
-                      key={notif.id}
-                      className="flex items-start gap-4 p-5 hover:bg-muted/50 transition-colors cursor-pointer border-b border-border/50 last:border-0"
-                    >
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400">
-                        <Calendar className="h-5 w-5" />
-                      </div>
-                      <div className="flex-1 space-y-2">
-                        <p className="text-sm font-semibold leading-none text-foreground">
-                          {notif.title}
-                        </p>
-                        <p className="text-sm text-muted-foreground leading-relaxed">
-                          {notif.desc}
-                        </p>
-                      </div>
-                      <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground whitespace-nowrap mt-1">
-                        <Clock className="h-3.5 w-3.5" />
-                        {notif.time}
-                      </span>
-                    </div>
-                  ))}
-                </TabsContent>
+                ></TabsContent>
 
                 {/* Maintenance Tab Content */}
                 <TabsContent
                   value="maintenance"
                   className="mt-0 focus:outline-none"
-                >
-                  {notificationData.maintenance.map((notif) => (
-                    <div
-                      key={notif.id}
-                      className="flex items-start gap-4 p-5 hover:bg-muted/50 transition-colors cursor-pointer border-b border-border/50 last:border-0"
-                    >
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-orange-100 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400">
-                        <Wrench className="h-5 w-5" />
-                      </div>
-                      <div className="flex-1 space-y-2">
-                        <p className="text-sm font-semibold leading-none text-foreground">
-                          {notif.title}
-                        </p>
-                        <p className="text-sm text-muted-foreground leading-relaxed">
-                          {notif.desc}
-                        </p>
-                      </div>
-                      <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground whitespace-nowrap mt-1">
-                        <Clock className="h-3.5 w-3.5" />
-                        {notif.time}
-                      </span>
-                    </div>
-                  ))}
-                </TabsContent>
+                ></TabsContent>
 
                 {/* Visite Tab Content */}
-                <TabsContent value="visite" className="mt-0 focus:outline-none">
-                  {notificationData.visite.map((notif) => (
-                    <div
-                      key={notif.id}
-                      className="flex items-start gap-4 p-5 hover:bg-muted/50 transition-colors cursor-pointer border-b border-border/50 last:border-0"
-                    >
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-purple-100 text-purple-600 dark:bg-purple-900/20 dark:text-purple-400">
-                        <ClipboardCheck className="h-5 w-5" />
-                      </div>
-                      <div className="flex-1 space-y-2">
-                        <p className="text-sm font-semibold leading-none text-foreground">
-                          {notif.title}
-                        </p>
-                        <p className="text-sm text-muted-foreground leading-relaxed">
-                          {notif.desc}
-                        </p>
-                      </div>
-                      <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground whitespace-nowrap mt-1">
-                        <Clock className="h-3.5 w-3.5" />
-                        {notif.time}
-                      </span>
-                    </div>
-                  ))}
-                </TabsContent>
+                <TabsContent
+                  value="visite"
+                  className="mt-0 focus:outline-none"
+                ></TabsContent>
               </div>
             </Tabs>
           </PopoverContent>

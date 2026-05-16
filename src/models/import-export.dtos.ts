@@ -3,6 +3,8 @@
 // These mirror the backend's class-validator DTOs for frontend use
 // ============================================================
 
+import { Account } from "./Account.model";
+
 // ---------- Request DTOs ----------
 
 export interface CreateImportItemDto {
@@ -110,6 +112,7 @@ export interface ImportResponse {
   importItems: ImportItemResponse[];
   createdAt: string;
   updatedAt: string;
+  account: Account;
 }
 
 export interface PaginatedImportsResponse {

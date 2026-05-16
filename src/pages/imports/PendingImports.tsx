@@ -56,6 +56,7 @@ export function PendingImports() {
     setSelectedImportForDetails,
     showFilterModal, // ← NEW
     setShowFilterModal, // ← NEW
+    clearFilters,
   } = usePendingImports();
 
   const totalPages = Math.ceil(total / pageSize);
@@ -136,7 +137,7 @@ export function PendingImports() {
             size="sm"
             onClick={() => {
               setSearchInput("");
-              clearSearch();
+              clearFilters();
             }}
             className="h-8 text-xs"
           >
@@ -154,7 +155,7 @@ export function PendingImports() {
                 <div className="flex items-center gap-2">
                   <User className="h-4 w-4 text-primary" />
                   <span className="uppercase text-xs tracking-wider">
-                    Magazinier
+                    Magasinier
                   </span>
                 </div>
               </th>
@@ -233,7 +234,11 @@ export function PendingImports() {
                   className="border-b border-border/50 transition-colors hover:bg-muted/50"
                 >
                   <td className="px-6 py-4 align-middle">
-                    <span className="text-foreground/50">—</span>
+                    <span className="font-medium text-foreground">
+                      {imp.account
+                        ? `${imp.account.firstname} ${imp.account.lastname}`
+                        : "—"}
+                    </span>
                   </td>
                   <td className="px-6 py-4 align-middle">
                     <span className="text-foreground/80">

@@ -10,33 +10,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import {
-  CustomSelect,
-  IconSelectOption,
-} from "@/components/reusables/CustomSelect";
+import { CustomSelect } from "@/components/reusables/CustomSelect";
+import { StatusBanner } from "@/components/reusables/status-banner";
 import {
   Filter,
   Layers,
   ListFilter,
+  Loader2,
   RotateCcw,
   FolderTree,
   Tag,
 } from "lucide-react";
-
-const families: IconSelectOption[] = [
-  { value: "1", label: "Électronique" },
-  { value: "2", label: "Mécanique" },
-  { value: "3", label: "Hydraulique" },
-  { value: "4", label: "Pneumatique" },
-];
-
-const subfamilies: IconSelectOption[] = [
-  { value: "1", label: "Composants électroniques" },
-  { value: "2", label: "Circuits imprimés" },
-  { value: "3", label: "Pièces moteur" },
-  { value: "4", label: "Vannes hydrauliques" },
-  { value: "5", label: "Vérins pneumatiques" },
-];
+import { useFilterCategoriesModal } from "@/hooks/categories/useFilterCategoriesModal";
 
 interface FilterCategoriesModalProps {
   open: boolean;
@@ -47,6 +32,24 @@ export function FilterCategoriesModal({
   open,
   onOpenChange,
 }: FilterCategoriesModalProps) {
+  const {
+    selectedFamilyId,
+    setSelectedFamilyId,
+    selectedSubfamilyId,
+    setSelectedSubfamilyId,
+    isLoading,
+    error,
+    familyOptions,
+    loadingFamilies,
+    familyError,
+    subfamilyOptions,
+    loadingSubfamilies,
+    subfamilyError,
+    handleApply,
+    handleReset,
+    clearError,
+  } = useFilterCategoriesModal(() => onOpenChange(false));
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
@@ -60,6 +63,13 @@ export function FilterCategoriesModal({
             catégories.
           </DialogDescription>
         </DialogHeader>
+
+        {/* Error banner */}
+        {error && (
+          <div className="mb-2">
+            <StatusBanner variant="danger" title="Erreur" description={error} />
+          </div>
+        )}
 
         <Tabs defaultValue="basic" className="w-full">
           <TabsList className="grid w-full grid-cols-2">
@@ -82,10 +92,25 @@ export function FilterCategoriesModal({
                   Famille :
                 </Label>
                 <CustomSelect
-                  options={families}
-                  placeholder="Filtrer par famille"
+                  options={familyOptions}
+                  value={selectedFamilyId}
+                  onValueChange={(value) => {
+                    setSelectedFamilyId(String(value));
+                    if (error) clearError();
+                  }}
+                  placeholder={
+                    loadingFamilies
+                      ? "Chargement des familles..."
+                      : "Filtrer par famille"
+                  }
                   searchable
+                  disabled={isLoading || loadingFamilies}
                 />
+                {familyError && (
+                  <p className="text-sm font-medium text-destructive mt-1">
+                    {familyError}
+                  </p>
+                )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="subfamily" className="flex items-center gap-2">
@@ -93,10 +118,25 @@ export function FilterCategoriesModal({
                   Sous-famille :
                 </Label>
                 <CustomSelect
-                  options={subfamilies}
-                  placeholder="Filtrer par sous-famille"
+                  options={subfamilyOptions}
+                  value={selectedSubfamilyId}
+                  onValueChange={(value) => {
+                    setSelectedSubfamilyId(String(value));
+                    if (error) clearError();
+                  }}
+                  placeholder={
+                    loadingSubfamilies
+                      ? "Chargement des sous-familles..."
+                      : "Filtrer par sous-famille"
+                  }
                   searchable
+                  disabled={isLoading || loadingSubfamilies}
                 />
+                {subfamilyError && (
+                  <p className="text-sm font-medium text-destructive mt-1">
+                    {subfamilyError}
+                  </p>
+                )}
               </div>
             </div>
           </TabsContent>
@@ -112,12 +152,25 @@ export function FilterCategoriesModal({
         <Separator className="my-4" />
 
         <DialogFooter className="flex-row justify-between sm:justify-between">
-          <Button variant="outline" className="gap-2">
-            <RotateCcw className="h-4 w-4" />
+          <Button
+            variant="outline"
+            className="gap-2"
+            onClick={handleReset}
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RotateCcw className="h-4 w-4" />
+            )}
             Réinitialiser
           </Button>
-          <Button className="gap-2">
-            <Filter className="h-4 w-4" />
+          <Button className="gap-2" onClick={handleApply} disabled={isLoading}>
+            {isLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Filter className="h-4 w-4" />
+            )}
             Appliquer les filtres
           </Button>
         </DialogFooter>

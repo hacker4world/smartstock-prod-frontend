@@ -29,7 +29,7 @@ const roleLabels: Record<AccountRole, string> = {
   [AccountRole.ADMIN]: "Administrateur",
   [AccountRole.ADMIN1]: "Administrateur 1",
   [AccountRole.ADMIN2]: "Administrateur 2",
-  [AccountRole.PRODUCT_KEEPER]: "Magazinier",
+  [AccountRole.PRODUCT_KEEPER]: "Magasinier",
   [AccountRole.CONSTRUCTION_SITE_MANAGER]: "Responsable Chantier",
 };
 
@@ -84,7 +84,7 @@ export const VerifiedAccounts = () => {
           delay={0}
         />
         <StatCard
-          title="Magaziniers"
+          title="Magasiniers"
           value={statsLoading ? "…" : (stats?.productKeepers ?? 0).toString()}
           icon={Warehouse}
           delay={0}

@@ -210,7 +210,7 @@ export function FilterPendingImportsModal({
             <div className="space-y-2">
               <Label htmlFor="account" className="flex items-center gap-2">
                 <UserCircle className="h-3.5 w-3.5 text-muted-foreground" />
-                Compte (Magazinier) :
+                Compte (Magasinier) :
               </Label>
               <CustomSelect
                 options={accountOptions}
@@ -220,7 +220,7 @@ export function FilterPendingImportsModal({
                 placeholder={
                   loadingAccounts
                     ? "Chargement des comptes..."
-                    : "Filtrer par compte magazinier"
+                    : "Filtrer par compte magasinier"
                 }
                 searchable
                 disabled={isLoading || loadingAccounts}
