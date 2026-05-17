@@ -1,8 +1,3 @@
-// ============================================================
-// Import/Export Module - Frontend API Client
-// Uses an axios client imported from a shared location
-// ============================================================
-
 import {
   CreateImportDto,
   UpdateImportDto,
@@ -15,13 +10,6 @@ import { apiClient } from "./axios.client";
 
 const BASE_URL = "/imports";
 
-/**
- * Build a FormData payload for create/update operations that include file uploads.
- * The backend expects:
- *   - DTO fields as individual form fields
- *   - `importItems` as a JSON string (since it's an array of objects)
- *   - Files under the field name `files` (up to 2: bonDeCommande, bonDeLivraison)
- */
 function buildImportFormData(
   dto: CreateImportDto | UpdateImportDto,
   files?: { bonDeCommande?: File; bonDeLivraison?: File },
@@ -59,12 +47,6 @@ function buildImportFormData(
   return formData;
 }
 
-// ---------- API Functions ----------
-
-/**
- * POST /imports
- * Create a new import with optional file attachments.
- */
 export async function createImport(
   data: CreateImportDto,
   files?: { bonDeCommande?: File; bonDeLivraison?: File },
@@ -82,10 +64,6 @@ export async function createImport(
   return response.data;
 }
 
-/**
- * GET /imports
- * Retrieve all imports.
- */
 export async function findAllImports(): Promise<
   SuccessResponse<ImportResponse[]>
 > {
@@ -94,10 +72,6 @@ export async function findAllImports(): Promise<
   return response.data;
 }
 
-/**
- * POST /imports/list
- * Retrieve imports with pagination and filtering.
- */
 export async function findFilteredImports(
   listDto: ListImportDto,
 ): Promise<SuccessResponse<PaginatedImportsResponse>> {
@@ -107,10 +81,6 @@ export async function findFilteredImports(
   return response.data;
 }
 
-/**
- * GET /imports/:id
- * Retrieve a single import by ID.
- */
 export async function findImportById(
   id: number,
 ): Promise<SuccessResponse<ImportResponse>> {
@@ -120,10 +90,6 @@ export async function findImportById(
   return response.data;
 }
 
-/**
- * PATCH /imports/:id
- * Update an existing import with optional file attachments.
- */
 export async function updateImport(
   id: number,
   data: UpdateImportDto,
@@ -140,10 +106,6 @@ export async function updateImport(
   return response.data;
 }
 
-/**
- * PATCH /imports/:id/confirm
- * Confirm an import (updates product stock & average price).
- */
 export async function confirmImport(
   id: number,
 ): Promise<SuccessResponse<ImportResponse>> {
@@ -153,10 +115,6 @@ export async function confirmImport(
   return response.data;
 }
 
-/**
- * DELETE /imports/:id
- * Delete an import (only if not confirmed).
- */
 export async function deleteImport(id: number): Promise<SuccessResponse<null>> {
   const response = await apiClient.delete<SuccessResponse<null>>(
     `${BASE_URL}/${id}`,

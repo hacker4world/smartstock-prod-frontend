@@ -20,10 +20,6 @@ export async function createExport(
   return data;
 }
 
-/**
- * Get all exports (no pagination).
- * GET /exports
- */
 export async function findAllExports(): Promise<
   SuccessResponse<ExportEntity[]>
 > {
@@ -32,10 +28,6 @@ export async function findAllExports(): Promise<
   return data;
 }
 
-/**
- * Get paginated & filtered exports.
- * POST /exports/list
- */
 export async function findFilteredExports(
   dto: ListExportDto,
 ): Promise<SuccessResponse<PaginatedExports>> {
@@ -46,10 +38,6 @@ export async function findFilteredExports(
   return data;
 }
 
-/**
- * Get a single export by ID.
- * GET /exports/:id
- */
 export async function findOneExport(
   id: number,
 ): Promise<SuccessResponse<ExportEntity>> {
@@ -59,10 +47,6 @@ export async function findOneExport(
   return data;
 }
 
-/**
- * Update an export (only if not confirmed).
- * PATCH /exports/:id
- */
 export async function updateExport(
   id: number,
   dto: UpdateExportDto,
@@ -74,10 +58,6 @@ export async function updateExport(
   return data;
 }
 
-/**
- * Confirm an export (deducts stock and locks the record).
- * PATCH /exports/:id/confirm
- */
 export async function confirmExport(
   id: number,
 ): Promise<SuccessResponse<ExportEntity>> {
@@ -87,10 +67,6 @@ export async function confirmExport(
   return data;
 }
 
-/**
- * Delete an export (only if not confirmed).
- * DELETE /exports/:id
- */
 export async function removeExport(id: number): Promise<SuccessResponse<null>> {
   const { data } = await apiClient.delete<SuccessResponse<null>>(
     `${BASE_PATH}/${id}`,
