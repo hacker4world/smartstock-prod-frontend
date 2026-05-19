@@ -1,7 +1,12 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StatusBanner } from "@/components/reusables/status-banner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  EXPORT_TYPE_BADGE_CLASSES,
+  EXPORT_TYPE_LABELS,
+} from "@/models/export.model";
 import {
   ArrowUpDown,
   Calendar,
@@ -173,11 +178,16 @@ export function ConfirmedExports() {
                       {exp.date || "—"}
                     </span>
                   </td>
-                  <td className="px-6 py-4 align-middle">
-                    <span className="text-foreground/80">
-                      {exp.typeSortie || "—"}
-                    </span>
-                  </td>
+                  {exp.exportType ? (
+                    <Badge
+                      variant="outline"
+                      className={`font-medium ${EXPORT_TYPE_BADGE_CLASSES[exp.exportType]}`}
+                    >
+                      {EXPORT_TYPE_LABELS[exp.exportType]}
+                    </Badge>
+                  ) : (
+                    <span className="text-foreground/80">—</span>
+                  )}
                   <td className="px-6 py-4 align-middle">
                     <span className="text-foreground/80">
                       {exp.produits ?? 0} produit

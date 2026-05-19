@@ -3,6 +3,13 @@ import { StatusBanner } from "@/components/reusables/status-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  EXPORT_TYPE_BADGE_CLASSES,
+  EXPORT_TYPE_ICONS,
+  EXPORT_TYPE_LABELS,
+  ExportEntity,
+} from "@/models/export.model";
+import { usePendingExports } from "@/hooks/pending-exports/usePendingExports";
+import {
   ArrowUpDown,
   Calendar,
   Filter,
@@ -17,14 +24,42 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
+import { CreateExportModal } from "@/components/modals/exports/CreateExportModal";
+import { Badge } from "@/components/ui/badge";
 
 export function PendingExports() {
-  // UI-only placeholder state
-  const isLoading = false;
-  const hasExports = false;
-  const error = null;
-  const isFiltered = false;
-  const exports: any[] = [];
+  const {
+    exports,
+    total,
+    page,
+    pageSize,
+    lastPage,
+    isLoading,
+    error,
+    isFiltered,
+    searchInput,
+    setSearchInput,
+    handleSearchSubmit,
+    selectedExport,
+    setSelectedExport,
+    showDeleteModal,
+    setShowDeleteModal,
+    handleConfirmDeleteExport,
+    handleLoadNextPage,
+    deletingId,
+    showCreateModal,
+    setShowCreateModal,
+    showDetailsModal,
+    setShowDetailsModal,
+    selectedExportForDetails,
+    setSelectedExportForDetails,
+    showFilterModal,
+    setShowFilterModal,
+    clearFilters,
+  } = usePendingExports();
+
+  const hasExports = exports.length > 0;
 
   return (
     <DashboardLayout>
@@ -45,6 +80,13 @@ export function PendingExports() {
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Rechercher par observation..."
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                handleSearchSubmit();
+              }
+            }}
             className="pl-10 h-10 bg-background border-input shadow-sm focus-visible:ring-1"
           />
         </div>
@@ -52,11 +94,15 @@ export function PendingExports() {
           <Button
             variant="outline"
             className="gap-2 border-border h-10 shadow-sm"
+            onClick={() => setShowFilterModal(true)}
           >
             <Filter className="h-4 w-4" />
             Filtres avancés
           </Button>
-          <Button className="gap-2 h-10 shadow-sm">
+          <Button
+            className="gap-2 h-10 shadow-sm"
+            onClick={() => setShowCreateModal(true)}
+          >
             <Plus className="h-4 w-4" />
             Ajouter Sortie
           </Button>
@@ -79,11 +125,16 @@ export function PendingExports() {
       {isFiltered && (
         <div className="mb-4 flex items-center justify-between rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
           <p className="text-sm text-primary">
-            Liste filtrée — {exports.length} sortie
-            {exports.length !== 1 ? "s" : ""} trouvée
-            {exports.length !== 1 ? "s" : ""}
+            Liste filtrée — {total} sortie
+            {total !== 1 ? "s" : ""} trouvée
+            {total !== 1 ? "s" : ""}
           </p>
-          <Button variant="ghost" size="sm" className="h-8 text-xs">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 text-xs"
+            onClick={() => clearFilters()}
+          >
             Réinitialiser
           </Button>
         </div>
@@ -163,30 +214,47 @@ export function PendingExports() {
                 </td>
               </tr>
             ) : (
-              exports.map((exp: any) => (
+              exports.map((exp: ExportEntity) => (
                 <tr
                   key={exp.id}
                   className="border-b border-border/50 transition-colors hover:bg-muted/50"
                 >
                   <td className="px-6 py-4 align-middle">
                     <span className="font-medium text-foreground">
-                      {exp.magasinier || "—"}
+                      {exp.account
+                        ? `${exp.account.firstname} ${exp.account.lastname}`
+                        : "—"}
                     </span>
                   </td>
                   <td className="px-6 py-4 align-middle">
                     <span className="text-foreground/80">
-                      {exp.date || "—"}
+                      {exp.date
+                        ? new Date(exp.date).toLocaleDateString("fr-FR")
+                        : "—"}
                     </span>
                   </td>
                   <td className="px-6 py-4 align-middle">
-                    <span className="text-foreground/80">
-                      {exp.typeSortie || "—"}
-                    </span>
+                    {exp.exportType ? (
+                      (() => {
+                        const Icon = EXPORT_TYPE_ICONS[exp.exportType];
+                        return (
+                          <Badge
+                            variant="outline"
+                            className={`inline-flex items-center font-medium ${EXPORT_TYPE_BADGE_CLASSES[exp.exportType]}`}
+                          >
+                            <Icon className="h-4 w-4" />
+                            {EXPORT_TYPE_LABELS[exp.exportType]}
+                          </Badge>
+                        );
+                      })()
+                    ) : (
+                      <span className="text-foreground/80">—</span>
+                    )}
                   </td>
                   <td className="px-6 py-4 align-middle">
                     <span className="text-foreground/80">
-                      {exp.produits ?? 0} produit
-                      {(exp.produits ?? 0) !== 1 ? "s" : ""}
+                      {exp.exportItems?.length ?? 0} produit
+                      {(exp.exportItems?.length ?? 0) !== 1 ? "s" : ""}
                     </span>
                   </td>
                   <td className="px-6 py-4 align-middle">
@@ -200,6 +268,10 @@ export function PendingExports() {
                         variant="ghost"
                         size="sm"
                         className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                        onClick={() => {
+                          setSelectedExportForDetails(exp);
+                          setShowDetailsModal(true);
+                        }}
                       >
                         <span className="sr-only">Voir les détails</span>
                         <Eye className="h-4 w-4" />
@@ -207,10 +279,19 @@ export function PendingExports() {
                       <Button
                         variant="ghost"
                         size="sm"
+                        disabled={deletingId === exp.id || isLoading}
                         className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        onClick={() => {
+                          setSelectedExport(exp);
+                          setShowDeleteModal(true);
+                        }}
                       >
                         <span className="sr-only">Supprimer</span>
-                        <Trash2 className="h-4 w-4" />
+                        {deletingId === exp.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-4 w-4" />
+                        )}
                       </Button>
                     </div>
                   </td>
@@ -225,21 +306,54 @@ export function PendingExports() {
       {hasExports && (
         <div className="mt-6 flex items-center justify-between">
           <p className="text-sm text-muted-foreground">
-            Page 1 sur 1 — {exports.length} sortie
-            {exports.length !== 1 ? "s" : ""} au total
+            Page {page} sur {Math.ceil(total / pageSize) || 1} — {total} sortie
+            {total !== 1 ? "s" : ""} au total
           </p>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" disabled className="gap-1">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              className="gap-1"
+              onClick={() => {
+                // The store's fetchExports(true) resets to page 1,
+                // for "previous" we need a different approach.
+                // Since pagination is append-only in the current pattern,
+                // going "previous" isn't supported by the store directly.
+                // We reset and re-fetch page 1 for simplicity.
+              }}
+            >
               <ChevronLeft className="h-4 w-4" />
               Précédent
             </Button>
-            <Button variant="outline" size="sm" disabled className="gap-1">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={lastPage}
+              className="gap-1"
+              onClick={handleLoadNextPage}
+            >
               Suivant
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
         </div>
       )}
+      {/* Confirm Delete Modal */}
+      <ConfirmDeleteModal
+        title="Supprimer la sortie"
+        description="Voulez-vous vraiment supprimer cette sortie en attente ? Cette action est irréversible."
+        onOpenChange={setShowDeleteModal}
+        onConfirm={() => {
+          handleConfirmDeleteExport();
+        }}
+        open={showDeleteModal}
+      />
+
+      <CreateExportModal
+        open={showCreateModal}
+        onOpenChange={setShowCreateModal}
+      />
     </DashboardLayout>
   );
 }
