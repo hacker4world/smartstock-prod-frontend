@@ -38,7 +38,10 @@ import {
   FileText,
   MessageSquare,
   Boxes,
+  MapPin,
+  User,
 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const EXPORT_TYPE_OPTIONS = [
   { value: "to-warehouse", label: "Interne vers dépôt" },
@@ -84,6 +87,8 @@ export function CreateExportModal({
     onSubmit,
     reset,
     productsValidationErrors,
+    isExternalType,
+    withTransporter,
   } = useCreateExport(() => onOpenChange(false));
 
   const handleTabChange = (value: string) => {
@@ -309,6 +314,164 @@ export function CreateExportModal({
                         </FormItem>
                       )}
                     />
+                  </>
+                )}
+
+                {/* External fields — visible when type is external */}
+                {isExternalType && (
+                  <>
+                    <FormField
+                      control={form.control}
+                      name="clientName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>
+                            <User className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                            Nom du client
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="Entrez le nom du client"
+                              disabled={isLoading}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="entrepriseName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>
+                            <Building2 className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                            Nom de l'entreprise
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="Entrez le nom de l'entreprise"
+                              disabled={isLoading}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="entrepriseAddress"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>
+                            <MapPin className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                            Adresse de l'entreprise
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="Entrez l'adresse de l'entreprise"
+                              disabled={isLoading}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="matriculeFiscale"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>
+                            <FileText className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                            Matricule fiscale
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="Entrez la matricule fiscale"
+                              disabled={isLoading}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    {/* Transporter toggle */}
+                    <FormField
+                      control={form.control}
+                      name="withTransporter"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-start gap-3 space-y-0 rounded-md border p-4">
+                          <FormControl>
+                            <Checkbox
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              disabled={isLoading}
+                            />
+                          </FormControl>
+                          <div className="space-y-1 leading-none">
+                            <FormLabel className="cursor-pointer">
+                              <Truck className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                              Avec transporteur
+                            </FormLabel>
+                          </div>
+                        </FormItem>
+                      )}
+                    />
+
+                    {/* Transporter fields — visible when checkbox is checked */}
+                    {withTransporter && (
+                      <>
+                        <FormField
+                          control={form.control}
+                          name="transporterName"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>
+                                <Truck className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                Nom du transporteur
+                              </FormLabel>
+                              <FormControl>
+                                <Input
+                                  placeholder="Entrez le nom du transporteur"
+                                  disabled={isLoading}
+                                  {...field}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="transporterMatricule"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>
+                                <FileText className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                Matricule fiscale du transporteur
+                              </FormLabel>
+                              <FormControl>
+                                <Input
+                                  placeholder="Entrez la matricule fiscale"
+                                  disabled={isLoading}
+                                  {...field}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </>
+                    )}
                   </>
                 )}
 

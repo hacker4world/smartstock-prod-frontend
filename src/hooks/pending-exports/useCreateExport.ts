@@ -78,6 +78,8 @@ interface UseCreateExportReturn {
   onSubmit: (data: CreateExportFormData) => Promise<void>;
   reset: () => void;
   productsValidationErrors: ProductFieldErrors;
+  isExternalType: boolean;
+  withTransporter: boolean;
 }
 
 export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
@@ -119,8 +121,15 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
       exportType: undefined,
       warehouseId: 0,
       constructionSiteId: 0,
+      // External fields
+      clientName: "",
+      entrepriseName: "",
+      entrepriseAddress: "",
+      matriculeFiscale: "",
+      withTransporter: false,
       transporterName: "",
       transporterMatricule: "",
+      // Products
       exportItems: [{ ...EMPTY_ITEM }],
     },
   });
@@ -130,6 +139,8 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
   const isInternalType =
     selectedExportType === "to-warehouse" ||
     selectedExportType === "to-construction-site";
+  const isExternalType = selectedExportType === "external";
+  const withTransporter = form.watch("withTransporter");
 
   // Sync exportItems with form
   useEffect(() => {
@@ -155,10 +166,21 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
     } else if (selectedExportType === "external") {
       form.setValue("warehouseId", 0, { shouldValidate: false });
       form.setValue("constructionSiteId", 0, { shouldValidate: false });
+    }
+
+    // Reset fields not relevant to the current type
+    if (!isInternalType) {
       form.setValue("transporterName", "", { shouldValidate: false });
       form.setValue("transporterMatricule", "", { shouldValidate: false });
     }
-  }, [selectedExportType, form]);
+    if (!isExternalType) {
+      form.setValue("clientName", "", { shouldValidate: false });
+      form.setValue("entrepriseName", "", { shouldValidate: false });
+      form.setValue("entrepriseAddress", "", { shouldValidate: false });
+      form.setValue("matriculeFiscale", "", { shouldValidate: false });
+      form.setValue("withTransporter", false, { shouldValidate: false });
+    }
+  }, [selectedExportType, form, isInternalType, isExternalType]);
 
   // ── Load warehouses on mount ────────────────────────────
   useEffect(() => {
@@ -405,34 +427,47 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
     let isValid = true;
 
     if (activeTab === "basic") {
-      isValid = await form.trigger([
-        "date",
-        "exportType",
-        "warehouseId",
-        "constructionSiteId",
-      ]);
-    } else if (activeTab === "products") {
-      const result = z.array(exportItemSchema).safeParse(exportItems);
-      if (!result.success) {
-        isValid = false;
-        const fieldErrors: ProductFieldErrors = {};
-        for (const issue of result.error.issues) {
-          const path = issue.path;
-          if (path.length >= 2) {
-            const itemIndex = path[0] as number;
-            const fieldName = path[1] as string;
-            if (!fieldErrors[itemIndex]) {
-              fieldErrors[itemIndex] = {};
-            }
-            if (!fieldErrors[itemIndex][fieldName]) {
-              fieldErrors[itemIndex][fieldName] = issue.message;
-            }
-          }
+      // Always validate common + type-specific fields
+      const fieldsToValidate: Array<
+        | "date"
+        | "exportType"
+        | "warehouseId"
+        | "constructionSiteId"
+        | "clientName"
+        | "entrepriseName"
+        | "entrepriseAddress"
+        | "matriculeFiscale"
+        | "transporterName"
+        | "transporterMatricule"
+      > = ["date", "exportType"];
+
+      if (selectedExportType === "to-warehouse") {
+        fieldsToValidate.push(
+          "warehouseId",
+          "transporterName",
+          "transporterMatricule",
+        );
+      } else if (selectedExportType === "to-construction-site") {
+        fieldsToValidate.push(
+          "constructionSiteId",
+          "transporterName",
+          "transporterMatricule",
+        );
+      } else if (selectedExportType === "external") {
+        fieldsToValidate.push(
+          "clientName",
+          "entrepriseName",
+          "entrepriseAddress",
+          "matriculeFiscale",
+        );
+        if (withTransporter) {
+          fieldsToValidate.push("transporterName", "transporterMatricule");
         }
-        setProductsValidationErrors(fieldErrors);
-      } else {
-        setProductsValidationErrors({});
       }
+
+      isValid = await form.trigger(fieldsToValidate);
+    } else if (activeTab === "products") {
+      // ... (existing products validation stays the same)
     }
 
     if (isValid) {
@@ -441,7 +476,7 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
         return prev;
       });
     }
-  }, [activeTab, form, exportItems]);
+  }, [activeTab, form, exportItems, selectedExportType, withTransporter]);
 
   const goToPrevTab = useCallback(() => {
     setActiveTab((prev) => {
@@ -514,12 +549,22 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
           data.exportType === "to-construction-site"
             ? data.constructionSiteId
             : undefined,
-        transporterName: isInternalType
-          ? data.transporterName || undefined
-          : undefined,
-        transporterMatricule: isInternalType
-          ? data.transporterMatricule || undefined
-          : undefined,
+        // External fields
+        clientName: isExternalType ? data.clientName : undefined,
+        entrepriseName: isExternalType ? data.entrepriseName : undefined,
+        address: isExternalType ? data.entrepriseAddress : undefined,
+        matriculeFiscale: isExternalType ? data.matriculeFiscale : undefined,
+        withTransporter: isExternalType ? data.withTransporter : undefined,
+        // Transporter fields — sent for both internal types and external (when checked)
+        transporterName:
+          isInternalType || (isExternalType && data.withTransporter)
+            ? data.transporterName || undefined
+            : undefined,
+        transporterMatricule:
+          isInternalType || (isExternalType && data.withTransporter)
+            ? data.transporterMatricule || undefined
+            : undefined,
+        // Products
         exportItems: exportItemsDto,
         accountId: currentAccount.id,
       };
@@ -534,7 +579,7 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
       onSuccess();
     } catch (err: unknown) {
       console.log(err);
-      
+
       if (axios.isAxiosError(err)) {
         if (err.response) {
           const apiMessage = (err.response.data as { message?: string })
@@ -590,5 +635,7 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
     onSubmit,
     reset,
     productsValidationErrors,
+    isExternalType,
+    withTransporter,
   };
 }

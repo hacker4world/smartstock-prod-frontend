@@ -82,12 +82,10 @@ function buildFilters(
     confirmed: false,
   };
 
-  // Search query → observation filter
   if (searchQuery.trim()) {
     filters.observation = searchQuery.trim();
   }
 
-  // Merge advanced filters if present
   if (advancedFilters) {
     if (advancedFilters.exportType !== undefined)
       filters.exportType = advancedFilters.exportType;
@@ -101,6 +99,9 @@ function buildFilters(
       filters.dateTo = advancedFilters.dateTo;
     if (advancedFilters.productId !== undefined)
       filters.productId = advancedFilters.productId;
+    if (advancedFilters.accountId !== undefined)
+      // ← NEW
+      filters.accountId = advancedFilters.accountId; // ← NEW
   }
 
   return filters;

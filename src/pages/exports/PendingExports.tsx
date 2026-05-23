@@ -27,6 +27,8 @@ import {
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { CreateExportModal } from "@/components/modals/exports/CreateExportModal";
 import { Badge } from "@/components/ui/badge";
+import { ExportDetailsModal } from "@/components/modals/exports/ExportDetailsModal";
+import { FilterPendingExportsModal } from "@/components/modals/exports/FilterPendingExportsModal";
 
 export function PendingExports() {
   const {
@@ -353,6 +355,19 @@ export function PendingExports() {
       <CreateExportModal
         open={showCreateModal}
         onOpenChange={setShowCreateModal}
+      />
+
+      {selectedExportForDetails && (
+        <ExportDetailsModal
+          open={showDetailsModal}
+          onOpenChange={setShowDetailsModal}
+          exportData={selectedExportForDetails}
+        />
+      )}
+
+      <FilterPendingExportsModal
+        open={showFilterModal}
+        onOpenChange={setShowFilterModal}
       />
     </DashboardLayout>
   );

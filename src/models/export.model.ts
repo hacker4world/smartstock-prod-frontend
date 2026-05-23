@@ -144,3 +144,15 @@ export const EXPORT_TYPE_ICONS: Record<ExportType, LucideIcon> = {
   [ExportType.TO_CONSTRUCTION_SITE]: HardHat,
   [ExportType.EXTERNAL]: ArrowUpRight,
 };
+
+export interface ExportFilters {
+  observation?: string;
+  exportType?: ExportType;
+  warehouseId?: number;
+  constructionSiteId?: number;
+  confirmed?: boolean;
+  dateFrom?: string;
+  dateTo?: string;
+  productId?: number;
+  accountId?: number; // ← NEW
+}
