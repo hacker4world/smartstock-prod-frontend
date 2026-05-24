@@ -4,6 +4,7 @@ import { confirmExport, removeExport } from "@/services/export.service";
 import { usePendingExportStore } from "@/store/pendingExportsStore";
 import { toast } from "sonner";
 import axios from "axios";
+import { useProductStore } from "@/store/productStore";
 
 export type ExportDetailsTab = "basic" | "products" | "type-details";
 
@@ -64,6 +65,19 @@ export function useExportDetails(
       // Remove the export from the pending list
       usePendingExportStore.getState().removeExport(exportData.id);
 
+      // ── NEW: Subtract exited stock from each product in the product store ──
+      const productStore = useProductStore.getState();
+      for (const item of exportData.exportItems) {
+        const existingArticle = productStore.articles.find(
+          (a) => a.id === item.product.id,
+        );
+        if (existingArticle) {
+          productStore.updateArticle(item.product.id, {
+            currentStock: existingArticle.currentStock - item.exitedStock,
+          });
+        }
+      }
+
       toast.success("Sortie confirmée avec succès");
       onClose();
     } catch (err: unknown) {
@@ -83,7 +97,7 @@ export function useExportDetails(
     } finally {
       setIsConfirming(false);
     }
-  }, [exportData.id, onClose]);
+  }, [exportData.id, exportData.exportItems, onClose]); // ← ADD exportData.exportItems to deps
 
   const handleDelete = useCallback(async () => {
     setIsDeleting(true);
