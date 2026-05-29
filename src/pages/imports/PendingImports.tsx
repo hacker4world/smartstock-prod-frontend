@@ -170,14 +170,7 @@ export function PendingImports() {
                   </span>
                 </div>
               </th>
-              <th className="h-12 px-6 align-middle font-medium text-muted-foreground">
-                <div className="flex items-center gap-2">
-                  <Box className="h-4 w-4 text-primary/70" />
-                  <span className="uppercase text-xs tracking-wider">
-                    Produits
-                  </span>
-                </div>
-              </th>
+
               <th className="h-12 px-6 align-middle font-medium text-muted-foreground">
                 <div className="flex items-center gap-2">
                   <MessageSquare className="h-4 w-4 text-primary/70" />
@@ -240,12 +233,7 @@ export function PendingImports() {
                       {imp.manufacturer?.name ?? "—"}
                     </span>
                   </td>
-                  <td className="px-6 py-4 align-middle">
-                    <span className="text-foreground/80">
-                      {imp.importItems?.length ?? 0} produit
-                      {(imp.importItems?.length ?? 0) !== 1 ? "s" : ""}
-                    </span>
-                  </td>
+
                   <td className="px-6 py-4 align-middle">
                     <span className="text-foreground/80 max-w-[200px] truncate block">
                       {imp.observation || "—"}
