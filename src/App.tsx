@@ -23,6 +23,7 @@ import { ConfirmedImports } from "./pages/imports/ConfirmedImports";
 import { PendingExports } from "./pages/exports/PendingExports";
 import { ConfirmedExports } from "./pages/exports/ConfirmedExports";
 import { Notifications } from "./pages/Notifications";
+import { Calendar } from "./pages/Calendar";
 
 const queryClient = new QueryClient();
 
@@ -59,6 +60,7 @@ const App = () => (
             <Route path="/exports/pending" element={<PendingExports />} />
             <Route path="/exports/confirmed" element={<ConfirmedExports />} />
             <Route path="/notifications" element={<Notifications />} />
+            <Route path="/calendar" element={<Calendar />} />
           </Routes>
         </BrowserRouter>
       </TooltipProvider>
