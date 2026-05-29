@@ -77,9 +77,11 @@ export function CreateImportModal({
     setBonDeCommandeFile,
     setBonDeLivraisonFile,
     isLoading,
-    error,
     onSubmit,
     reset,
+    productsValidationErrors,
+    error,
+    documentsError,
   } = useCreateImport(() => onOpenChange(false));
 
   const handleTabChange = (value: string) => {
@@ -94,7 +96,7 @@ export function CreateImportModal({
         onOpenChange(newOpen);
       }}
     >
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
             <Plus className="h-5 w-5" />
@@ -103,7 +105,7 @@ export function CreateImportModal({
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <form className="space-y-6" onSubmit={(e) => e.preventDefault()}>
             {error && (
               <StatusBanner
                 variant="danger"
@@ -178,7 +180,9 @@ export function CreateImportModal({
                           <CustomSelect
                             options={supplierOptions}
                             value={field.value}
-                            onValueChange={field.onChange}
+                            onValueChange={(value) =>
+                              field.onChange(Number(value))
+                            }
                             onSearch={handleSupplierSearch}
                             placeholder="Sélectionner un fournisseur"
                             searchable
@@ -218,7 +222,9 @@ export function CreateImportModal({
                           <CustomSelect
                             options={manufacturerOptions}
                             value={field.value}
-                            onValueChange={field.onChange}
+                            onValueChange={(value) =>
+                              field.onChange(Number(value))
+                            }
                             onSearch={handleManufacturerSearch}
                             placeholder="Sélectionner un fabricant"
                             searchable
@@ -310,7 +316,7 @@ export function CreateImportModal({
                             options={productOptions}
                             value={item.productId}
                             onValueChange={(value) =>
-                              updateItem(index, "productId", String(value))
+                              updateItem(index, "productId", Number(value))
                             }
                             onSearch={handleProductSearch}
                             placeholder="Sélectionner un produit"
@@ -320,7 +326,13 @@ export function CreateImportModal({
                         )}
                       </div>
 
-                      <div className="grid grid-cols-2 gap-3">
+                      {productsValidationErrors[index]?.productId && (
+                        <p className="text-xs font-medium text-destructive mt-1">
+                          {productsValidationErrors[index].productId}
+                        </p>
+                      )}
+
+                      <div className="grid grid-cols-1 gap-3">
                         {/* Entered stock */}
                         <div>
                           <FormLabel className="text-xs">Stock entré</FormLabel>
@@ -336,6 +348,12 @@ export function CreateImportModal({
                             className="mt-1"
                           />
                         </div>
+
+                        {productsValidationErrors[index]?.enteredStock && (
+                          <p className="text-xs font-medium text-destructive mt-1">
+                            {productsValidationErrors[index].enteredStock}
+                          </p>
+                        )}
 
                         {/* Unit price */}
                         <div>
@@ -355,6 +373,11 @@ export function CreateImportModal({
                             className="mt-1"
                           />
                         </div>
+                        {productsValidationErrors[index]?.unitPrice && (
+                          <p className="text-xs font-medium text-destructive mt-1">
+                            {productsValidationErrors[index].unitPrice}
+                          </p>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -376,6 +399,13 @@ export function CreateImportModal({
 
               {/* ── Tab 3: Documents ─────────────────────────── */}
               <TabsContent value="documents" className="space-y-4 mt-4">
+                {documentsError && (
+                  <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3 mb-4">
+                    <p className="text-sm font-medium text-destructive">
+                      {documentsError}
+                    </p>
+                  </div>
+                )}
                 {/* Bon de commande */}
                 <div className="space-y-2">
                   <FormLabel>
@@ -467,7 +497,12 @@ export function CreateImportModal({
                     <ChevronRight className="h-4 w-4" />
                   </Button>
                 ) : (
-                  <Button type="submit" disabled={isLoading} className="gap-2">
+                  <Button
+                    type="submit"
+                    onClick={form.handleSubmit(onSubmit)}
+                    disabled={isLoading}
+                    className="gap-2"
+                  >
                     {isLoading ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (

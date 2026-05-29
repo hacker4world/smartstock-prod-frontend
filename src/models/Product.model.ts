@@ -1,5 +1,6 @@
 // /src/models/Product.model.ts
 import { CategoryModel } from "./Category.model";
+import { SupplierModel } from "./Supplier.model";
 import { UnitModel } from "./Unit.model";
 import { WarehouseModel } from "./Warehouse.model";
 
@@ -17,6 +18,7 @@ export interface Product {
   category: CategoryModel;
   createdAt: string;
   updatedAt: string;
+  suppliers: SupplierModel[];
 }
 
 // ──────────────────────────────────────────────
@@ -46,6 +48,7 @@ export interface ArticleModel {
   unitName: string;
   categoryId: number;
   categoryName: string;
+  suppliers: SupplierModel[];
 }
 
 // ──────────────────────────────────────────────
@@ -88,5 +91,6 @@ export function productToArticleModel(product: Product): ArticleModel {
     unitName: product.unit.name,
     categoryId: product.category.id,
     categoryName: product.category.name,
+    suppliers: product.suppliers,
   };
 }

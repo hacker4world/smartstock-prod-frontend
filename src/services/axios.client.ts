@@ -1,8 +1,10 @@
 import axios from "axios";
 
+export const base_url = "http://localhost:3000";
+
 // Create a custom Axios instance
 export const apiClient = axios.create({
-  baseURL: "http://localhost:3000",
+  baseURL: base_url,
   withCredentials: true,
   timeout: 10000,
   headers: {

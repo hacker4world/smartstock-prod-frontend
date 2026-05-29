@@ -8,6 +8,7 @@ export function usePendingAccounts() {
   const [selectedAccount, setSelectedAccount] = useState<Account>();
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [filterModal, setFilterModal] = useState(false);
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
@@ -70,6 +71,21 @@ export function usePendingAccounts() {
     }
   };
 
+  // Open confirm modal for a given account
+  const handleOpenConfirmModal = (account: Account) => {
+    setSelectedAccount(account);
+    setShowConfirmModal(true);
+  };
+
+  // Confirm account from modal
+  const handleConfirmAccountModal = async () => {
+    if (!selectedAccount) return;
+
+    await handleConfirmAccount(selectedAccount);
+    setShowConfirmModal(false);
+    setSelectedAccount(undefined);
+  };
+
   // Handle delete
   const handleConfirmDeleteAccount = async () => {
     if (!selectedAccount) return;
@@ -125,6 +141,8 @@ export function usePendingAccounts() {
     // Modals
     showDeleteModal,
     setShowDeleteModal,
+    showConfirmModal,
+    setShowConfirmModal,
     showDetailsModal,
     setShowDetailsModal,
     filterModal,
@@ -132,8 +150,11 @@ export function usePendingAccounts() {
 
     // Actions
     handleConfirmDeleteAccount,
+    handleConfirmAccountModal,
+    handleOpenConfirmModal,
     handleLoadNextPage,
     handleClearError,
-    handleConfirmAccount, confirmingId
+    handleConfirmAccount,
+    confirmingId,
   };
 }

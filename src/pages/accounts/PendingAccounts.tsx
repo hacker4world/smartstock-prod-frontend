@@ -1,4 +1,5 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { ConfirmActionModal } from "@/components/reusables/ConfirmActionModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,7 @@ const ROLE_LABELS: Record<AccountRole, string> = {
   [AccountRole.ADMIN]: "Administrateur",
   [AccountRole.ADMIN1]: "Administrateur 1",
   [AccountRole.ADMIN2]: "Administrateur 2",
-  [AccountRole.PRODUCT_KEEPER]: "Magazinier",
+  [AccountRole.PRODUCT_KEEPER]: "Magasinier",
   [AccountRole.CONSTRUCTION_SITE_MANAGER]: "Responsable Chantier",
 };
 
@@ -45,9 +46,13 @@ export const PendingAccounts = () => {
     setSelectedAccount,
     showDeleteModal,
     setShowDeleteModal,
+    showConfirmModal,
+    setShowConfirmModal,
     filterModal,
     setFilterModal,
     handleConfirmDeleteAccount,
+    handleConfirmAccountModal,
+    handleOpenConfirmModal,
     handleLoadNextPage,
     handleSearchSubmit,
     handleConfirmAccount,
@@ -210,7 +215,7 @@ export const PendingAccounts = () => {
                   <td className="px-6 py-4 text-right align-middle">
                     <div className="flex items-center justify-end gap-2">
                       <Button
-                        onClick={() => handleConfirmAccount(account)}
+                        onClick={() => handleOpenConfirmModal(account)}
                         variant="ghost"
                         size="sm"
                         disabled={confirmingId === account.id || isLoading}
@@ -278,6 +283,15 @@ export const PendingAccounts = () => {
           </div>
         </div>
       )}
+
+      {/* Confirm Action Modal */}
+      <ConfirmActionModal
+        title="Confirmer le compte"
+        description={`Voulez-vous vraiment confirmer le compte de ${selectedAccount?.firstname} ${selectedAccount?.lastname} ?`}
+        onOpenChange={setShowConfirmModal}
+        onConfirm={handleConfirmAccountModal}
+        open={showConfirmModal}
+      />
 
       {/* Confirm Delete Modal */}
       <ConfirmDeleteModal

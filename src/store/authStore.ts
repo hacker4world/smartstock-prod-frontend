@@ -1,7 +1,7 @@
 import { Account } from "@/models/Account.model";
 import { create } from "zustand";
 
-interface AuthState {
+export interface AuthState {
   account: Account | null;
   token: string | null;
   setAuth: (account: Account, token: string) => void;

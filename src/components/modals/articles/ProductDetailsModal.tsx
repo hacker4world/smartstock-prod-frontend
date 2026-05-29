@@ -26,12 +26,16 @@ import { cn } from "@/lib/utils";
 import { useState } from "react";
 import {
   Building2,
+  Coins,
   IdCard,
   List,
   Loader2,
   Package,
+  Phone,
   Ruler,
   Tag,
+  Truck,
+  User,
   UserRoundPen,
 } from "lucide-react";
 import { useProductDetails } from "@/hooks/articles/useProductDetails";
@@ -125,10 +129,14 @@ export function ProductDetailsModal({
         </div>
 
         <Tabs defaultValue="informations" className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="informations" className="gap-2">
               <IdCard className="h-4 w-4" />
               Informations du produit
+            </TabsTrigger>
+            <TabsTrigger value="suppliers" className="gap-2">
+              <Truck className="h-4 w-4" />
+              Fournisseurs
             </TabsTrigger>
             <TabsTrigger value="history" className="gap-2">
               <List className="h-4 w-4" />
@@ -314,6 +322,38 @@ export function ProductDetailsModal({
                   />
                 </div>
 
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Average Price (read-only) */}
+                  <div className="space-y-2">
+                    <Label className="flex items-center gap-2">
+                      <Coins className="h-3.5 w-3.5 text-muted-foreground" />
+                      Prix moyen :
+                    </Label>
+                    <Input
+                      value={
+                        article?.averagePrice != null
+                          ? `${Number(article.averagePrice).toFixed(2)} DT`
+                          : ""
+                      }
+                      disabled
+                      className="bg-muted/50"
+                    />
+                  </div>
+
+                  {/* Total Stock (read-only) */}
+                  <div className="space-y-2">
+                    <Label className="flex items-center gap-2">
+                      <Package className="h-3.5 w-3.5 text-muted-foreground" />
+                      Stock total :
+                    </Label>
+                    <Input
+                      value={article?.currentStock ?? ""}
+                      disabled
+                      className="bg-muted/50"
+                    />
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
                   <FormField
                     control={form.control}
@@ -362,6 +402,46 @@ export function ProductDetailsModal({
                 </div>
               </form>
             </Form>
+          </TabsContent>
+
+          <TabsContent value="suppliers" className="space-y-4 mt-4">
+            <div className="space-y-4">
+              <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
+                <Truck className="h-4 w-4" />
+                Fournisseurs du produit
+              </h3>
+
+              {article?.suppliers && article.suppliers.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {article.suppliers.map((supplier) => (
+                    <div
+                      key={supplier.id}
+                      className="flex items-start gap-3 rounded-lg border p-4 bg-card hover:bg-accent/50 transition-colors"
+                    >
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                        <User className="h-4 w-4 text-primary" />
+                      </div>
+                      <div className="flex-1 space-y-1.5">
+                        <p className="text-sm font-medium leading-none">
+                          {supplier.name}
+                        </p>
+                        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                          <Phone className="h-3.5 w-3.5" />
+                          {supplier.contact}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-10 text-center">
+                  <Truck className="h-8 w-8 text-muted-foreground/50 mb-2" />
+                  <p className="text-sm text-muted-foreground">
+                    Aucun fournisseur associé à ce produit.
+                  </p>
+                </div>
+              )}
+            </div>
           </TabsContent>
 
           <TabsContent value="history" className="space-y-4 mt-4">

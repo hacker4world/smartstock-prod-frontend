@@ -3,6 +3,8 @@
 // These mirror the backend's class-validator DTOs for frontend use
 // ============================================================
 
+import { Account } from "./Account.model";
+
 // ---------- Request DTOs ----------
 
 export interface CreateImportItemDto {
@@ -17,6 +19,7 @@ export interface CreateImportDto {
   supplierId: number;
   manufacturerId: number;
   importItems?: CreateImportItemDto[];
+  accountId: number;
 }
 
 export interface UpdateImportItemDto {
@@ -40,8 +43,16 @@ export interface ImportFilters {
   supplierId?: number;
   manufacturerId?: number;
   confirmed?: boolean;
-  dateFrom?: string; // ISO date string
-  dateTo?: string; // ISO date string
+  dateFrom?: string;
+  dateTo?: string;
+  accountId?: number; // <-- NEW
+
+  // --- Filters on ImportItem ---
+  productId?: number;
+  unitPriceFrom?: number;
+  unitPriceTo?: number;
+  enteredStockFrom?: number;
+  enteredStockTo?: number;
 }
 
 export interface ListImportDto {
@@ -101,6 +112,7 @@ export interface ImportResponse {
   importItems: ImportItemResponse[];
   createdAt: string;
   updatedAt: string;
+  account: Account;
 }
 
 export interface PaginatedImportsResponse {
