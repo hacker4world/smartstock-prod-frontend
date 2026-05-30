@@ -27,6 +27,7 @@ import { PendingRequests } from "./pages/requests/PendingRequests";
 import { ConfirmedRequests } from "./pages/requests/ConfirmedRequests";
 import { PendingReturns } from "./pages/returns/PendingReturns";
 import { ConfirmedReturns } from "./pages/returns/ConfirmedReturns";
+import { Calendar } from "./pages/Calendar";
 
 const queryClient = new QueryClient();
 
@@ -80,6 +81,7 @@ const App = () => (
               element={<ConfirmedReturns />}
             />
             <Route path="/notifications" element={<Notifications />} />
+            <Route path="/calendar" element={<Calendar />} />
           </Routes>
         </BrowserRouter>
       </TooltipProvider>

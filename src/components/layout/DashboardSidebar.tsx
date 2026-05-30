@@ -23,6 +23,7 @@ import {
   ListRestart,
   PackageCheck,
   PackageX,
+  Calendar,
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -154,6 +155,7 @@ const navigationItems = [
       },
     ],
   },
+  { title: "Calendrier", url: "/calendar", icon: Calendar },
   { title: "Notifications", url: "/notifications", icon: Bell },
   { title: "Se déconnecter", url: "/vehicles", icon: Power },
 ];
