@@ -30,8 +30,9 @@ const notificationTypes = [
   { value: "import", label: "Entrées" },
   { value: "export", label: "Sorties" },
   { value: "account", label: "Comptes" },
-  { value: "site", label: "Chantiers" },
-  { value: "alert", label: "Alertes" },
+  { value: "requests", label: "Demande d'articles" },
+  { value: "retours", label: "Retours d'articles" },
+  { value: "alert", label: "Alertes du stock" },
 ] as const;
 
 type NotificationType = (typeof notificationTypes)[number]["value"];
@@ -58,7 +59,8 @@ const typeConfig: Record<
     color: "text-emerald-500",
     bg: "bg-emerald-500/10",
   },
-  site: { icon: HardHat, color: "text-violet-500", bg: "bg-violet-500/10" },
+  requests: { icon: HardHat, color: "text-violet-500", bg: "bg-violet-500/10" },
+  retours: { icon: HardHat, color: "text-violet-500", bg: "bg-violet-500/10" },
   alert: {
     icon: TriangleAlert,
     color: "text-red-500",
@@ -110,7 +112,7 @@ const placeholderNotifications: Notification[] = [
   },
   {
     id: "5",
-    type: "site",
+    type: "import",
     title: "Chantier mis à jour",
     message:
       "Le statut du chantier Résidence Les Jardins est passé à 'En cours'.",

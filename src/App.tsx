@@ -23,6 +23,10 @@ import { ConfirmedImports } from "./pages/imports/ConfirmedImports";
 import { PendingExports } from "./pages/exports/PendingExports";
 import { ConfirmedExports } from "./pages/exports/ConfirmedExports";
 import { Notifications } from "./pages/Notifications";
+import { PendingRequests } from "./pages/requests/PendingRequests";
+import { ConfirmedRequests } from "./pages/requests/ConfirmedRequests";
+import { PendingReturns } from "./pages/returns/PendingReturns";
+import { ConfirmedReturns } from "./pages/returns/ConfirmedReturns";
 
 const queryClient = new QueryClient();
 
@@ -58,6 +62,23 @@ const App = () => (
             <Route path="/imports/confirmed" element={<ConfirmedImports />} />
             <Route path="/exports/pending" element={<PendingExports />} />
             <Route path="/exports/confirmed" element={<ConfirmedExports />} />
+            <Route
+              path="/article-requests/pending-requests"
+              element={<PendingRequests />}
+            />
+
+            <Route
+              path="/article-requests/confirmed-requests"
+              element={<ConfirmedRequests />}
+            />
+            <Route
+              path="/article-returns/pending-returns"
+              element={<PendingReturns />}
+            />
+            <Route
+              path="/article-returns/confirmed-returns"
+              element={<ConfirmedReturns />}
+            />
             <Route path="/notifications" element={<Notifications />} />
           </Routes>
         </BrowserRouter>
