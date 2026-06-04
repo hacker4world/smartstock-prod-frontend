@@ -1,4 +1,5 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { useWebSocketNotification } from "@/hooks/useWebSocketNotification";
 import React from "react";
 
 export const Index = () => {
