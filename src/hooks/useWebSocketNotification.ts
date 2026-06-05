@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { io } from "socket.io-client";
 import { base_url } from "@/services/axios.client";
+import { toast } from "sonner";
 
 export function useWebSocketNotification() {
   useEffect(() => {
@@ -17,7 +18,7 @@ export function useWebSocketNotification() {
     });
 
     socket.on("notification", (data: { message?: string }) => {
-      alert(data.message ?? "Nouvelle notification reçue");
+      toast(data.message);
     });
 
     socket.on("connect_error", (err) => {
