@@ -7,6 +7,7 @@ import {
   UpdateExportDto,
 } from "@/models/export.model";
 import { apiClient } from "./axios.client";
+import { ProductRequestEntity } from "@/models/request.model";
 
 const BASE_PATH = "/exports";
 
