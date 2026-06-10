@@ -3,7 +3,7 @@ import { io } from "socket.io-client";
 import { base_url } from "@/services/axios.client";
 
 export function useWebSocketNotification() {
-  useEffect(() => {
+  /*useEffect(() => {
     const socket = io(base_url, {
       transports: ["websocket"],
       autoConnect: true,
@@ -31,5 +31,5 @@ export function useWebSocketNotification() {
     return () => {
       socket.disconnect();
     };
-  }, []);
+  }, []);*/
 }
