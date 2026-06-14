@@ -12,6 +12,9 @@ export interface ReturnEntity {
     firstname: string;
     lastname: string;
   };
+  transporterName: string;
+  transporterMatricule: string;
+  bonRetour: string;
   returnItems?: ReturnItemEntity[];
 }
 

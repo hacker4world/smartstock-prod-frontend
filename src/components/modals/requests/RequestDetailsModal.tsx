@@ -28,15 +28,18 @@ import {
   MessageSquare,
   HardHat,
   Truck,
+  ScrollText,
+  ExternalLink,
 } from "lucide-react";
 import { ConfirmActionModal } from "@/components/reusables/ConfirmActionModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
+import { base_url } from "@/services/axios.client";
 
 interface RequestDetailsModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   requestData: ProductRequestEntity;
-  onConvert?: (request: ProductRequestEntity) => void; // NEW
+  onConvert?: (request: ProductRequestEntity) => void;
 }
 
 export function RequestDetailsModal({
@@ -68,6 +71,13 @@ export function RequestDetailsModal({
 
   const isOperating = isConfirming || isDeleting;
 
+  // Build document URL for confirmed requests
+  const ficheExpedition = requestData.ficheExpedition;
+  const docUrl =
+    requestData.confirmed && ficheExpedition
+      ? `${base_url}/uploads/demandes/${requestData.id}/${ficheExpedition}`
+      : null;
+
   return (
     <Dialog
       open={open}
@@ -96,7 +106,11 @@ export function RequestDetailsModal({
             onValueChange={handleTabChange}
             className="w-full"
           >
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList
+              className={`grid w-full ${
+                requestData.confirmed ? "grid-cols-3" : "grid-cols-2"
+              }`}
+            >
               <TabsTrigger value="basic" disabled={isOperating}>
                 <Info className="h-4 w-4 mr-2" />
                 Informations
@@ -105,6 +119,12 @@ export function RequestDetailsModal({
                 <Package className="h-4 w-4 mr-2" />
                 Produits
               </TabsTrigger>
+              {requestData.confirmed && (
+                <TabsTrigger value="documents" disabled={isOperating}>
+                  <ScrollText className="h-4 w-4 mr-2" />
+                  Documents
+                </TabsTrigger>
+              )}
             </TabsList>
 
             {/* Basic Information Tab */}
@@ -218,9 +238,48 @@ export function RequestDetailsModal({
                 </div>
               )}
             </TabsContent>
+
+            {/* Documents Tab (only if confirmed) */}
+            {requestData.confirmed && (
+              <TabsContent value="documents" className="space-y-4 mt-4">
+                <div className="space-y-4">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Documents générés
+                  </h3>
+                  {docUrl ? (
+                    <div className="rounded-lg border p-4 flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <FileText className="h-5 w-5 text-blue-600" />
+                        <div>
+                          <p className="text-sm font-medium">
+                            Fiche d&apos;expédition
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {ficheExpedition}
+                          </p>
+                        </div>
+                      </div>
+                      <a
+                        href={docUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800 underline"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                        Ouvrir le PDF
+                      </a>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      Aucun document disponible pour le moment.
+                    </p>
+                  )}
+                </div>
+              </TabsContent>
+            )}
           </Tabs>
 
-          {/* Footer: conditional buttons */}
+          {/* Footer */}
           <DialogFooter className="gap-2 flex-col sm:flex-row">
             <Button
               type="button"

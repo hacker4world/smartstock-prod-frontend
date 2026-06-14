@@ -106,6 +106,7 @@ export interface ExportEntity {
   account: Account;
   createdAt: string;
   updatedAt: string;
+  ficheExpedition: string;
 }
 
 export interface SuccessResponse<T> {

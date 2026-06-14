@@ -19,8 +19,12 @@ import {
   User,
   MessageSquare,
   HardHat,
+  Truck,
+  ScrollText,
+  ExternalLink,
 } from "lucide-react";
 import { useState } from "react";
+import { base_url } from "@/services/axios.client";
 
 interface ConfirmedReturnDetailsModalProps {
   open: boolean;
@@ -35,6 +39,12 @@ export function ConfirmedReturnDetailsModal({
 }: ConfirmedReturnDetailsModalProps) {
   const [activeTab, setActiveTab] = useState("basic");
 
+  // Build document URL
+  const bonRetour = returnData.bonRetour;
+  const docUrl = bonRetour
+    ? `${base_url}/uploads/retours/${returnData.id}/${bonRetour}`
+    : null;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -46,7 +56,7 @@ export function ConfirmedReturnDetailsModal({
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="basic">
               <Info className="h-4 w-4 mr-2" />
               Informations
@@ -55,8 +65,13 @@ export function ConfirmedReturnDetailsModal({
               <Package className="h-4 w-4 mr-2" />
               Produits retournés
             </TabsTrigger>
+            <TabsTrigger value="documents">
+              <ScrollText className="h-4 w-4 mr-2" />
+              Documents
+            </TabsTrigger>
           </TabsList>
 
+          {/* Basic Information Tab */}
           <TabsContent value="basic" className="space-y-4 mt-4">
             <div className="space-y-2">
               <label className="text-sm font-medium flex items-center gap-1.5">
@@ -112,8 +127,41 @@ export function ConfirmedReturnDetailsModal({
                 className="bg-muted/30 cursor-default resize-none"
               />
             </div>
+
+            {/* Transporter Information */}
+            <div className="border-t pt-4 mt-4">
+              <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                <Truck className="h-4 w-4 text-primary" />
+                Informations du transporteur
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium flex items-center gap-1.5">
+                    Nom du transporteur
+                  </label>
+                  <Input
+                    value={returnData.transporterName || "—"}
+                    readOnly
+                    disabled
+                    className="bg-muted/30 cursor-default"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium flex items-center gap-1.5">
+                    Matricule
+                  </label>
+                  <Input
+                    value={returnData.transporterMatricule || "—"}
+                    readOnly
+                    disabled
+                    className="bg-muted/30 cursor-default"
+                  />
+                </div>
+              </div>
+            </div>
           </TabsContent>
 
+          {/* Products Tab */}
           <TabsContent value="products" className="space-y-4 mt-4">
             {!returnData.returnItems || returnData.returnItems.length === 0 ? (
               <p className="text-center text-muted-foreground py-8">
@@ -164,6 +212,41 @@ export function ConfirmedReturnDetailsModal({
                 </div>
               ))
             )}
+          </TabsContent>
+
+          {/* Documents Tab */}
+          <TabsContent value="documents" className="space-y-4 mt-4">
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold text-foreground">
+                Documents générés
+              </h3>
+              {docUrl ? (
+                <div className="rounded-lg border p-4 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <FileText className="h-5 w-5 text-blue-600" />
+                    <div>
+                      <p className="text-sm font-medium">Bon de retour</p>
+                      <p className="text-xs text-muted-foreground">
+                        {bonRetour}
+                      </p>
+                    </div>
+                  </div>
+                  <a
+                    href={docUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800 underline"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                    Ouvrir le PDF
+                  </a>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Aucun document disponible pour le moment.
+                </p>
+              )}
+            </div>
           </TabsContent>
         </Tabs>
 

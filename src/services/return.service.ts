@@ -29,7 +29,11 @@ export async function removeReturn(id: number): Promise<SuccessResponse<null>> {
 
 export async function confirmReturn(
   id: number,
-  dto: { items: { productId: number; restock: boolean }[] },
+  dto: {
+    items: { productId: number; restock: boolean }[];
+    transporterName: string;
+    transporterMatricule: string;
+  },
 ): Promise<SuccessResponse<ReturnEntity>> {
   const { data } = await apiClient.patch<SuccessResponse<ReturnEntity>>(
     `${BASE_PATH}/${id}/confirm`,
