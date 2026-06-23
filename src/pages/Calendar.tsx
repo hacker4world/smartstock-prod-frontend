@@ -34,9 +34,7 @@ import {
   parseISO,
 } from "date-fns";
 import { fr } from "date-fns/locale";
-import {
-  fetchCalendarMonth,
-} from "@/services/calendar.service";
+import { fetchGlobalCalendarMonth } from "@/services/calendar.service";
 import type { CalendarMonthData } from "@/models/calendar.model";
 import { toast } from "sonner";
 import { createCustomEvent } from "@/services/event.service";
@@ -82,6 +80,26 @@ function mapApiDataToEvents(data: CalendarMonthData): CalendarEvent[] {
             : exp.constructionSite
               ? `Chantier: ${exp.constructionSite.name}`
               : undefined,
+    });
+  });
+
+  data.requests?.forEach((req) => {
+    events.push({
+      id: `request-${req.id}`,
+      title: `Demande #${req.id}`,
+      date: parseISO(req.date),
+      type: "request",
+      details: req.constructionSite?.name ?? "",
+    });
+  });
+
+  data.returns?.forEach((ret) => {
+    events.push({
+      id: `retour-${ret.id}`,
+      title: `Retour #${ret.id}`,
+      date: parseISO(ret.date),
+      type: "retour",
+      details: ret.constructionSite?.name ?? "",
     });
   });
 
@@ -247,7 +265,7 @@ export const Calendar = () => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await fetchCalendarMonth({ month, year });
+      const response = await fetchGlobalCalendarMonth({ month, year });
       const mapped = mapApiDataToEvents(response.data);
       setEvents(mapped);
     } catch (err: unknown) {

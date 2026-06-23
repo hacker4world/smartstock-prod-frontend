@@ -55,7 +55,7 @@ import { findFilteredImports } from "@/services/import-export.service";
 import { findFilteredExports } from "@/services/export.service";
 import { findFilteredRequests } from "@/services/request.service";
 import { findFilteredReturns } from "@/services/return.service";
-import { fetchCalendarMonth } from "@/services/calendar.service";
+import { fetchProductCalendarMonth } from "@/services/calendar.service";
 import type { ImportResponse } from "@/models/import-export.dtos";
 import type {
   ProductRequestEntity,
@@ -286,7 +286,7 @@ export function ProductHistory() {
     setCalendarLoading(true);
     setCalendarError(null);
     try {
-      const response = await fetchCalendarMonth({ month, year, productId });
+      const response = await fetchProductCalendarMonth({ month, year, productId });
       const mapped = mapApiDataToEvents(response.data);
       setCalendarEvents(mapped);
     } catch (err: unknown) {

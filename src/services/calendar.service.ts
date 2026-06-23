@@ -1,15 +1,31 @@
-import { CalendarDto, CalendarMonthData } from "@/models/calendar.model";
-import { SuccessResponse } from "@/models/export.model";
 import { apiClient } from "./axios.client";
 
-const BASE_PATH = "/calendar";
+export async function fetchGlobalCalendarMonth(params: {
+  month: number;
+  year: number;
+  productId?: number;
+  constructionSiteId?: number;
+}) {
+  const { data } = await apiClient.get("/calendar", { params });
+  return data;
+}
 
-export async function fetchCalendarMonth(
-  dto: CalendarDto,
-): Promise<SuccessResponse<CalendarMonthData>> {
-  const { data } = await apiClient.post<SuccessResponse<CalendarMonthData>>(
-    `${BASE_PATH}/month`,
-    dto,
-  );
+export async function fetchProductCalendarMonth(params: {
+  month: number;
+  year: number;
+  productId: number;
+}) {
+  const { data } = await apiClient.get("/calendar/product", { params });
+  return data;
+}
+
+export async function fetchSiteCalendarMonth(params: {
+  month: number;
+  year: number;
+  constructionSiteId: number;
+}) {
+  const { data } = await apiClient.get("/calendar/construction-site", {
+    params,
+  });
   return data;
 }
