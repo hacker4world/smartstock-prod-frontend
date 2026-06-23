@@ -16,6 +16,7 @@ import {
   Eye,
   Filter,
   HardHat,
+  ListCheckIcon,
   Loader2,
   MapPin,
   Plus,
@@ -24,6 +25,7 @@ import {
   User,
   X,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 
 export function Sites() {
   const {
@@ -228,6 +230,16 @@ export function Sites() {
                   </td>
                   <td className="px-6 py-4 text-right align-middle">
                     <div className="flex items-center justify-end gap-2">
+                      <Link to={`/construction-site/${site.id}`}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                        >
+                          <span className="sr-only">Historique</span>
+                          <ListCheckIcon className="h-4 w-4" />
+                        </Button>
+                      </Link>
                       {/* View Button */}
                       <Button
                         onClick={() => {

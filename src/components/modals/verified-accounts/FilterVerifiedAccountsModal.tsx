@@ -105,98 +105,75 @@ export function FilterVerifiedAccountsModal({
           </div>
         )}
 
-        <Tabs defaultValue="basic" className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="basic" className="gap-2">
-              <User className="h-4 w-4" />
-              Filtres basiques
-            </TabsTrigger>
-            <TabsTrigger value="advanced" className="gap-2">
-              <ListFilter className="h-4 w-4" />
-              Filtres avancés
-            </TabsTrigger>
-          </TabsList>
-
-          {/* Basic Filters Tab */}
-          <TabsContent value="basic" className="space-y-4 mt-4">
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="nom" className="flex items-center gap-2">
-                    <User className="h-3.5 w-3.5 text-muted-foreground" />
-                    Nom :
-                  </Label>
-                  <Input
-                    id="nom"
-                    placeholder="Rechercher par nom"
-                    value={lastnameInput}
-                    onChange={(e) => {
-                      setLastnameInput(e.target.value);
-                      if (error) clearError();
-                    }}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="prenom" className="flex items-center gap-2">
-                    <User className="h-3.5 w-3.5 text-muted-foreground" />
-                    Prénom :
-                  </Label>
-                  <Input
-                    id="prenom"
-                    placeholder="Rechercher par prénom"
-                    value={firstnameInput}
-                    onChange={(e) => {
-                      setFirstnameInput(e.target.value);
-                      if (error) clearError();
-                    }}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="nom_utilisateur"
-                    className="flex items-center gap-2"
-                  >
-                    <UserRoundPen className="h-3.5 w-3.5 text-muted-foreground" />
-                    Nom d'utilisateur :
-                  </Label>
-                  <Input
-                    id="nom_utilisateur"
-                    placeholder="Rechercher par nom d'utilisateur"
-                    value={usernameInput}
-                    onChange={(e) => {
-                      setUsernameInput(e.target.value);
-                      if (error) clearError();
-                    }}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="role" className="flex items-center gap-2">
-                    <ClipboardCheck className="h-3.5 w-3.5 text-muted-foreground" />
-                    Rôle :
-                  </Label>
-                  <CustomSelect
-                    options={roleOptions}
-                    value={roleInput}
-                    onValueChange={(value) => {
-                      setRoleInput(value as AccountRole | "");
-                      if (error) clearError();
-                    }}
-                    placeholder="Sélectionner un rôle"
-                  />
-                </div>
-              </div>
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="nom" className="flex items-center gap-2">
+                <User className="h-3.5 w-3.5 text-muted-foreground" />
+                Nom :
+              </Label>
+              <Input
+                id="nom"
+                placeholder="Rechercher par nom"
+                value={lastnameInput}
+                onChange={(e) => {
+                  setLastnameInput(e.target.value);
+                  if (error) clearError();
+                }}
+              />
             </div>
-          </TabsContent>
+            <div className="space-y-2">
+              <Label htmlFor="prenom" className="flex items-center gap-2">
+                <User className="h-3.5 w-3.5 text-muted-foreground" />
+                Prénom :
+              </Label>
+              <Input
+                id="prenom"
+                placeholder="Rechercher par prénom"
+                value={firstnameInput}
+                onChange={(e) => {
+                  setFirstnameInput(e.target.value);
+                  if (error) clearError();
+                }}
+              />
+            </div>
 
-          {/* Advanced Filters Tab */}
-          <TabsContent value="advanced" className="mt-4 space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Fonctionnalités de filtrage avancées à venir.
-            </p>
-          </TabsContent>
-        </Tabs>
+            <div className="space-y-2">
+              <Label
+                htmlFor="nom_utilisateur"
+                className="flex items-center gap-2"
+              >
+                <UserRoundPen className="h-3.5 w-3.5 text-muted-foreground" />
+                Nom d'utilisateur :
+              </Label>
+              <Input
+                id="nom_utilisateur"
+                placeholder="Rechercher par nom d'utilisateur"
+                value={usernameInput}
+                onChange={(e) => {
+                  setUsernameInput(e.target.value);
+                  if (error) clearError();
+                }}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="role" className="flex items-center gap-2">
+                <ClipboardCheck className="h-3.5 w-3.5 text-muted-foreground" />
+                Rôle :
+              </Label>
+              <CustomSelect
+                options={roleOptions}
+                value={roleInput}
+                onValueChange={(value) => {
+                  setRoleInput(value as AccountRole | "");
+                  if (error) clearError();
+                }}
+                placeholder="Sélectionner un rôle"
+              />
+            </div>
+          </div>
+        </div>
 
         <Separator className="my-4" />
 

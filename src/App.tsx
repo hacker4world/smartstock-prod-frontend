@@ -28,6 +28,9 @@ import { ConfirmedRequests } from "./pages/requests/ConfirmedRequests";
 import { PendingReturns } from "./pages/returns/PendingReturns";
 import { ConfirmedReturns } from "./pages/returns/ConfirmedReturns";
 import { Calendar } from "./pages/Calendar";
+import { Permissions } from "./pages/Permissions";
+import { ProductHistory } from "./pages/history/ProductHIstory";
+import { ConstructionSiteHistory } from "./pages/history/ConstructionSiteHistory";
 
 const queryClient = new QueryClient();
 
@@ -82,6 +85,9 @@ const App = () => (
             />
             <Route path="/notifications" element={<Notifications />} />
             <Route path="/calendar" element={<Calendar />} />
+            <Route path="/permissions" element={<Permissions />} />
+            <Route path="/product/:id" element={<ProductHistory />} />
+            <Route path="/construction-site/:id" element={<ConstructionSiteHistory />} />
           </Routes>
         </BrowserRouter>
       </TooltipProvider>

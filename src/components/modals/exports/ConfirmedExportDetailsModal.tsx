@@ -44,8 +44,11 @@ import {
   UserCircle,
   Truck,
   IdCard,
+  ScrollText,
+  ExternalLink,
 } from "lucide-react";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
+import { base_url } from "@/services/axios.client";
 
 interface ConfirmedExportDetailsModalProps {
   open: boolean;
@@ -74,9 +77,14 @@ export function ConfirmedExportDetailsModal({
     setActiveTab(value as ConfirmedExportDetailsTab);
   };
 
-  // Get export type icon and label for display
   const ExportTypeIcon = exportData.exportType
     ? EXPORT_TYPE_ICONS[exportData.exportType]
+    : null;
+
+  // Build the document URL
+  const ficheExpedition = exportData.ficheExpedition;
+  const docUrl = ficheExpedition
+    ? `${base_url}/uploads/sorties/${exportData.id}/${ficheExpedition}`
     : null;
 
   return (
@@ -108,10 +116,10 @@ export function ConfirmedExportDetailsModal({
             onValueChange={handleTabChange}
             className="w-full"
           >
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="basic" disabled={isDeleting}>
                 <Info className="h-4 w-4 mr-2" />
-                Informations de base
+                Infos de base
               </TabsTrigger>
               <TabsTrigger value="products" disabled={isDeleting}>
                 <Boxes className="h-4 w-4 mr-2" />
@@ -119,11 +127,15 @@ export function ConfirmedExportDetailsModal({
               </TabsTrigger>
               <TabsTrigger value="type-details" disabled={isDeleting}>
                 <ArrowUpDown className="h-4 w-4 mr-2" />
-                Détails du type
+                Détails type
+              </TabsTrigger>
+              <TabsTrigger value="documents" disabled={isDeleting}>
+                <ScrollText className="h-4 w-4 mr-2" />
+                Documents
               </TabsTrigger>
             </TabsList>
 
-            {/* ── Tab 1: Basic Information (readonly) ──────── */}
+            {/* ── Tab 1: Basic Information ─────────────────── */}
             <TabsContent value="basic" className="space-y-4 mt-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
@@ -191,7 +203,7 @@ export function ConfirmedExportDetailsModal({
               </div>
             </TabsContent>
 
-            {/* ── Tab 2: Products (readonly) ──────────────── */}
+            {/* ── Tab 2: Products ──────────────────────────── */}
             <TabsContent value="products" className="space-y-4 mt-4">
               {exportData.exportItems.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 py-8">
@@ -255,9 +267,9 @@ export function ConfirmedExportDetailsModal({
               )}
             </TabsContent>
 
-            {/* ── Tab 3: Type-specific Details (readonly) ─── */}
+            {/* ── Tab 3: Type-specific Details ────────────── */}
             <TabsContent value="type-details" className="space-y-4 mt-4">
-              {/* ── TO_WAREHOUSE ──────────────────────── */}
+              {/* TO_WAREHOUSE */}
               {exportData.exportType === ExportType.TO_WAREHOUSE && (
                 <div className="space-y-4">
                   <div className="flex items-center gap-2 mb-2">
@@ -281,7 +293,7 @@ export function ConfirmedExportDetailsModal({
                 </div>
               )}
 
-              {/* ── TO_CONSTRUCTION_SITE ─────────────── */}
+              {/* TO_CONSTRUCTION_SITE */}
               {exportData.exportType === ExportType.TO_CONSTRUCTION_SITE && (
                 <div className="space-y-4">
                   <div className="flex items-center gap-2 mb-2">
@@ -305,7 +317,7 @@ export function ConfirmedExportDetailsModal({
                 </div>
               )}
 
-              {/* ── EXTERNAL ─────────────────────────── */}
+              {/* EXTERNAL */}
               {exportData.exportType === ExportType.EXTERNAL && (
                 <div className="space-y-4">
                   <div className="flex items-center gap-2 mb-2">
@@ -318,7 +330,7 @@ export function ConfirmedExportDetailsModal({
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
                       <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-                      Nom de l'entreprise
+                      Nom de l&apos;entreprise
                     </label>
                     <Input
                       value={exportData.entrepriseName || "—"}
@@ -419,9 +431,46 @@ export function ConfirmedExportDetailsModal({
                 </div>
               )}
             </TabsContent>
+
+            {/* ── Tab 4: Documents ────────────────────────── */}
+            <TabsContent value="documents" className="space-y-4 mt-4">
+              <div className="space-y-4">
+                <h3 className="text-sm font-semibold text-foreground">
+                  Documents générés
+                </h3>
+                {docUrl ? (
+                  <div className="rounded-lg border p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <FileText className="h-5 w-5 text-blue-600" />
+                      <div>
+                        <p className="text-sm font-medium">
+                          Fiche d&apos;expédition
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {ficheExpedition}
+                        </p>
+                      </div>
+                    </div>
+                    <a
+                      href={docUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800 underline"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                      Ouvrir le PDF
+                    </a>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Aucun document disponible pour le moment.
+                  </p>
+                )}
+              </div>
+            </TabsContent>
           </Tabs>
 
-          {/* ── Footer with delete button only ──────────── */}
+          {/* ── Footer ──────────────────────────────────── */}
           <DialogFooter className="gap-2 flex-col sm:flex-row">
             <Button
               type="button"

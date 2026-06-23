@@ -1,6 +1,17 @@
+// src/pages/Calendar.tsx
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import {
   ChevronLeft,
   ChevronRight,
@@ -8,6 +19,7 @@ import {
   LogOut,
   Clock,
   MapPin,
+  CalendarPlus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -18,17 +30,17 @@ import {
   endOfMonth,
   eachDayOfInterval,
   isSameMonth,
-  isSameDay,
   isToday,
   parseISO,
 } from "date-fns";
 import { fr } from "date-fns/locale";
-import { fetchCalendarMonth } from "@/services/calendar.service";
+import { fetchGlobalCalendarMonth } from "@/services/calendar.service";
 import type { CalendarMonthData } from "@/models/calendar.model";
 import { toast } from "sonner";
+import { createCustomEvent } from "@/services/event.service";
 
 // --- Types ---
-type EventType = "import" | "export" | "request" | "retour";
+type EventType = "import" | "export" | "request" | "retour" | "event";
 
 interface CalendarEvent {
   id: string;
@@ -38,11 +50,10 @@ interface CalendarEvent {
   details?: string;
 }
 
-// --- Helper to map API data to CalendarEvent ---
+// --- Helper to map API data to CalendarEvent (now includes custom events) ---
 function mapApiDataToEvents(data: CalendarMonthData): CalendarEvent[] {
   const events: CalendarEvent[] = [];
 
-  // Map imports → "import" events
   data.imports.forEach((imp) => {
     events.push({
       id: `import-${imp.id}`,
@@ -55,7 +66,6 @@ function mapApiDataToEvents(data: CalendarMonthData): CalendarEvent[] {
     });
   });
 
-  // Map exports → "export" events
   data.exports.forEach((exp) => {
     events.push({
       id: `export-${exp.id}`,
@@ -73,11 +83,41 @@ function mapApiDataToEvents(data: CalendarMonthData): CalendarEvent[] {
     });
   });
 
+  data.requests?.forEach((req) => {
+    events.push({
+      id: `request-${req.id}`,
+      title: `Demande #${req.id}`,
+      date: parseISO(req.date),
+      type: "request",
+      details: req.constructionSite?.name ?? "",
+    });
+  });
+
+  data.returns?.forEach((ret) => {
+    events.push({
+      id: `retour-${ret.id}`,
+      title: `Retour #${ret.id}`,
+      date: parseISO(ret.date),
+      type: "retour",
+      details: ret.constructionSite?.name ?? "",
+    });
+  });
+
+  // Map custom events (if any)
+  data.events?.forEach((ev) => {
+    events.push({
+      id: `event-${ev.id}`,
+      title: ev.name,
+      date: parseISO(ev.date),
+      type: "event",
+      details: ev.description,
+    });
+  });
+
   return events;
 }
 
-// --- Helper Components ---
-
+// --- EventBadge component (with new "event" style) ---
 const EventBadge = ({ type, title }: { type: EventType; title: string }) => {
   const styles = {
     import:
@@ -88,6 +128,8 @@ const EventBadge = ({ type, title }: { type: EventType; title: string }) => {
       "bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-900/30 dark:text-purple-400 dark:border-purple-800",
     retour:
       "bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800",
+    event:
+      "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800",
   };
 
   const icons = {
@@ -95,6 +137,7 @@ const EventBadge = ({ type, title }: { type: EventType; title: string }) => {
     export: <LogOut className="h-2.5 w-2.5 mr-1" />,
     request: <Clock className="h-2.5 w-2.5 mr-1" />,
     retour: <MapPin className="h-2.5 w-2.5 mr-1" />,
+    event: <CalendarPlus className="h-2.5 w-2.5 mr-1" />,
   };
 
   return (
@@ -110,53 +153,139 @@ const EventBadge = ({ type, title }: { type: EventType; title: string }) => {
   );
 };
 
+// --- New Event Modal Component ---
+interface NewEventModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSuccess: () => void; // to refresh events
+}
+
+function NewEventModal({ open, onOpenChange, onSuccess }: NewEventModalProps) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmit = async () => {
+    if (!name.trim() || !date) return;
+    setIsSubmitting(true);
+    try {
+      await createCustomEvent({
+        name: name.trim(),
+        description: description.trim(),
+        date: date, // ISO date string yyyy-MM-dd
+      });
+      toast.success("Événement créé avec succès");
+      setName("");
+      setDescription("");
+      setDate(format(new Date(), "yyyy-MM-dd"));
+      onOpenChange(false);
+      onSuccess();
+    } catch (err: any) {
+      toast.error("Erreur", {
+        description: err?.message || "Impossible de créer l'événement",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Nouvel événement</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div className="space-y-2">
+            <Label htmlFor="event-name">Nom</Label>
+            <Input
+              id="event-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Nom de l'événement"
+              disabled={isSubmitting}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="event-description">Description</Label>
+            <Textarea
+              id="event-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Description (facultatif)"
+              rows={3}
+              disabled={isSubmitting}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="event-date">Date</Label>
+            <Input
+              id="event-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              disabled={isSubmitting}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={isSubmitting}
+          >
+            Annuler
+          </Button>
+          <Button
+            onClick={handleSubmit}
+            disabled={isSubmitting || !name.trim() || !date}
+          >
+            {isSubmitting ? "Création..." : "Créer"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// --- Main Calendar Page ---
 export const Calendar = () => {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showNewEventModal, setShowNewEventModal] = useState(false);
 
-  // Fetch events from API whenever the displayed month changes
-  useEffect(() => {
-    const month = currentDate.getMonth() + 1; // 0-indexed → 1-12
+  // Memoized fetch function so we can call it on demand
+  const fetchEvents = useCallback(async () => {
+    const month = currentDate.getMonth() + 1;
     const year = currentDate.getFullYear();
 
-    let cancelled = false;
-
-    const loadEvents = async () => {
-      setIsLoading(true);
-      setError(null);
-
-      try {
-        const response = await fetchCalendarMonth({ month, year });
-        if (!cancelled) {
-          const mapped = mapApiDataToEvents(response.data);
-          setEvents(mapped);
-        }
-      } catch (err: unknown) {
-        if (!cancelled) {
-          const message =
-            err instanceof Error
-              ? err.message
-              : "Erreur lors du chargement des événements";
-          setError(message);
-          toast.error("Impossible de charger le calendrier", {
-            description: message,
-          });
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-      }
-    };
-
-    loadEvents();
-
-    return () => {
-      cancelled = true;
-    };
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await fetchGlobalCalendarMonth({ month, year });
+      const mapped = mapApiDataToEvents(response.data);
+      setEvents(mapped);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Erreur lors du chargement des événements";
+      setError(message);
+      toast.error("Impossible de charger le calendrier", {
+        description: message,
+      });
+    } finally {
+      setIsLoading(false);
+    }
   }, [currentDate]);
+
+  // Fetch on month change
+  useEffect(() => {
+    fetchEvents();
+  }, [fetchEvents]);
 
   const handlePrevMonth = () => setCurrentDate(subMonths(currentDate, 1));
   const handleNextMonth = () => setCurrentDate(addMonths(currentDate, 1));
@@ -212,41 +341,52 @@ export const Calendar = () => {
               Calendrier
             </h1>
             <p className="text-muted-foreground mt-1">
-              Calendrier globale de toute les événements
+              Calendrier global de tous les événements
             </p>
           </div>
 
-          <div className="flex items-center gap-2 bg-card p-1 rounded-lg border border-border shadow-sm">
+          <div className="flex items-center gap-2">
             <Button
-              variant="ghost"
-              size="icon"
-              onClick={handlePrevMonth}
-              className="h-8 w-8"
+              variant="outline"
+              onClick={() => setShowNewEventModal(true)}
+              className="gap-2"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <CalendarPlus className="h-4 w-4" />
+              Nouvel événement
             </Button>
-            <Button
-              variant="ghost"
-              onClick={handleToday}
-              className="h-8 px-3 font-medium text-sm"
-            >
-              Aujourd'hui
-            </Button>
-            <h2 className="text-lg font-semibold w-32 text-center capitalize">
-              {format(currentDate, "MMMM yyyy", { locale: fr })}
-            </h2>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={handleNextMonth}
-              className="h-8 w-8"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
+
+            <div className="flex items-center gap-2 bg-card p-1 rounded-lg border border-border shadow-sm">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={handlePrevMonth}
+                className="h-8 w-8"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={handleToday}
+                className="h-8 px-3 font-medium text-sm"
+              >
+                Aujourd'hui
+              </Button>
+              <h2 className="text-lg font-semibold w-32 text-center capitalize">
+                {format(currentDate, "MMMM yyyy", { locale: fr })}
+              </h2>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={handleNextMonth}
+                className="h-8 w-8"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         </div>
 
-        {/* Legend */}
+        {/* Legend – updated with event */}
         <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground px-1">
           <div className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
@@ -263,6 +403,10 @@ export const Calendar = () => {
           <div className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-red-500"></span>
             <span>Retour de produit</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+            <span>Événement</span>
           </div>
         </div>
 
@@ -347,13 +491,22 @@ export const Calendar = () => {
           </div>
         </div>
 
-        {/* Empty state when no events and not loading */}
+        {/* Empty state */}
         {!isLoading && !error && events.length === 0 && (
           <div className="text-center py-8 text-muted-foreground">
-            Aucune entrée ou sortie pour ce mois.
+            Aucune entrée, sortie ou événement pour ce mois.
           </div>
         )}
+
+        {/* New Event Modal */}
+        <NewEventModal
+          open={showNewEventModal}
+          onOpenChange={setShowNewEventModal}
+          onSuccess={fetchEvents}
+        />
       </div>
     </DashboardLayout>
   );
 };
+
+export default Calendar;

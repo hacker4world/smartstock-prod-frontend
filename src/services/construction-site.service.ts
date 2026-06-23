@@ -7,6 +7,7 @@ import {
   UpdateConstructionSiteRequest,
 } from "@/models/ConstructionSite.model";
 import { apiClient } from "./axios.client";
+import { PaginatedAccounts } from "@/models/Account.model";
 
 export async function createConstructionSite(
   data: CreateConstructionSiteRequest,
@@ -79,4 +80,40 @@ export async function deleteConstructionSite(
     `/construction-sites/${id}`,
   );
   return response.data;
+}
+
+export async function getSiteExports(
+  siteId: number,
+  page = 1,
+  pageSize = 10,
+): Promise<any> {
+  const { data } = await apiClient.get<SuccessResponse<PaginatedAccounts>>(
+    `/construction-sites/${siteId}/exports`,
+    { params: { page, pageSize } },
+  );
+  return data;
+}
+
+export async function getSiteReturns(
+  siteId: number,
+  page = 1,
+  pageSize = 10,
+): Promise<any> {
+  const { data } = await apiClient.get<SuccessResponse<PaginatedAccounts>>(
+    `/construction-sites/${siteId}/returns`,
+    { params: { page, pageSize } },
+  );
+  return data;
+}
+
+export async function getSiteRequests(
+  siteId: number,
+  page = 1,
+  pageSize = 10,
+): Promise<any> {
+  const { data } = await apiClient.get<SuccessResponse<PaginatedAccounts>>(
+    `/construction-sites/${siteId}/requests`,
+    { params: { page, pageSize } },
+  );
+  return data;
 }

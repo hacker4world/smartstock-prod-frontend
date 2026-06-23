@@ -70,77 +70,54 @@ export function FilterSitesModal({
           </div>
         )}
 
-        <Tabs defaultValue="basic" className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="basic" className="gap-2">
-              <HardHat className="h-4 w-4" />
-              Filtres basiques
-            </TabsTrigger>
-            <TabsTrigger value="advanced" className="gap-2">
-              <ListFilter className="h-4 w-4" />
-              Filtres avancés
-            </TabsTrigger>
-          </TabsList>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Address field */}
+          <div className="space-y-2">
+            <Label htmlFor="address" className="flex items-center gap-2">
+              <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+              Adresse :
+            </Label>
+            <Input
+              id="address"
+              placeholder="Rechercher par adresse"
+              value={addressInput}
+              onChange={(e) => {
+                setAddressInput(e.target.value);
+                if (error) clearError();
+              }}
+              disabled={isLoading}
+            />
+          </div>
 
-          {/* Basic Filters Tab */}
-          <TabsContent value="basic" className="space-y-4 mt-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Address field */}
-              <div className="space-y-2">
-                <Label htmlFor="address" className="flex items-center gap-2">
-                  <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
-                  Adresse :
-                </Label>
-                <Input
-                  id="address"
-                  placeholder="Rechercher par adresse"
-                  value={addressInput}
-                  onChange={(e) => {
-                    setAddressInput(e.target.value);
-                    if (error) clearError();
-                  }}
-                  disabled={isLoading}
-                />
-              </div>
-
-              {/* Manager field */}
-              <div className="space-y-2">
-                <Label htmlFor="manager" className="flex items-center gap-2">
-                  <User className="h-3.5 w-3.5 text-muted-foreground" />
-                  Responsable :
-                </Label>
-                <CustomSelect
-                  options={managerOptions}
-                  value={managerIdInput}
-                  onValueChange={(value) => {
-                    setManagerIdInput(value as number | undefined);
-                    if (error) clearError();
-                  }}
-                  onSearch={handleManagerSearch}
-                  placeholder={
-                    loadingManagers
-                      ? "Chargement des responsables..."
-                      : "Sélectionner un responsable"
-                  }
-                  searchable
-                  disabled={isLoading || loadingManagers}
-                />
-                {managerError && (
-                  <p className="text-sm font-medium text-destructive mt-1">
-                    {managerError}
-                  </p>
-                )}
-              </div>
-            </div>
-          </TabsContent>
-
-          {/* Advanced Filters Tab */}
-          <TabsContent value="advanced" className="mt-4 space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Fonctionnalités de filtrage avancées à venir.
-            </p>
-          </TabsContent>
-        </Tabs>
+          {/* Manager field */}
+          <div className="space-y-2">
+            <Label htmlFor="manager" className="flex items-center gap-2">
+              <User className="h-3.5 w-3.5 text-muted-foreground" />
+              Responsable :
+            </Label>
+            <CustomSelect
+              options={managerOptions}
+              value={managerIdInput}
+              onValueChange={(value) => {
+                setManagerIdInput(value as number | undefined);
+                if (error) clearError();
+              }}
+              onSearch={handleManagerSearch}
+              placeholder={
+                loadingManagers
+                  ? "Chargement des responsables..."
+                  : "Sélectionner un responsable"
+              }
+              searchable
+              disabled={isLoading || loadingManagers}
+            />
+            {managerError && (
+              <p className="text-sm font-medium text-destructive mt-1">
+                {managerError}
+              </p>
+            )}
+          </div>
+        </div>
 
         <Separator className="my-4" />
 

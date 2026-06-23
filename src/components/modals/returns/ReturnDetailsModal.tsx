@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { ConfirmReturnModal } from "./ConfirmReturnModal";
+import { TransporterInfoModal } from "./TransporterInfoModal";
 import { useState } from "react";
 import { toast } from "sonner";
 import { removeReturn, confirmReturn } from "@/services/return.service";
@@ -51,6 +52,10 @@ export function ReturnDetailsModal({
   // Confirm state
   const [isConfirming, setIsConfirming] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [showTransporterModal, setShowTransporterModal] = useState(false);
+  const [restockItems, setRestockItems] = useState<
+    { productId: number; restock: boolean }[] | null
+  >(null);
 
   const [error, setError] = useState<string | null>(null);
 
@@ -71,17 +76,31 @@ export function ReturnDetailsModal({
     }
   };
 
-  // Updated: receives restock decisions from ConfirmReturnModal
-  const handleConfirm = async (
+  // First step: receive restock decisions from ConfirmReturnModal
+  const handleProceedRestock = (
     items: { productId: number; restock: boolean }[],
   ) => {
+    setRestockItems(items);
+    setShowConfirmModal(false);
+    setShowTransporterModal(true);
+  };
+
+  // Second step: submit final confirmation with transporter info
+  const handleConfirmWithTransporter = async (transporterInfo: {
+    transporterName: string;
+    transporterMatricule: string;
+  }) => {
+    if (!restockItems) return;
     setIsConfirming(true);
     setError(null);
     try {
-      await confirmReturn(returnData.id, { items });
+      await confirmReturn(returnData.id, {
+        items: restockItems,
+        ...transporterInfo,
+      });
       usePendingReturnStore.getState().removeReturn(returnData.id);
       toast.success("Retour confirmé avec succès");
-      setShowConfirmModal(false);
+      setShowTransporterModal(false);
       onOpenChange(false);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Erreur de confirmation";
@@ -284,9 +303,17 @@ export function ReturnDetailsModal({
           open={showConfirmModal}
           onOpenChange={setShowConfirmModal}
           returnData={returnData}
+          isSubmitting={false}
+          error={null}
+          onProceed={handleProceedRestock}
+        />
+
+        <TransporterInfoModal
+          open={showTransporterModal}
+          onOpenChange={setShowTransporterModal}
           isSubmitting={isConfirming}
           error={error}
-          onSubmit={handleConfirm}
+          onSubmit={handleConfirmWithTransporter}
         />
       </DialogContent>
     </Dialog>

@@ -15,6 +15,7 @@ import {
   ChevronRight,
   Eye,
   Filter,
+  ListCheckIcon,
   Loader2,
   Package,
   PackageMinus,
@@ -25,6 +26,7 @@ import {
   Tag,
   Trash2,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 
 export const Products = () => {
   const {
@@ -308,6 +310,16 @@ export const Products = () => {
                   </td>
                   <td className="px-6 py-4 text-right align-middle">
                     <div className="flex items-center justify-end gap-2">
+                      <Link to={`/product/${article.id}`}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                        >
+                          <span className="sr-only">Historique</span>
+                          <ListCheckIcon className="h-4 w-4" />
+                        </Button>
+                      </Link>
                       {/* View Button */}
                       <Button
                         onClick={() => {

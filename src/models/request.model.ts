@@ -21,6 +21,7 @@ export interface ProductRequestEntity {
       name: string;
     };
   }>;
+  ficheExpedition: string;
 }
 
 export interface ProductRequestFilters {

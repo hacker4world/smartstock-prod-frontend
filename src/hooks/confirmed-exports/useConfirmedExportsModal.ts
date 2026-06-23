@@ -7,7 +7,11 @@ import { useConfirmedExportStore } from "@/store/confirmedExportsStore";
 import { toast } from "sonner";
 import axios from "axios";
 
-export type ConfirmedExportDetailsTab = "basic" | "products" | "type-details";
+export type ConfirmedExportDetailsTab =
+  | "basic"
+  | "products"
+  | "type-details"
+  | "documents";
 
 interface UseConfirmedExportDetailsReturn {
   activeTab: ConfirmedExportDetailsTab;

@@ -11,7 +11,7 @@ export const Index = () => {
             Tableau de bord
           </h1>
           <p className="text-muted-foreground mt-1">
-            Gérez les articles enregistrés
+            Vue globale d'activités recentes
           </p>
         </div>
       </div>

@@ -65,61 +65,38 @@ export function FilterManufacturersModal({
           </div>
         )}
 
-        <Tabs defaultValue="basic" className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="basic" className="gap-2">
-              <User className="h-4 w-4" />
-              Filtres basiques
-            </TabsTrigger>
-            <TabsTrigger value="advanced" className="gap-2">
-              <ListFilter className="h-4 w-4" />
-              Filtres avancés
-            </TabsTrigger>
-          </TabsList>
-
-          {/* Basic Filters Tab */}
-          <TabsContent value="basic" className="space-y-4 mt-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="address" className="flex items-center gap-2">
-                  <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
-                  Adresse :
-                </Label>
-                <Input
-                  id="address"
-                  placeholder="Rechercher par adresse"
-                  value={addressInput}
-                  onChange={(e) => {
-                    setAddressInput(e.target.value);
-                    if (error) clearError();
-                  }}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="contact" className="flex items-center gap-2">
-                  <Phone className="h-3.5 w-3.5 text-muted-foreground" />
-                  Contact :
-                </Label>
-                <Input
-                  id="contact"
-                  placeholder="Rechercher par contact"
-                  value={contactInput}
-                  onChange={(e) => {
-                    setContactInput(e.target.value);
-                    if (error) clearError();
-                  }}
-                />
-              </div>
-            </div>
-          </TabsContent>
-
-          {/* Advanced Filters Tab */}
-          <TabsContent value="advanced" className="mt-4 space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Fonctionnalités de filtrage avancées à venir.
-            </p>
-          </TabsContent>
-        </Tabs>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="address" className="flex items-center gap-2">
+              <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+              Adresse :
+            </Label>
+            <Input
+              id="address"
+              placeholder="Rechercher par adresse"
+              value={addressInput}
+              onChange={(e) => {
+                setAddressInput(e.target.value);
+                if (error) clearError();
+              }}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="contact" className="flex items-center gap-2">
+              <Phone className="h-3.5 w-3.5 text-muted-foreground" />
+              Contact :
+            </Label>
+            <Input
+              id="contact"
+              placeholder="Rechercher par contact"
+              value={contactInput}
+              onChange={(e) => {
+                setContactInput(e.target.value);
+                if (error) clearError();
+              }}
+            />
+          </div>
+        </div>
 
         <Separator className="my-4" />
 

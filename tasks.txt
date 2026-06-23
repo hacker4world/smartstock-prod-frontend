@@ -1,8 +1,7 @@
-- locations page
-- sort modals
-- refactor the code to oragnize it
-
-
--- minor fixes
-- fix the global search bar
-- fix the vehicle status badges
+- int stocks instead of decimal (products, imports, exports, requests, returns)
+- history pages (product, construction site)
+- clickable events in the calendar
+- permissions management page
+- notifications
+- activity history
+- security

@@ -71,83 +71,60 @@ export function FilterCategoriesModal({
           </div>
         )}
 
-        <Tabs defaultValue="basic" className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="basic" className="gap-2">
-              <Tag className="h-4 w-4" />
-              Filtres basiques
-            </TabsTrigger>
-            <TabsTrigger value="advanced" className="gap-2">
-              <ListFilter className="h-4 w-4" />
-              Filtres avancés
-            </TabsTrigger>
-          </TabsList>
-
-          {/* Basic Filters Tab */}
-          <TabsContent value="basic" className="space-y-4 mt-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="family" className="flex items-center gap-2">
-                  <Layers className="h-3.5 w-3.5 text-muted-foreground" />
-                  Famille :
-                </Label>
-                <CustomSelect
-                  options={familyOptions}
-                  value={selectedFamilyId}
-                  onValueChange={(value) => {
-                    setSelectedFamilyId(String(value));
-                    if (error) clearError();
-                  }}
-                  placeholder={
-                    loadingFamilies
-                      ? "Chargement des familles..."
-                      : "Filtrer par famille"
-                  }
-                  searchable
-                  disabled={isLoading || loadingFamilies}
-                />
-                {familyError && (
-                  <p className="text-sm font-medium text-destructive mt-1">
-                    {familyError}
-                  </p>
-                )}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="subfamily" className="flex items-center gap-2">
-                  <FolderTree className="h-3.5 w-3.5 text-muted-foreground" />
-                  Sous-famille :
-                </Label>
-                <CustomSelect
-                  options={subfamilyOptions}
-                  value={selectedSubfamilyId}
-                  onValueChange={(value) => {
-                    setSelectedSubfamilyId(String(value));
-                    if (error) clearError();
-                  }}
-                  placeholder={
-                    loadingSubfamilies
-                      ? "Chargement des sous-familles..."
-                      : "Filtrer par sous-famille"
-                  }
-                  searchable
-                  disabled={isLoading || loadingSubfamilies}
-                />
-                {subfamilyError && (
-                  <p className="text-sm font-medium text-destructive mt-1">
-                    {subfamilyError}
-                  </p>
-                )}
-              </div>
-            </div>
-          </TabsContent>
-
-          {/* Advanced Filters Tab */}
-          <TabsContent value="advanced" className="mt-4 space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Fonctionnalités de filtrage avancées à venir.
-            </p>
-          </TabsContent>
-        </Tabs>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="family" className="flex items-center gap-2">
+              <Layers className="h-3.5 w-3.5 text-muted-foreground" />
+              Famille :
+            </Label>
+            <CustomSelect
+              options={familyOptions}
+              value={selectedFamilyId}
+              onValueChange={(value) => {
+                setSelectedFamilyId(String(value));
+                if (error) clearError();
+              }}
+              placeholder={
+                loadingFamilies
+                  ? "Chargement des familles..."
+                  : "Filtrer par famille"
+              }
+              searchable
+              disabled={isLoading || loadingFamilies}
+            />
+            {familyError && (
+              <p className="text-sm font-medium text-destructive mt-1">
+                {familyError}
+              </p>
+            )}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="subfamily" className="flex items-center gap-2">
+              <FolderTree className="h-3.5 w-3.5 text-muted-foreground" />
+              Sous-famille :
+            </Label>
+            <CustomSelect
+              options={subfamilyOptions}
+              value={selectedSubfamilyId}
+              onValueChange={(value) => {
+                setSelectedSubfamilyId(String(value));
+                if (error) clearError();
+              }}
+              placeholder={
+                loadingSubfamilies
+                  ? "Chargement des sous-familles..."
+                  : "Filtrer par sous-famille"
+              }
+              searchable
+              disabled={isLoading || loadingSubfamilies}
+            />
+            {subfamilyError && (
+              <p className="text-sm font-medium text-destructive mt-1">
+                {subfamilyError}
+              </p>
+            )}
+          </div>
+        </div>
 
         <Separator className="my-4" />
 
