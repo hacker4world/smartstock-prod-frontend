@@ -65,8 +65,6 @@ import type { ReturnEntity, PaginatedReturns } from "@/models/return.model";
 import type { CalendarMonthData } from "@/models/calendar.model";
 import { toast } from "sonner";
 
-
-
 type TabValue = "entrees" | "sorties" | "demandes" | "retours" | "calendar";
 
 // --- Calendar types and helpers (same as Calendar page) ---
@@ -286,7 +284,11 @@ export function ProductHistory() {
     setCalendarLoading(true);
     setCalendarError(null);
     try {
-      const response = await fetchProductCalendarMonth({ month, year, productId });
+      const response = await fetchProductCalendarMonth({
+        month,
+        year,
+        productId,
+      });
       const mapped = mapApiDataToEvents(response.data);
       setCalendarEvents(mapped);
     } catch (err: unknown) {
@@ -894,10 +896,6 @@ export function ProductHistory() {
                 <span className="flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-red-500"></span>
                   Retour
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-blue-500"></span>
-                  Événement
                 </span>
               </div>
             </div>

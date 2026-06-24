@@ -6,7 +6,10 @@ export async function fetchGlobalCalendarMonth(params: {
   productId?: number;
   constructionSiteId?: number;
 }) {
-  const { data } = await apiClient.get("/calendar", { params });
+  const { data } = await apiClient.post("/calendar/month", {
+    month: params.month,
+    year: params.year,
+  });
   return data;
 }
 
@@ -15,7 +18,11 @@ export async function fetchProductCalendarMonth(params: {
   year: number;
   productId: number;
 }) {
-  const { data } = await apiClient.get("/calendar/product", { params });
+  const { data } = await apiClient.post("/calendar/product", {
+    month: params.month,
+    year: params.year,
+    productId: params.productId,
+  });
   return data;
 }
 

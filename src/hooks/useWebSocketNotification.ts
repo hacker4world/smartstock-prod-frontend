@@ -4,7 +4,7 @@ import { base_url } from "@/services/axios.client";
 import { toast } from "sonner";
 
 export function useWebSocketNotification() {
-  /*useEffect(() => {
+  useEffect(() => {
     const socket = io(base_url, {
       transports: ["websocket"],
       autoConnect: true,
@@ -32,5 +32,5 @@ export function useWebSocketNotification() {
     return () => {
       socket.disconnect();
     };
-  }, []);*/
+  }, []);
 }
