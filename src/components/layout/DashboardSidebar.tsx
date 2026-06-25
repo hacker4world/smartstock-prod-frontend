@@ -50,7 +50,7 @@ const navigationItems = [
       {
         title: "Comptes en attentes",
         url: "/account-management/pending",
-        icon: CalendarSync,
+          icon: CalendarSync,
       },
     ],
   },
