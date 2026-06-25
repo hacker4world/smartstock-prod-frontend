@@ -1,9 +1,13 @@
+import { useState } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { List, Lock, Plus, Search } from "lucide-react";
+import { CreateRoleModal } from "@/components/modals/roles/CreateRoleModal";
 
 export function Permissions() {
+  const [showCreateModal, setShowCreateModal] = useState(false);
+
   return (
     <DashboardLayout>
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -26,7 +30,10 @@ export function Permissions() {
           />
         </div>
         <div className="flex gap-2">
-          <Button className="gap-2 h-10 shadow-sm">
+          <Button
+            onClick={() => setShowCreateModal(true)}
+            className="gap-2 h-10 shadow-sm"
+          >
             <Plus className="h-4 w-4" />
             Ajouter un role
           </Button>
@@ -40,7 +47,9 @@ export function Permissions() {
               <th className="h-12 px-6 align-middle font-medium text-muted-foreground">
                 <div className="flex items-center gap-2">
                   <Lock className="h-4 w-4 text-primary" />
-                  <span className="uppercase text-xs tracking-wider">Nom du role</span>
+                  <span className="uppercase text-xs tracking-wider">
+                    Nom du role
+                  </span>
                 </div>
               </th>
               <th className="h-12 px-6 align-middle font-medium text-muted-foreground">
@@ -60,6 +69,12 @@ export function Permissions() {
           </thead>
         </table>
       </div>
+
+      {/* Create Role Modal */}
+      <CreateRoleModal
+        open={showCreateModal}
+        onOpenChange={setShowCreateModal}
+      />
     </DashboardLayout>
   );
 }
