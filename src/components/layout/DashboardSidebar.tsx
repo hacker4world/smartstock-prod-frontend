@@ -159,7 +159,6 @@ const navigationItems = [
   },
   { title: "Calendrier", url: "/calendar", icon: Calendar },
   { title: "Gestion des permissions", url: "/permissions", icon: Lock },
-  { title: "Historique d'activités", url: "/activities", icon: List },
   { title: "Notifications", url: "/notifications", icon: Bell },
   { title: "Se déconnecter", url: "/vehicles", icon: Power },
 ];

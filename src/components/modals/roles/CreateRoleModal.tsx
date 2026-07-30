@@ -50,6 +50,8 @@ import {
   Clock,
   CheckCircle2,
 } from "lucide-react";
+import { createRole } from "@/services/role.service";
+
 
 // Local form schema
 const roleNameSchema = z.object({
@@ -104,10 +106,9 @@ const permissionGroups = [
       "DELETE_CONSTRUCTION_SITE",
     ],
   },
-  // ── NEW GROUPS ──
   {
     entity: "Entrepôts",
-    icon: Package, // or use a warehouse icon like Warehouse if available, else reuse Package
+    icon: Package,
     permissions: [
       "ACCESS_WAREHOUSES_PAGE",
       "VIEW_WAREHOUSE",
@@ -118,7 +119,7 @@ const permissionGroups = [
   },
   {
     entity: "Dépôts",
-    icon: Building2, // or a custom depot icon
+    icon: Building2,
     permissions: [
       "ACCESS_DEPOTS_PAGE",
       "VIEW_DEPOT",
@@ -129,7 +130,7 @@ const permissionGroups = [
   },
   {
     entity: "Calendrier",
-    icon: Calendar, // import Calendar from lucide-react (add to imports)
+    icon: Calendar,
     permissions: [
       "ACCESS_CALENDAR_PAGE",
       "VIEW_CALENDAR",
@@ -169,7 +170,6 @@ const permissionGroups = [
       "DELETE_CATEGORY",
     ],
   },
-
   {
     entity: "Entrées",
     icon: ArrowDownToLine,
@@ -271,54 +271,41 @@ const permissionLabels: Record<string, string> = {
   CREATE_CATEGORY: "Créer",
   UPDATE_CATEGORY: "Modifier",
   DELETE_CATEGORY: "Supprimer",
-
   ACCESS_WAREHOUSES_PAGE: "Accès à la page",
   VIEW_WAREHOUSE: "Voir",
   CREATE_WAREHOUSE: "Créer",
   UPDATE_WAREHOUSE: "Modifier",
   DELETE_WAREHOUSE: "Supprimer",
-  // Depots
   ACCESS_DEPOTS_PAGE: "Accès à la page",
   VIEW_DEPOT: "Voir",
   CREATE_DEPOT: "Créer",
   UPDATE_DEPOT: "Modifier",
   DELETE_DEPOT: "Supprimer",
-  // Calendar
   ACCESS_CALENDAR_PAGE: "Accès à la page",
   VIEW_CALENDAR: "Voir le calendrier",
   CREATE_CALENDAR_EVENT: "Créer un événement",
-
   ACCESS_IMPORTS_PAGE: "Accès à la page",
   VIEW_IMPORT: "Voir",
   CREATE_IMPORT: "Créer",
   CONFIRM_IMPORT: "Confirmer",
   DENY_IMPORT: "Refuser",
-
-  // Exports
   ACCESS_EXPORTS_PAGE: "Accès à la page",
   VIEW_EXPORT: "Voir",
   CREATE_EXPORT: "Créer",
   CONFIRM_EXPORT: "Confirmer",
   DENY_EXPORT: "Refuser",
-
-  // Requests
   ACCESS_REQUESTS_PAGE: "Accès à la page",
   VIEW_REQUEST: "Voir",
   CONFIRM_REQUEST: "Confirmer",
   DENY_REQUEST: "Refuser",
-
-  // Returns
   ACCESS_RETURNS_PAGE: "Accès à la page",
   VIEW_RETURN: "Voir",
   CONFIRM_RETURN: "Confirmer",
   DENY_RETURN: "Refuser",
-
   ACCESS_PENDING_ACCOUNTS_PAGE: "Accès à la page",
   VIEW_PENDING_ACCOUNT: "Voir",
   CONFIRM_PENDING_ACCOUNT: "Confirmer",
   DELETE_PENDING_ACCOUNT: "Supprimer",
-
-  // Confirmed Accounts
   ACCESS_CONFIRMED_ACCOUNTS_PAGE: "Accès à la page",
   VIEW_CONFIRMED_ACCOUNT: "Voir",
   UPDATE_CONFIRMED_ACCOUNT: "Modifier",
@@ -328,17 +315,21 @@ const permissionLabels: Record<string, string> = {
 interface CreateRoleModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  // Optionnel: fonction pour rafraîchir la liste des rôles après création
+  onRoleCreated?: () => void;
 }
 
-export function CreateRoleModal({ open, onOpenChange }: CreateRoleModalProps) {
+export function CreateRoleModal({
+  open,
+  onOpenChange,
+  onRoleCreated,
+}: CreateRoleModalProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("name");
-  // Local state for collapsible sections (design only)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(
     Object.fromEntries(permissionGroups.map((g) => [g.entity, true])),
   );
-  // Placeholder state for switches (no logic, just visual)
   const [selectedPermissions, setSelectedPermissions] = useState<
     Record<string, boolean>
   >({});
@@ -350,9 +341,33 @@ export function CreateRoleModal({ open, onOpenChange }: CreateRoleModalProps) {
     },
   });
 
+  
+  // Dans votre composant:
   const onSubmit = async (data: RoleNameForm) => {
-    // Will be implemented later
-    console.log("Form data:", data);
+    setIsLoading(true);
+    setError(null);
+
+    const permissions = Object.keys(selectedPermissions).filter(
+      (key) => selectedPermissions[key],
+    );
+
+    try {
+      await createRole({
+        name: data.name,
+        permissions: permissions,
+      });
+
+      resetAndClose();
+      if (onRoleCreated) onRoleCreated();
+    } catch (err: any) {
+      // Extraction du message d'erreur provenant d'axios / nestjs
+      const message =
+        err?.response?.data?.message ||
+        "Une erreur est survenue lors de la création du rôle.";
+      setError(Array.isArray(message) ? message.join(", ") : message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const resetAndClose = () => {
@@ -361,6 +376,14 @@ export function CreateRoleModal({ open, onOpenChange }: CreateRoleModalProps) {
     setError(null);
     setSelectedPermissions({});
     onOpenChange(false);
+  };
+
+  const handleNextTab = async () => {
+    // Valider le champ nom avant de passer à l'onglet suivant
+    const isValid = await form.trigger("name");
+    if (isValid) {
+      setActiveTab("permissions");
+    }
   };
 
   return (
@@ -378,32 +401,35 @@ export function CreateRoleModal({ open, onOpenChange }: CreateRoleModalProps) {
           </DialogTitle>
         </DialogHeader>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="name" className="gap-2">
-              <Shield className="h-4 w-4" />
-              Nom du rôle
-            </TabsTrigger>
-            <TabsTrigger value="permissions" className="gap-2">
-              <ListChecks className="h-4 w-4" />
-              Permissions
-            </TabsTrigger>
-          </TabsList>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">
+            {error && (
+              <div className="mb-4">
+                <StatusBanner
+                  variant="danger"
+                  title="Erreur"
+                  description={error}
+                />
+              </div>
+            )}
 
-          <TabsContent value="name" className="mt-4">
-            <Form {...form}>
-              <form
-                onSubmit={form.handleSubmit(onSubmit)}
-                className="space-y-6"
-              >
-                {error && (
-                  <StatusBanner
-                    variant="danger"
-                    title="Erreur"
-                    description={error}
-                  />
-                )}
+            <Tabs
+              value={activeTab}
+              onValueChange={setActiveTab}
+              className="w-full"
+            >
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="name" className="gap-2">
+                  <Shield className="h-4 w-4" />
+                  Nom du rôle
+                </TabsTrigger>
+                <TabsTrigger value="permissions" className="gap-2">
+                  <ListChecks className="h-4 w-4" />
+                  Permissions
+                </TabsTrigger>
+              </TabsList>
 
+              <TabsContent value="name" className="mt-4">
                 <FormField
                   control={form.control}
                   name="name"
@@ -422,7 +448,7 @@ export function CreateRoleModal({ open, onOpenChange }: CreateRoleModalProps) {
                   )}
                 />
 
-                <DialogFooter className="gap-2">
+                <DialogFooter className="gap-2 mt-6">
                   <Button
                     type="button"
                     variant="outline"
@@ -430,6 +456,91 @@ export function CreateRoleModal({ open, onOpenChange }: CreateRoleModalProps) {
                     disabled={isLoading}
                   >
                     Annuler
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={handleNextTab}
+                    disabled={isLoading}
+                  >
+                    Suivant
+                  </Button>
+                </DialogFooter>
+              </TabsContent>
+
+              <TabsContent value="permissions" className="mt-4">
+                <ScrollArea className="h-[400px] pr-4">
+                  <div className="space-y-3">
+                    {permissionGroups.map((group) => {
+                      const Icon = group.icon;
+                      const isOpen = openGroups[group.entity] ?? true;
+
+                      return (
+                        <Collapsible
+                          key={group.entity}
+                          open={isOpen}
+                          onOpenChange={(open) =>
+                            setOpenGroups((prev) => ({
+                              ...prev,
+                              [group.entity]: open,
+                            }))
+                          }
+                          className="rounded-lg border border-border bg-card p-3 transition-colors hover:border-border/80"
+                        >
+                          <CollapsibleTrigger className="flex w-full items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+                                <Icon className="h-4 w-4" />
+                              </div>
+                              <span className="text-sm font-medium">
+                                {group.entity}
+                              </span>
+                            </div>
+                            <ChevronDown
+                              className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${
+                                isOpen ? "rotate-0" : "-rotate-90"
+                              }`}
+                            />
+                          </CollapsibleTrigger>
+                          <CollapsibleContent className="mt-3 space-y-2">
+                            {group.permissions.map((permKey) => (
+                              <div
+                                key={permKey}
+                                className="flex items-center justify-between rounded-md px-3 py-2 hover:bg-muted/50"
+                              >
+                                <Label
+                                  htmlFor={`perm-${permKey}`}
+                                  className="text-sm font-normal cursor-pointer flex-1"
+                                >
+                                  {permissionLabels[permKey] ?? permKey}
+                                </Label>
+                                <Switch
+                                  id={`perm-${permKey}`}
+                                  checked={!!selectedPermissions[permKey]}
+                                  onCheckedChange={(checked) =>
+                                    setSelectedPermissions((prev) => ({
+                                      ...prev,
+                                      [permKey]: checked,
+                                    }))
+                                  }
+                                  disabled={isLoading}
+                                />
+                              </div>
+                            ))}
+                          </CollapsibleContent>
+                        </Collapsible>
+                      );
+                    })}
+                  </div>
+                </ScrollArea>
+
+                <DialogFooter className="gap-2 mt-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setActiveTab("name")}
+                    disabled={isLoading}
+                  >
+                    Retour
                   </Button>
                   <Button type="submit" disabled={isLoading} className="gap-2">
                     {isLoading ? (
@@ -440,103 +551,10 @@ export function CreateRoleModal({ open, onOpenChange }: CreateRoleModalProps) {
                     Créer le rôle
                   </Button>
                 </DialogFooter>
-              </form>
-            </Form>
-          </TabsContent>
-
-          <TabsContent value="permissions" className="mt-4">
-            {error && (
-              <StatusBanner
-                variant="danger"
-                title="Erreur"
-                description={error}
-              />
-            )}
-
-            <ScrollArea className="h-[400px] pr-4">
-              <div className="space-y-3">
-                {permissionGroups.map((group) => {
-                  const Icon = group.icon;
-                  const isOpen = openGroups[group.entity] ?? true;
-
-                  return (
-                    <Collapsible
-                      key={group.entity}
-                      open={isOpen}
-                      onOpenChange={(open) =>
-                        setOpenGroups((prev) => ({
-                          ...prev,
-                          [group.entity]: open,
-                        }))
-                      }
-                      className="rounded-lg border border-border bg-card p-3 transition-colors hover:border-border/80"
-                    >
-                      <CollapsibleTrigger className="flex w-full items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
-                            <Icon className="h-4 w-4" />
-                          </div>
-                          <span className="text-sm font-medium">
-                            {group.entity}
-                          </span>
-                        </div>
-                        <ChevronDown
-                          className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${
-                            isOpen ? "rotate-0" : "-rotate-90"
-                          }`}
-                        />
-                      </CollapsibleTrigger>
-                      <CollapsibleContent className="mt-3 space-y-2">
-                        {group.permissions.map((permKey) => (
-                          <div
-                            key={permKey}
-                            className="flex items-center justify-between rounded-md px-3 py-2 hover:bg-muted/50"
-                          >
-                            <Label
-                              htmlFor={`perm-${permKey}`}
-                              className="text-sm font-normal cursor-pointer flex-1"
-                            >
-                              {permissionLabels[permKey] ?? permKey}
-                            </Label>
-                            <Switch
-                              id={`perm-${permKey}`}
-                              checked={!!selectedPermissions[permKey]}
-                              onCheckedChange={(checked) =>
-                                setSelectedPermissions((prev) => ({
-                                  ...prev,
-                                  [permKey]: checked,
-                                }))
-                              }
-                            />
-                          </div>
-                        ))}
-                      </CollapsibleContent>
-                    </Collapsible>
-                  );
-                })}
-              </div>
-            </ScrollArea>
-
-            <DialogFooter className="gap-2 mt-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setActiveTab("name")}
-                disabled={isLoading}
-              >
-                Retour
-              </Button>
-              <Button type="button" disabled={isLoading} className="gap-2">
-                {isLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Plus className="h-4 w-4" />
-                )}
-                Créer le rôle
-              </Button>
-            </DialogFooter>
-          </TabsContent>
-        </Tabs>
+              </TabsContent>
+            </Tabs>
+          </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );
