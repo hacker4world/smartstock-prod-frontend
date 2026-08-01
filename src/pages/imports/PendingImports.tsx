@@ -26,6 +26,7 @@ import {
   Plus,
   Eye,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 export function PendingImports() {
   const {
@@ -61,6 +62,8 @@ export function PendingImports() {
 
   const totalPages = Math.ceil(total / pageSize);
   const hasImports = imports.length > 0;
+
+  const navigate = useNavigate();
 
   return (
     <DashboardLayout>
@@ -258,8 +261,7 @@ export function PendingImports() {
                     <div className="flex items-center justify-end gap-2">
                       <Button
                         onClick={() => {
-                          setSelectedImportForDetails(imp);
-                          setShowDetailsModal(true);
+                          navigate(`/imports/pending/${imp.id}`);
                         }}
                         variant="ghost"
                         size="sm"
@@ -344,18 +346,6 @@ export function PendingImports() {
         open={showCreateModal}
         onOpenChange={() => setShowCreateModal(false)}
       />
-
-      {/* Import Details Modal */}
-      {selectedImportForDetails && (
-        <ImportDetailsModal
-          open={showDetailsModal}
-          onOpenChange={(open) => {
-            setShowDetailsModal(open);
-            if (!open) setSelectedImportForDetails(undefined);
-          }}
-          importData={selectedImportForDetails}
-        />
-      )}
 
       {/* ── NEW: Filter Pending Imports Modal ────── */}
       <FilterPendingImportsModal

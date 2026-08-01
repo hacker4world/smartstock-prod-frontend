@@ -9,6 +9,7 @@ import {
   AccountStats,
   LoginDto,
   LoginResponseData,
+  AccountActivity,
 } from "../models/Account.model";
 
 const BASE_URL = "/accounts";
@@ -77,6 +78,24 @@ export const login = async (
   const { data } = await apiClient.post<SuccessResponse<LoginResponseData>>(
     `${BASE_URL}/login`,
     dto,
+  );
+  return data;
+};
+
+export const getAccountActivity = async (
+  id: number,
+): Promise<SuccessResponse<AccountActivity>> => {
+  const { data } = await apiClient.get<SuccessResponse<AccountActivity>>(
+    `${BASE_URL}/${id}/activity`,
+  );
+  return data;
+};
+
+export const getAccountById = async (
+  id: number,
+): Promise<SuccessResponse<Account>> => {
+  const { data } = await apiClient.get<SuccessResponse<Account>>(
+    `${BASE_URL}/${id}`,
   );
   return data;
 };

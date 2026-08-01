@@ -87,3 +87,11 @@ export const roleLabels: Record<AccountRole, string> = {
   [AccountRole.PRODUCT_KEEPER]: "Magazinier",
   [AccountRole.CONSTRUCTION_SITE_MANAGER]: "Responsable Chantier",
 };
+
+export interface AccountActivity {
+  imports: any[]; // Replace 'any' with Import model if available
+  exports: any[]; // Replace 'any' with Export model if available
+  requests: any[]; // Replace 'any' with ProductRequest model if available
+  returns: any[]; // Replace 'any' with Return model if available
+  constructionSites: any[]; // Replace 'any' with ConstructionSite model if available
+}

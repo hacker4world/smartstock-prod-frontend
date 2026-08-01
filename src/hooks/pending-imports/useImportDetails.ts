@@ -62,7 +62,7 @@ export function useImportDetails(
     setError(null);
 
     try {
-      const response = await confirmImport(importData.id);
+      const response = await confirmImport(importData?.id);
       const confirmedImport = response.data;
 
       // ── Update the product store with confirmed import data ──────────
@@ -100,7 +100,7 @@ export function useImportDetails(
       }
 
       // Remove the import from the pending list
-      usePendingImportStore.getState().removeImport(importData.id);
+      usePendingImportStore.getState().removeImport(importData?.id);
       useConfirmedImportStore.getState().addImport(confirmedImport);
 
       toast.success("Entrée confirmée avec succès");
@@ -122,15 +122,15 @@ export function useImportDetails(
     } finally {
       setIsConfirming(false);
     }
-  }, [importData.id, onClose]);
+  }, [importData?.id, onClose]);
 
   const handleDelete = useCallback(async () => {
     setIsDeleting(true);
     setError(null);
 
     try {
-      await deleteImport(importData.id);
-      usePendingImportStore.getState().removeImport(importData.id);
+      await deleteImport(importData?.id);
+      usePendingImportStore.getState().removeImport(importData?.id);
       toast.success("Entrée supprimée avec succès");
       onClose();
     } catch (err: unknown) {
@@ -150,7 +150,7 @@ export function useImportDetails(
     } finally {
       setIsDeleting(false);
     }
-  }, [importData.id, onClose]);
+  }, [importData?.id, onClose]);
 
   const handleConfirmDelete = useCallback(async () => {
     await handleDelete();

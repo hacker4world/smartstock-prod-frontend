@@ -278,7 +278,7 @@ export const Products = () => {
                               : "bg-emerald-500/10 text-emerald-600"
                         }`}
                       >
-                        {article.currentStock}
+                        {Math.trunc(article.currentStock)}
                       </span>
                     </div>
                   </td>

@@ -31,6 +31,8 @@ import { Calendar } from "./pages/Calendar";
 import { Permissions } from "./pages/Permissions";
 import { ProductHistory } from "./pages/history/ProductHIstory";
 import { ConstructionSiteHistory } from "./pages/history/ConstructionSiteHistory";
+import { AccountDetails } from "./pages/accounts/AccountDetails";
+import { PendingImportDetails } from "./pages/imports/PendingImportDetails";
 
 const queryClient = new QueryClient();
 
@@ -52,6 +54,15 @@ const App = () => (
             <Route
               path="/account-management/pending"
               element={<PendingAccounts />}
+            />
+            <Route
+              path="/account-management/confirmed/:id"
+              element={<AccountDetails />}
+            />
+
+            <Route
+              path="/imports/pending/:id"
+              element={<PendingImportDetails />}
             />
             <Route path="/products" element={<Products />} />
             <Route path="/suppliers" element={<Suppliers />} />
@@ -87,7 +98,10 @@ const App = () => (
             <Route path="/calendar" element={<Calendar />} />
             <Route path="/permissions" element={<Permissions />} />
             <Route path="/product/:id" element={<ProductHistory />} />
-            <Route path="/construction-site/:id" element={<ConstructionSiteHistory />} />
+            <Route
+              path="/construction-site/:id"
+              element={<ConstructionSiteHistory />}
+            />
           </Routes>
         </BrowserRouter>
       </TooltipProvider>

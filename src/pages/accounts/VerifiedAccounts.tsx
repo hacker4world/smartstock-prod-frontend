@@ -24,6 +24,7 @@ import {
   UserRoundPen,
   Warehouse,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 const roleLabels: Record<AccountRole, string> = {
   [AccountRole.ADMIN]: "Administrateur",
@@ -60,6 +61,8 @@ export const VerifiedAccounts = () => {
     stats,
     statsLoading,
   } = useVerifiedAccounts();
+
+  const navigate = useNavigate();
 
   const totalPages = Math.ceil(total / pageSize);
   const hasAccounts = accounts.length > 0;
@@ -264,8 +267,9 @@ export const VerifiedAccounts = () => {
                       {/* View Button */}
                       <Button
                         onClick={() => {
-                          setSelectedAccount(account);
-                          setShowDetailsModal(true);
+                          navigate(
+                            `/account-management/confirmed/${account.id}`,
+                          );
                         }}
                         variant="ghost"
                         size="sm"
