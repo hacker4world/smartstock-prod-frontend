@@ -1,5 +1,4 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { ConfirmedImportDetailsModal } from "@/components/modals/imports/ConfirmedImportDetailsModal";
 import { FilterConfirmedImportsModal } from "@/components/modals/imports/FilterConfirmedImportsModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { StatusBanner } from "@/components/reusables/status-banner";
@@ -24,6 +23,7 @@ import {
   Filter,
   Eye,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 export function ConfirmedImports() {
   const {
@@ -46,10 +46,6 @@ export function ConfirmedImports() {
     handleConfirmDeleteImport,
     handleLoadNextPage,
     deletingId,
-    showDetailsModal,
-    setShowDetailsModal,
-    selectedImportForDetails,
-    setSelectedImportForDetails,
     showFilterModal,
     setShowFilterModal,
     clearFilters,
@@ -57,6 +53,8 @@ export function ConfirmedImports() {
 
   const totalPages = Math.ceil(total / pageSize);
   const hasImports = imports.length > 0;
+
+  const navigate = useNavigate();
 
   return (
     <DashboardLayout>
@@ -259,8 +257,7 @@ export function ConfirmedImports() {
                     <div className="flex items-center justify-end gap-2">
                       <Button
                         onClick={() => {
-                          setSelectedImportForDetails(imp);
-                          setShowDetailsModal(true);
+                          navigate(`/imports/confirmed/${imp.id}`);
                         }}
                         variant="ghost"
                         size="sm"
@@ -340,18 +337,6 @@ export function ConfirmedImports() {
         }}
         open={showDeleteModal}
       />
-
-      {/* Confirmed Import Details Modal */}
-      {selectedImportForDetails && (
-        <ConfirmedImportDetailsModal
-          open={showDetailsModal}
-          onOpenChange={(open) => {
-            setShowDetailsModal(open);
-            if (!open) setSelectedImportForDetails(undefined);
-          }}
-          importData={selectedImportForDetails}
-        />
-      )}
 
       {/* Filter Confirmed Imports Modal */}
       <FilterConfirmedImportsModal

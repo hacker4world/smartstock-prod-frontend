@@ -23,6 +23,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 export function PendingRequests() {
   const {
@@ -60,6 +61,8 @@ export function PendingRequests() {
   const handleClearAllFilters = () => {
     usePendingRequestStore.getState().clearFilters();
   };
+
+  const navigate = useNavigate();
 
   return (
     <DashboardLayout>
@@ -234,8 +237,9 @@ export function PendingRequests() {
                         size="sm"
                         className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
                         onClick={() => {
-                          setSelectedRequestForDetails(req);
-                          setShowDetailsModal(true);
+                          navigate(
+                            `/article-requests/pending-requests/${req.id}`,
+                          );
                         }}
                       >
                         <span className="sr-only">Voir les détails</span>

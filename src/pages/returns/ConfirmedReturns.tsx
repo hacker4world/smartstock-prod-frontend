@@ -20,6 +20,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 export function ConfirmedReturns() {
   const {
@@ -45,6 +46,8 @@ export function ConfirmedReturns() {
   } = useConfirmedReturns();
 
   const hasReturns = returns.length > 0;
+
+  const navigate = useNavigate();
 
   return (
     <DashboardLayout>
@@ -189,8 +192,9 @@ export function ConfirmedReturns() {
                       size="sm"
                       className="h-8 w-8 p-0"
                       onClick={() => {
-                        setSelectedReturn(ret);
-                        setShowDetailsModal(true);
+                        navigate(
+                          `/article-returns/confirmed-returns/${ret.id}`,
+                        );
                       }}
                     >
                       <Eye className="h-4 w-4" />

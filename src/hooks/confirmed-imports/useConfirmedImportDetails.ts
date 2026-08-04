@@ -12,26 +12,35 @@ interface UseConfirmedImportDetailsReturn {
   setActiveTab: (tab: ConfirmedImportDetailsTab) => void;
   isDeleting: boolean;
   error: string | null;
+  showDeleteModal: boolean;
+  setShowDeleteModal: (open: boolean) => void;
   handleDelete: () => Promise<void>;
+  handleOpenDeleteModal: () => void;
+  handleConfirmDelete: () => Promise<void>;
   reset: () => void;
 }
 
 export function useConfirmedImportDetails(
-  importData: ImportResponse,
+  importId: number,
   onClose: () => void,
 ): UseConfirmedImportDetailsReturn {
   const [activeTab, setActiveTab] =
     useState<ConfirmedImportDetailsTab>("basic");
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+
+  const handleOpenDeleteModal = useCallback(() => {
+    setShowDeleteModal(true);
+  }, []);
 
   const handleDelete = useCallback(async () => {
     setIsDeleting(true);
     setError(null);
 
     try {
-      await deleteImport(importData.id);
-      useConfirmedImportStore.getState().removeImport(importData.id);
+      await deleteImport(importId);
+      useConfirmedImportStore.getState().removeImport(importId);
       toast.success("Entrée supprimée avec succès");
       onClose();
     } catch (err: unknown) {
@@ -51,12 +60,18 @@ export function useConfirmedImportDetails(
     } finally {
       setIsDeleting(false);
     }
-  }, [importData.id, onClose]);
+  }, [importId, onClose]);
+
+  const handleConfirmDelete = useCallback(async () => {
+    await handleDelete();
+    setShowDeleteModal(false);
+  }, [handleDelete]);
 
   const reset = useCallback(() => {
     setActiveTab("basic");
     setError(null);
     setIsDeleting(false);
+    setShowDeleteModal(false);
   }, []);
 
   return {
@@ -64,7 +79,11 @@ export function useConfirmedImportDetails(
     setActiveTab,
     isDeleting,
     error,
+    showDeleteModal,
+    setShowDeleteModal,
     handleDelete,
+    handleOpenDeleteModal,
+    handleConfirmDelete,
     reset,
   };
 }

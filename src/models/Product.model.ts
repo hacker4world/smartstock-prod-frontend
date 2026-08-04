@@ -32,6 +32,7 @@ export interface ProductFilters {
   unitId?: number;
   warehouseId?: number;
   categoryId?: number;
+  supplierId?;
 }
 
 // ──────────────────────────────────────────────

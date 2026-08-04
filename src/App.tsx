@@ -33,6 +33,14 @@ import { ProductHistory } from "./pages/history/ProductHIstory";
 import { ConstructionSiteHistory } from "./pages/history/ConstructionSiteHistory";
 import { AccountDetails } from "./pages/accounts/AccountDetails";
 import { PendingImportDetails } from "./pages/imports/PendingImportDetails";
+import { ConfirmedImportDetails } from "./pages/imports/ConfirmedImportDetails";
+import { PendingExportDetails } from "./pages/exports/PendingExportDetails";
+import { ConfirmedExportDetails } from "./pages/exports/ConfirmedExportDetails";
+import { PendingRequestDetails } from "./pages/requests/PendingRequestDetails";
+import { ConfirmedRequestDetails } from "./pages/requests/ConfirmedRequestDetails";
+import { PendingReturnDetails } from "./pages/returns/PendingReturnDetails";
+import { ConfirmedReturnDetails } from "./pages/returns/ConfirmedReturnDetails";
+import { SupplierDetails } from "./pages/SupplierDetails";
 
 const queryClient = new QueryClient();
 
@@ -64,8 +72,39 @@ const App = () => (
               path="/imports/pending/:id"
               element={<PendingImportDetails />}
             />
+
+            <Route
+              path="/imports/confirmed/:id"
+              element={<ConfirmedImportDetails />}
+            />
+
+            <Route
+              path="/exports/confirmed/:id"
+              element={<ConfirmedExportDetails />}
+            />
+
+            <Route
+              path="/article-requests/pending-requests/:id"
+              element={<PendingRequestDetails />}
+            />
+
+            <Route
+              path="/article-requests/confirmed-requests/details/:id"
+              element={<ConfirmedRequestDetails />}
+            />
+
+            <Route
+              path="/article-returns/pending-returns/:id"
+              element={<PendingReturnDetails />}
+            />
+            <Route
+              path="/article-returns/confirmed-returns/:id"
+              element={<ConfirmedReturnDetails />}
+            />
+
             <Route path="/products" element={<Products />} />
             <Route path="/suppliers" element={<Suppliers />} />
+            <Route path="/suppliers/:id" element={<SupplierDetails />} />
             <Route path="/manufacturers" element={<Manufacturers />} />
             <Route path="/config/warehouses" element={<Warehouses />} />
             <Route path="/config/units" element={<Units />} />
@@ -77,6 +116,10 @@ const App = () => (
             <Route path="/imports/confirmed" element={<ConfirmedImports />} />
             <Route path="/exports/pending" element={<PendingExports />} />
             <Route path="/exports/confirmed" element={<ConfirmedExports />} />
+            <Route
+              path="/exports/pending/:id"
+              element={<PendingExportDetails />}
+            />
             <Route
               path="/article-requests/pending-requests"
               element={<PendingRequests />}

@@ -41,3 +41,12 @@ export async function confirmReturn(
   );
   return data;
 }
+
+export async function findOneReturn(
+  id: number,
+): Promise<SuccessResponse<ReturnEntity>> {
+  const { data } = await apiClient.get<SuccessResponse<ReturnEntity>>(
+    `${BASE_PATH}/${id}`,
+  );
+  return data;
+}

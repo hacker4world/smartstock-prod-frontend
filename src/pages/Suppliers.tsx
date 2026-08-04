@@ -23,6 +23,7 @@ import {
   User,
   X,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 export function Suppliers() {
   const {
@@ -55,6 +56,8 @@ export function Suppliers() {
 
   const totalPages = Math.ceil(total / pageSize);
   const hasSuppliers = suppliers.length > 0;
+
+  const navigate = useNavigate();
 
   return (
     <DashboardLayout>
@@ -216,8 +219,7 @@ export function Suppliers() {
                       {/* View Button */}
                       <Button
                         onClick={() => {
-                          setSelectedSupplier(supplier);
-                          setShowDetailsModal(true);
+                          navigate(`/suppliers/${supplier.id}`);
                         }}
                         variant="ghost"
                         size="sm"

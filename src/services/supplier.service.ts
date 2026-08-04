@@ -65,3 +65,12 @@ export async function deleteSupplier(id: number): Promise<ApiResponse<null>> {
   );
   return response.data;
 }
+
+export async function getSupplierStats(
+  id: number,
+): Promise<ApiResponse<{ productCount: number; importCount: number }>> {
+  const response = await apiClient.get<
+    ApiResponse<{ productCount: number; importCount: number }>
+  >(`/suppliers/${id}/stats`);
+  return response.data;
+}

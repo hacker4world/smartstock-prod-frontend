@@ -22,6 +22,7 @@ import {
   ChevronRight,
   Truck,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 export function ConfirmedRequests() {
   const {
@@ -54,6 +55,8 @@ export function ConfirmedRequests() {
   } = useConfirmedRequests();
 
   const hasRequests = requests.length > 0;
+
+  const navigate = useNavigate();
 
   return (
     <DashboardLayout>
@@ -203,8 +206,7 @@ export function ConfirmedRequests() {
                         size="sm"
                         className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
                         onClick={() => {
-                          setSelectedRequestForDetails(req);
-                          setShowDetailsModal(true);
+                         navigate(`/article-requests/confirmed-requests/details/${req.id}`)
                         }}
                       >
                         <Eye className="h-4 w-4" />
