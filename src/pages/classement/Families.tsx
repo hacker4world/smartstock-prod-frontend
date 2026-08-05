@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFamilies } from "@/hooks/families/useFamilies";
 import { Eye, FolderTree, Loader2, Plus, Search, Trash2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 export function Families() {
   const {
@@ -32,6 +33,8 @@ export function Families() {
   } = useFamilies();
 
   const hasFamilies = families.length > 0;
+
+  const navigate = useNavigate();
 
   return (
     <DashboardLayout>
@@ -171,8 +174,7 @@ export function Families() {
                       {/* View Button */}
                       <Button
                         onClick={() => {
-                          setSelectedFamily(family);
-                          setShowDetailsModal(true);
+                          navigate(`/classement/families/${family.id}`);
                         }}
                         variant="ghost"
                         size="sm"
@@ -208,13 +210,6 @@ export function Families() {
       <CreateFamilyModal
         open={showCreateModal}
         onOpenChange={setShowCreateModal}
-      />
-
-      {/* Details/Update Family Modal */}
-      <FamilyDetailsModal
-        open={showDetailsModal}
-        onOpenChange={() => setShowDetailsModal(false)}
-        family={selectedFamily ?? null}
       />
 
       {/* Confirm Delete Modal */}

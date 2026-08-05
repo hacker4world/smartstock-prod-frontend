@@ -41,6 +41,12 @@ import { ConfirmedRequestDetails } from "./pages/requests/ConfirmedRequestDetail
 import { PendingReturnDetails } from "./pages/returns/PendingReturnDetails";
 import { ConfirmedReturnDetails } from "./pages/returns/ConfirmedReturnDetails";
 import { SupplierDetails } from "./pages/SupplierDetails";
+import { ManufacturerDetails } from "./pages/ManufacturerDetails";
+import { UnitDetails } from "./pages/config/UnitDetails";
+import { WarehouseDetails } from "./pages/config/WarehouseDetails";
+import { FamilyDetails } from "./pages/classement/FamilyDetails";
+import { SubfamilyDetails } from "./pages/classement/SubfamilyDetails";
+import { CategoryDetails } from "./pages/classement/CategoryDetails";
 
 const queryClient = new QueryClient();
 
@@ -106,11 +112,32 @@ const App = () => (
             <Route path="/suppliers" element={<Suppliers />} />
             <Route path="/suppliers/:id" element={<SupplierDetails />} />
             <Route path="/manufacturers" element={<Manufacturers />} />
+            <Route
+              path="/manufacturers/:id"
+              element={<ManufacturerDetails />}
+            />
             <Route path="/config/warehouses" element={<Warehouses />} />
+            <Route
+              path="/config/warehouses/:id"
+              element={<WarehouseDetails />}
+            />
             <Route path="/config/units" element={<Units />} />
+            <Route path="/config/units/:id" element={<UnitDetails />} />
             <Route path="/classement/families" element={<Families />} />
+            <Route
+              path="/classement/families/:id"
+              element={<FamilyDetails />}
+            />
             <Route path="/classement/subfamilies" element={<Subfamilies />} />
+            <Route
+              path="/classement/subfamilies/:id"
+              element={<SubfamilyDetails />}
+            />
             <Route path="/classement/categories" element={<Categories />} />
+            <Route
+              path="/classement/categories/:id"
+              element={<CategoryDetails />}
+            />
             <Route path="/sites" element={<Sites />} />
             <Route path="/imports/pending" element={<PendingImports />} />
             <Route path="/imports/confirmed" element={<ConfirmedImports />} />

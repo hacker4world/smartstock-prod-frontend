@@ -1,6 +1,5 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { CreateCategoryModal } from "@/components/modals/categories/CreateCategoryModal";
-import { CategoryDetailsModal } from "@/components/modals/categories/CategoryDetailsModal";
 import { FilterCategoriesModal } from "@/components/modals/categories/FilterCategoriesModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { StatusBanner } from "@/components/reusables/status-banner";
@@ -23,8 +22,11 @@ import {
   X,
 } from "lucide-react";
 import { useCategoryStore } from "@/store/categoryStore";
+import { useNavigate } from "react-router-dom";
 
 export function Categories() {
+  const navigate = useNavigate();
+
   const {
     categories,
     total,
@@ -43,8 +45,6 @@ export function Categories() {
     setShowCreateModal,
     showDeleteModal,
     setShowDeleteModal,
-    showDetailsModal,
-    setShowDetailsModal,
     filterModal,
     setFilterModal,
     handleConfirmDeleteCategory,
@@ -213,11 +213,10 @@ export function Categories() {
                   </td>
                   <td className="px-6 py-4 text-right align-middle">
                     <div className="flex items-center justify-end gap-2">
-                      {/* View Button */}
+                      {/* View Button — now navigates to detail page */}
                       <Button
                         onClick={() => {
-                          setSelectedCategory(category);
-                          setShowDetailsModal(true);
+                          navigate(`/classement/categories/${category.id}`);
                         }}
                         variant="ghost"
                         size="sm"
@@ -287,13 +286,6 @@ export function Categories() {
       <CreateCategoryModal
         open={showCreateModal}
         onOpenChange={setShowCreateModal}
-      />
-
-      {/* Details/Update Category Modal */}
-      <CategoryDetailsModal
-        open={showDetailsModal}
-        onOpenChange={() => setShowDetailsModal(false)}
-        category={selectedCategory ?? null}
       />
 
       {/* Filter Categories Modal */}

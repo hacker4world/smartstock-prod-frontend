@@ -291,22 +291,40 @@ export const Products = () => {
                     </span>
                   </td>
                   <td className="px-6 py-4 align-middle">
-                    <div className="flex items-center gap-2 text-foreground/80">
-                      <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-                      {article.warehouseName}
-                    </div>
+                    {article.warehouseName ? (
+                      <div className="flex items-center gap-2 text-foreground/80">
+                        <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
+                        {article.warehouseName}
+                      </div>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-muted text-muted-foreground border border-border">
+                        Non défini
+                      </span>
+                    )}
                   </td>
                   <td className="px-6 py-4 align-middle">
-                    <div className="flex items-center gap-2 text-foreground/80">
-                      <Ruler className="h-3.5 w-3.5 text-muted-foreground" />
-                      {article.unitName}
-                    </div>
+                    {article.unitName ? (
+                      <div className="flex items-center gap-2 text-foreground/80">
+                        <Ruler className="h-3.5 w-3.5 text-muted-foreground" />
+                        {article.unitName}
+                      </div>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-muted text-muted-foreground border border-border">
+                        Non défini
+                      </span>
+                    )}
                   </td>
                   <td className="px-6 py-4 align-middle">
-                    <div className="flex items-center gap-2 text-foreground/80">
-                      <Tag className="h-3.5 w-3.5 text-muted-foreground" />
-                      {article.categoryName}
-                    </div>
+                    {article.categoryName ? (
+                      <div className="flex items-center gap-2 text-foreground/80">
+                        <Tag className="h-3.5 w-3.5 text-muted-foreground" />
+                        {article.categoryName}
+                      </div>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-muted text-muted-foreground border border-border">
+                        Non défini
+                      </span>
+                    )}
                   </td>
                   <td className="px-6 py-4 text-right align-middle">
                     <div className="flex items-center justify-end gap-2">

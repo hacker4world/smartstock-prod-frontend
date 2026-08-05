@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { useWarehouses } from "@/hooks/warehouses/useWarehouses";
 import { WarehouseModel } from "@/models/Warehouse.model";
 import { Eye, Loader2, Plus, Search, Trash2, Warehouse } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 export function Warehouses() {
   const {
@@ -32,6 +33,8 @@ export function Warehouses() {
   } = useWarehouses();
 
   const hasWarehouses = warehouses.length > 0;
+
+  const navigate = useNavigate();
 
   return (
     <DashboardLayout>
@@ -170,10 +173,9 @@ export function Warehouses() {
                     <div className="flex items-center justify-end gap-2">
                       {/* View Button */}
                       <Button
-                        onClick={() => {
-                          setSelectedWarehouse(warehouse);
-                          setShowDetailsModal(true);
-                        }}
+                        onClick={() =>
+                          navigate(`/config/warehouses/${warehouse.id}`)
+                        }
                         variant="ghost"
                         size="sm"
                         className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
@@ -208,13 +210,6 @@ export function Warehouses() {
       <CreateWarehouseModal
         open={showCreateModal}
         onOpenChange={setShowCreateModal}
-      />
-
-      {/* Details/Update Warehouse Modal */}
-      <WarehouseDetailsModal
-        open={showDetailsModal}
-        onOpenChange={() => setShowDetailsModal(false)}
-        warehouse={selectedWarehouse ?? null}
       />
 
       {/* Confirm Delete Modal */}

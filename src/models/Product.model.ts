@@ -1,4 +1,3 @@
-// /src/models/Product.model.ts
 import { CategoryModel } from "./Category.model";
 import { SupplierModel } from "./Supplier.model";
 import { UnitModel } from "./Unit.model";
@@ -13,9 +12,9 @@ export interface Product {
   stock: number;
   minimumStock: number;
   averagePrice: number;
-  unit: UnitModel;
-  warehouse: WarehouseModel;
-  category: CategoryModel;
+  unit: UnitModel | null;
+  warehouse: WarehouseModel | null;
+  category: CategoryModel | null;
   createdAt: string;
   updatedAt: string;
   suppliers: SupplierModel[];
@@ -43,12 +42,12 @@ export interface ArticleModel {
   name: string;
   currentStock: number;
   averagePrice: number;
-  warehouseId: number;
-  warehouseName: string;
-  unitId: number;
-  unitName: string;
-  categoryId: number;
-  categoryName: string;
+  warehouseId: number | null;
+  warehouseName: string | null;
+  unitId: number | null;
+  unitName: string | null;
+  categoryId: number | null;
+  categoryName: string | null;
   suppliers: SupplierModel[];
 }
 
@@ -86,12 +85,12 @@ export function productToArticleModel(product: Product): ArticleModel {
     name: product.name,
     currentStock: product.stock,
     averagePrice: product.averagePrice,
-    warehouseId: product.warehouse.id,
-    warehouseName: product.warehouse.name,
-    unitId: product.unit.id,
-    unitName: product.unit.name,
-    categoryId: product.category.id,
-    categoryName: product.category.name,
+    warehouseId: product.warehouse?.id ?? null,
+    warehouseName: product.warehouse?.name ?? null,
+    unitId: product.unit?.id ?? null,
+    unitName: product.unit?.name ?? null,
+    categoryId: product.category?.id ?? null,
+    categoryName: product.category?.name ?? null,
     suppliers: product.suppliers,
   };
 }

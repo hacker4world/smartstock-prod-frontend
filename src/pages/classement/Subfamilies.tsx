@@ -19,6 +19,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 export function Subfamilies() {
   const {
@@ -50,6 +51,8 @@ export function Subfamilies() {
     handleSearchSubmit,
   } = useSubfamilies();
   const hasSubfamilies = subfamilies.length > 0;
+
+  const navigate = useNavigate();
 
   return (
     <DashboardLayout>
@@ -211,8 +214,7 @@ export function Subfamilies() {
                       {/* View Button */}
                       <Button
                         onClick={() => {
-                          setSelectedSubfamily(subfamily);
-                          setShowDetailsModal(true);
+                          navigate(`/classement/subfamilies/${subfamily.id}`);
                         }}
                         variant="ghost"
                         size="sm"
@@ -290,13 +292,6 @@ export function Subfamilies() {
       <CreateSubfamilyModal
         open={showCreateModal}
         onOpenChange={setShowCreateModal}
-      />
-
-      {/* Details/Update Subfamily Modal */}
-      <SubfamilyDetailsModal
-        open={showDetailsModal}
-        onOpenChange={() => setShowDetailsModal(false)}
-        subfamily={selectedSubfamily ?? null}
       />
 
       {/* Filter Subfamily Modal */}
