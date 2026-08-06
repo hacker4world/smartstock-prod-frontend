@@ -49,6 +49,7 @@ import {
   RotateCcw,
   Clock,
   CheckCircle2,
+  Bell,
 } from "lucide-react";
 import { updateRole } from "@/services/role.service";
 import { RoleResponse } from "@/models/Role.model";
@@ -111,23 +112,14 @@ const permissionGroups = [
     ],
   },
   {
-    entity: "Dépôts",
-    icon: Building2,
-    permissions: [
-      "ACCESS_DEPOTS_PAGE",
-      "VIEW_DEPOT",
-      "CREATE_DEPOT",
-      "UPDATE_DEPOT",
-      "DELETE_DEPOT",
-    ],
-  },
-  {
     entity: "Calendrier",
     icon: Calendar,
     permissions: [
       "ACCESS_CALENDAR_PAGE",
       "VIEW_CALENDAR",
       "CREATE_CALENDAR_EVENT",
+      "UPDATE_CALENDAR_EVENT",
+      "DELETE_CALENDAR_EVENT",
     ],
   },
   {
@@ -225,6 +217,33 @@ const permissionGroups = [
       "DELETE_CONFIRMED_ACCOUNT",
     ],
   },
+  {
+    entity: "Rôles",
+    icon: Shield,
+    permissions: [
+      "ACCESS_ROLES_PAGE",
+      "VIEW_ROLE",
+      "CREATE_ROLE",
+      "UPDATE_ROLE",
+      "DELETE_ROLE",
+    ],
+  },
+  {
+    entity: "Unités",
+    icon: Package, // or consider Ruler from lucide-react
+    permissions: [
+      "ACCESS_UNITS_PAGE",
+      "VIEW_UNIT",
+      "CREATE_UNIT",
+      "UPDATE_UNIT",
+      "DELETE_UNIT",
+    ],
+  },
+  {
+    entity: "Notifications",
+    icon: Bell, // add Bell to the lucide-react imports
+    permissions: ["ACCESS_NOTIFICATIONS_PAGE", "VIEW_NOTIFICATION"],
+  },
 ];
 
 const permissionLabels: Record<string, string> = {
@@ -253,11 +272,6 @@ const permissionLabels: Record<string, string> = {
   CREATE_WAREHOUSE: "Créer",
   UPDATE_WAREHOUSE: "Modifier",
   DELETE_WAREHOUSE: "Supprimer",
-  ACCESS_DEPOTS_PAGE: "Accès à la page",
-  VIEW_DEPOT: "Voir",
-  CREATE_DEPOT: "Créer",
-  UPDATE_DEPOT: "Modifier",
-  DELETE_DEPOT: "Supprimer",
   ACCESS_CALENDAR_PAGE: "Accès à la page",
   VIEW_CALENDAR: "Voir le calendrier",
   CREATE_CALENDAR_EVENT: "Créer un événement",
@@ -302,6 +316,23 @@ const permissionLabels: Record<string, string> = {
   VIEW_CONFIRMED_ACCOUNT: "Voir",
   UPDATE_CONFIRMED_ACCOUNT: "Modifier",
   DELETE_CONFIRMED_ACCOUNT: "Supprimer",
+  // Roles
+  ACCESS_ROLES_PAGE: "Accès à la page",
+  VIEW_ROLE: "Voir",
+  CREATE_ROLE: "Créer",
+  UPDATE_ROLE: "Modifier",
+  DELETE_ROLE: "Supprimer",
+  // Units
+  ACCESS_UNITS_PAGE: "Accès à la page",
+  VIEW_UNIT: "Voir",
+  CREATE_UNIT: "Créer",
+  UPDATE_UNIT: "Modifier",
+  DELETE_UNIT: "Supprimer",
+  // Notifications
+  ACCESS_NOTIFICATIONS_PAGE: "Accès à la page",
+  VIEW_NOTIFICATION: "Voir les notifications",
+  UPDATE_CALENDAR_EVENT: "Modifier un événement",
+  DELETE_CALENDAR_EVENT: "Supprimer un événement",
 };
 // -----------------------------------------------------------------------------------------
 

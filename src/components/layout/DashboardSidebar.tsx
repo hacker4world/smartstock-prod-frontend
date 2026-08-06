@@ -29,13 +29,27 @@ import {
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import logo from "@/assets/logo.jfif";
-import { title } from "process";
-import { AuthState, useAuthStore } from "@/store/authStore";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 
-const navigationItems = [
-  { title: "Tableau de bord", url: "/", icon: LayoutDashboard },
+// ── Type for navigation items with optional permission ──
+type NavItem = {
+  title: string;
+  url: string;
+  icon: React.ComponentType<{ className?: string }>;
+  permission?: PermissionName | null;
+  children?: NavItem[];
+};
+
+const navigationItems: NavItem[] = [
+  {
+    title: "Tableau de bord",
+    url: "/",
+    icon: LayoutDashboard,
+    permission: null,
+  },
   {
     title: "Comptes",
     url: "/account-management",
@@ -45,15 +59,22 @@ const navigationItems = [
         title: "Comptes confirmés",
         url: "/account-management/confirmed",
         icon: ClipboardCheck,
+        permission: PermissionName.ACCESS_CONFIRMED_ACCOUNTS_PAGE,
       },
       {
         title: "Comptes en attentes",
         url: "/account-management/pending",
-          icon: CalendarSync,
+        icon: CalendarSync,
+        permission: PermissionName.ACCESS_PENDING_ACCOUNTS_PAGE,
       },
     ],
   },
-  { title: "Produits", url: "/products", icon: Box },
+  {
+    title: "Produits",
+    url: "/products",
+    icon: Box,
+    permission: PermissionName.ACCESS_PRODUCTS_PAGE,
+  },
   {
     title: "Gestion des Entrées",
     url: "/imports",
@@ -63,11 +84,13 @@ const navigationItems = [
         title: "Entrées en attentes",
         url: "/imports/pending",
         icon: Box,
+        permission: PermissionName.ACCESS_IMPORTS_PAGE,
       },
       {
         title: "Entrées confirmés",
         url: "/imports/confirmed",
         icon: Box,
+        permission: PermissionName.ACCESS_IMPORTS_PAGE,
       },
     ],
   },
@@ -80,11 +103,13 @@ const navigationItems = [
         title: "Sorties en attentes",
         url: "/exports/pending",
         icon: PackageX,
+        permission: PermissionName.ACCESS_EXPORTS_PAGE,
       },
       {
         title: "Sorties confirmées",
         url: "/exports/confirmed",
         icon: PackageCheck,
+        permission: PermissionName.ACCESS_EXPORTS_PAGE,
       },
     ],
   },
@@ -97,11 +122,13 @@ const navigationItems = [
         title: "Demandes en attentes",
         url: "/article-requests/pending-requests",
         icon: ListRestart,
+        permission: PermissionName.ACCESS_REQUESTS_PAGE,
       },
       {
         title: "Demandes confirmés",
         url: "/article-requests/confirmed-requests",
         icon: ListChecks,
+        permission: PermissionName.ACCESS_REQUESTS_PAGE,
       },
     ],
   },
@@ -114,24 +141,51 @@ const navigationItems = [
         title: "Retours en attentes",
         url: "/article-returns/pending-returns",
         icon: PackageX,
+        permission: PermissionName.ACCESS_RETURNS_PAGE,
       },
       {
         title: "Retours confirmés",
         url: "/article-returns/confirmed-returns",
         icon: PackageCheck,
+        permission: PermissionName.ACCESS_RETURNS_PAGE,
       },
     ],
   },
-  { title: "Chantiers", url: "/sites", icon: HardHat },
-  { title: "Fournisseurs", url: "/suppliers", icon: FileSpreadsheet },
-  { title: "Fabricants", url: "/manufacturers", icon: Factory },
+  {
+    title: "Chantiers",
+    url: "/sites",
+    icon: HardHat,
+    permission: PermissionName.ACCESS_CONSTRUCTION_SITES_PAGE,
+  },
+  {
+    title: "Fournisseurs",
+    url: "/suppliers",
+    icon: FileSpreadsheet,
+    permission: PermissionName.ACCESS_SUPPLIERS_PAGE,
+  },
+  {
+    title: "Fabricants",
+    url: "/manufacturers",
+    icon: Factory,
+    permission: PermissionName.ACCESS_MANUFACTURERS_PAGE,
+  },
   {
     title: "Configuration",
     url: "/config",
     icon: Wrench,
     children: [
-      { title: "Dépots", url: "/config/warehouses", icon: Bolt },
-      { title: "Unités", url: "/config/units", icon: Bolt },
+      {
+        title: "Dépots",
+        url: "/config/warehouses",
+        icon: Bolt,
+        permission: PermissionName.ACCESS_WAREHOUSES_PAGE,
+      },
+      {
+        title: "Unités",
+        url: "/config/units",
+        icon: Bolt,
+        permission: PermissionName.ACCESS_UNITS_PAGE, // no dedicated ACCESS_UNITS_PAGE exists; all auth users can view
+      },
     ],
   },
   {
@@ -143,23 +197,46 @@ const navigationItems = [
         title: "Familles",
         url: "/classement/families",
         icon: ClipboardCheck,
+        permission: PermissionName.ACCESS_FAMILIES_PAGE,
       },
       {
         title: "Sous Familles",
         url: "/classement/subfamilies",
         icon: ClipboardCheck,
+        permission: PermissionName.ACCESS_SUBFAMILIES_PAGE,
       },
       {
         title: "Catégories",
         url: "/classement/categories",
         icon: ClipboardCheck,
+        permission: PermissionName.ACCESS_CATEGORIES_PAGE,
       },
     ],
   },
-  { title: "Calendrier", url: "/calendar", icon: Calendar },
-  { title: "Gestion des permissions", url: "/permissions", icon: Lock },
-  { title: "Notifications", url: "/notifications", icon: Bell },
-  { title: "Se déconnecter", url: "/vehicles", icon: Power },
+  {
+    title: "Calendrier",
+    url: "/calendar",
+    icon: Calendar,
+    permission: PermissionName.ACCESS_CALENDAR_PAGE,
+  },
+  {
+    title: "Gestion des permissions",
+    url: "/permissions",
+    icon: Lock,
+    permission: PermissionName.ACCESS_ROLES_PAGE,
+  },
+  {
+    title: "Notifications",
+    url: "/notifications",
+    icon: Bell,
+    permission: PermissionName.ACCESS_NOTIFICATIONS_PAGE,
+  },
+  {
+    title: "Se déconnecter",
+    url: "/vehicles",
+    icon: Power,
+    permission: null,
+  },
 ];
 
 export function DashboardSidebar() {
@@ -167,20 +244,51 @@ export function DashboardSidebar() {
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
   const location = useLocation();
 
-  const { account } = useAuthStore((state: AuthState) => state);
+  const account = useAuthStore((state) => state.account);
+  const permissions = useAuthStore((state) => state.permissions);
+
+  // ── Build a Set of permission names the user has ──
+  const permissionSet = useMemo(
+    () => new Set(permissions?.map((p) => p.name) ?? []),
+    [permissions],
+  );
+
+  // ── Check if the user has a specific permission ──
+  const hasPermission = (perm: PermissionName | null | undefined): boolean => {
+    if (perm == null) return true; // null → no permission required
+    return permissionSet.has(perm);
+  };
+
+  // ── Filter navigation items based on permissions ──
+  const visibleItems = useMemo(() => {
+    return navigationItems.filter((item) => {
+      // For parent items with children: visible only if at least one child is visible
+      if (item.children) {
+        return item.children.some((child) => hasPermission(child.permission));
+      }
+
+      // For leaf items without children: use their own permission
+      return hasPermission(item.permission);
+    });
+  }, [permissionSet]);
+
+  // ── Filter children of a parent item ──
+  const visibleChildren = (children: NavItem[]): NavItem[] => {
+    return children.filter((child) => hasPermission(child.permission));
+  };
 
   useEffect(() => {
     if (collapsed) {
       setExpandedItem(null);
       return;
     }
-    const activeParent = navigationItems.find((item) =>
+    const activeParent = visibleItems.find((item) =>
       item.children?.some((child) => location.pathname === child.url),
     );
     if (activeParent) {
       setExpandedItem(activeParent.title);
     }
-  }, [location.pathname, collapsed]);
+  }, [location.pathname, collapsed, visibleItems]);
 
   const handleToggle = (title: string) => {
     if (collapsed) return;
@@ -188,14 +296,13 @@ export function DashboardSidebar() {
   };
 
   return (
-    // Added "flex flex-col" here
     <aside
       className={cn(
         "fixed left-0 top-0 z-40 flex h-screen flex-col border-r border-sidebar-border bg-sidebar transition-all duration-300 ease-in-out",
         collapsed ? "w-20" : "w-72",
       )}
     >
-      {/* Logo - Added flex-shrink-0 to prevent it from shrinking */}
+      {/* Logo */}
       <div className="flex h-20 flex-shrink-0 items-center justify-between border-b border-sidebar-border px-6">
         {!collapsed && (
           <div className="flex items-center gap-3 animate-fade-in">
@@ -223,18 +330,23 @@ export function DashboardSidebar() {
         )}
       </div>
 
-      {/* Navigation - Added flex-1 overflow-y-auto here to make it scrollable */}
+      {/* Navigation */}
       <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-4">
-        {navigationItems.map((item, index) => {
-          const isChildActive = item.children?.some(
-            (child) => location.pathname === child.url,
-          );
+        {visibleItems.map((item) => {
+          const children = item.children
+            ? visibleChildren(item.children)
+            : undefined;
+          const hasVisibleChildren = children && children.length > 0;
+
+          const isChildActive = hasVisibleChildren
+            ? children!.some((child) => location.pathname === child.url)
+            : false;
           const isActive = location.pathname === item.url || isChildActive;
           const isExpanded = expandedItem === item.title;
 
           return (
             <div key={item.title}>
-              {item.children ? (
+              {hasVisibleChildren ? (
                 <button
                   onClick={() => handleToggle(item.title)}
                   className={cn(
@@ -295,9 +407,9 @@ export function DashboardSidebar() {
                 </NavLink>
               )}
 
-              {item.children && !collapsed && isExpanded && (
+              {hasVisibleChildren && !collapsed && isExpanded && (
                 <div className="ml-4 mt-1 flex flex-col gap-1 border-l border-sidebar-border pl-4">
-                  {item.children.map((child) => (
+                  {children!.map((child) => (
                     <NavLink
                       key={child.title}
                       to={child.url}
@@ -335,28 +447,28 @@ export function DashboardSidebar() {
         )}
       </button>
 
-      {/* Footer - Removed absolute positioning, added flex-shrink-0 and mt-auto to stick to bottom safely */}
+      {/* Footer */}
       {!collapsed && (
         <div className="flex-shrink-0 border-t border-sidebar-border p-4">
           <div className="flex items-center gap-3 rounded-lg bg-secondary/50 p-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
               <span className="text-sm font-medium text-foreground">
-                {(() => {
-                  if (!account) return "??";
-                  return (
-                    account.firstname.charAt(0) + account.lastname.charAt(0)
-                  ).toUpperCase();
-                })()}
+                {account
+                  ? (
+                      account.firstname.charAt(0) + account.lastname.charAt(0)
+                    ).toUpperCase()
+                  : "??"}
               </span>
             </div>
             <div className="flex-1 truncate">
               <p className="text-sm font-medium text-foreground">
-                {(() => {
-                  if (!account) return "Non connecté";
-                  return `${account.firstname} ${account.lastname}`;
-                })()}
+                {account
+                  ? `${account.firstname} ${account.lastname}`
+                  : "Non connecté"}
               </p>
-              
+              <p className="text-xs text-muted-foreground">
+                {account?.role?.name ?? "Aucun rôle"}
+              </p>
             </div>
           </div>
         </div>
