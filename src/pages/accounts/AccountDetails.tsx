@@ -39,28 +39,13 @@ import {
   IconSelectOption,
 } from "@/components/reusables/CustomSelect";
 import { StatCard } from "@/components/dashboard/StatCard";
-import {
-  Account,
-  AccountRole,
-  roleLabels,
-  AccountActivity,
-} from "@/models/Account.model";
+import { Account, AccountActivity } from "@/models/Account.model";
 import { useUpdateVerifiedAccount } from "@/hooks/verified-accounts/updateVerifiedAccount.hook";
 import { useVerifiedAccountStore } from "@/store/verifiedAccountStore";
 import { getAccountActivity, getAccountById } from "@/services/account.service";
 import { cn } from "@/lib/utils";
-
-const roleOptions: IconSelectOption[] = [
-  { label: "Administrateur", value: AccountRole.ADMIN, icon: ShieldPlus },
-  { label: "Administrateur 1", value: AccountRole.ADMIN1, icon: ShieldPlus },
-  { label: "Administrateur 2", value: AccountRole.ADMIN2, icon: ShieldPlus },
-  { label: "Magasinier", value: AccountRole.PRODUCT_KEEPER, icon: Warehouse },
-  {
-    label: "Responsable Chantier",
-    value: AccountRole.CONSTRUCTION_SITE_MANAGER,
-    icon: HardHat,
-  },
-];
+import { getAllRoles } from "@/services/role.service";
+import { RoleResponse } from "@/models/Role.model";
 
 // Reusable Table Component for History
 const HistoryTable = ({
@@ -205,6 +190,25 @@ export const AccountDetails = () => {
     fetchAccount();
   }, [id, storedAccount]);
 
+  const [availableRoles, setAvailableRoles] = useState<IconSelectOption[]>([]);
+
+  useEffect(() => {
+    const fetchRoles = async () => {
+      try {
+        const response = await getAllRoles();
+        const roles = (response.data || []).map((role: RoleResponse) => ({
+          label: role.name,
+          value: role.id,
+          icon: ShieldPlus,
+        }));
+        setAvailableRoles(roles);
+      } catch (err) {
+        console.error("Erreur lors du chargement des rôles", err);
+      }
+    };
+    fetchRoles();
+  }, []);
+
   useEffect(() => {
     const fetchActivity = async () => {
       if (!id) return;
@@ -241,7 +245,7 @@ export const AccountDetails = () => {
         firstname: account.firstname,
         lastname: account.lastname,
         username: account.username,
-        role: account.role,
+        roleId: account.role?.id ?? null, // ✅ dynamic
       });
     }
   }, [account, form]);
@@ -317,7 +321,7 @@ export const AccountDetails = () => {
         <div className="flex items-center gap-2 bg-muted/50 border border-border px-3 py-1.5 rounded-full">
           <ShieldPlus className="h-4 w-4 text-primary" />
           <span className="text-sm font-medium">
-            {roleLabels[account.role] || account.role}
+            {account.role?.name || "—"}
           </span>
         </div>
       </div>
@@ -591,7 +595,7 @@ export const AccountDetails = () => {
                   />
                   <FormField
                     control={form.control}
-                    name="role"
+                    name="roleId" // ✅
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="flex items-center gap-2">
@@ -600,9 +604,9 @@ export const AccountDetails = () => {
                         </FormLabel>
                         <FormControl>
                           <CustomSelect
-                            options={roleOptions}
-                            value={field.value}
-                            onValueChange={field.onChange}
+                            options={availableRoles} // ✅ dynamic
+                            value={field.value ?? undefined}
+                            onValueChange={(val) => field.onChange(Number(val))}
                           />
                         </FormControl>
                         <FormMessage />
@@ -655,7 +659,7 @@ export const AccountDetails = () => {
                 <InfoDisplayItem
                   icon={ShieldPlus}
                   label="Rôle"
-                  value={roleLabels[account.role] || account.role}
+                  value={account.role?.name || "—"}
                 />
                 <InfoDisplayItem
                   icon={CalendarDays}

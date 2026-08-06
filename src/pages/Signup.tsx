@@ -25,17 +25,6 @@ import {
   CreateAccountFormData,
 } from "@/models/form-validations/account.schema";
 
-const ROLE_OPTIONS = [
-  { value: AccountRole.ADMIN, label: "Administrateur" },
-  { value: AccountRole.ADMIN1, label: "Admin 1" },
-  { value: AccountRole.ADMIN2, label: "Admin 2" },
-  {
-    value: AccountRole.CONSTRUCTION_SITE_MANAGER,
-    label: "Chef de chantier",
-  },
-  { value: AccountRole.PRODUCT_KEEPER, label: "Magasinier" },
-];
-
 export const Signup = () => {
   const navigate = useNavigate();
 

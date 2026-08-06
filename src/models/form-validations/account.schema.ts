@@ -12,14 +12,11 @@ export const createAccountSchema = z.object({
 
 export type CreateAccountFormData = z.infer<typeof createAccountSchema>;
 
-// ... keep existing updateVerifiedAccountSchema below
 export const updateVerifiedAccountSchema = z.object({
   firstname: z.string().min(1, "Le prénom est requis"),
   lastname: z.string().min(1, "Le nom est requis"),
   username: z.string().min(1, "Le nom d'utilisateur est requis"),
-  role: z.nativeEnum(AccountRole, {
-    errorMap: () => ({ message: "Le rôle est requis" }),
-  }),
+  roleId: z.number({ required_error: "Le rôle est requis" }).nullable(),
 });
 
 export type UpdateVerifiedAccountFormData = z.infer<

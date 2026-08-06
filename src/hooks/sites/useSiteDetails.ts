@@ -53,9 +53,7 @@ export function useSiteDetails(
   // Load manager options on mount: check verifiedAccountStore first, then API
   useEffect(() => {
     const store = useVerifiedAccountStore.getState();
-    const managers = store.accounts.filter(
-      (a) => a.role === AccountRole.CONSTRUCTION_SITE_MANAGER,
-    );
+    const managers = store.accounts;
 
     if (managers.length > 0) {
       setManagerOptions(
@@ -77,7 +75,6 @@ export function useSiteDetails(
 
     try {
       const filters: AccountFilters = {
-        role: AccountRole.CONSTRUCTION_SITE_MANAGER,
         confirmed: true,
       };
       if (searchQuery?.trim()) {
@@ -102,7 +99,7 @@ export function useSiteDetails(
           const apiMessage = (err.response.data as { message?: string })
             ?.message;
           setManagerError(
-            apiMessage || "Erreur lors du chargement des responsables",
+            apiMessage || "Erreur lors du chargement des utilisateurs",
           );
         } else {
           setManagerError(
@@ -110,7 +107,7 @@ export function useSiteDetails(
           );
         }
       } else {
-        setManagerError("Erreur lors du chargement des responsables");
+        setManagerError("Erreur lors du chargement des utilisateurs");
       }
     } finally {
       setLoadingManagers(false);

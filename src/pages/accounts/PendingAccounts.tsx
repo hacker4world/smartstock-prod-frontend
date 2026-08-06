@@ -21,14 +21,6 @@ import {
 } from "lucide-react";
 import React from "react";
 
-const ROLE_LABELS: Record<AccountRole, string> = {
-  [AccountRole.ADMIN]: "Administrateur",
-  [AccountRole.ADMIN1]: "Administrateur 1",
-  [AccountRole.ADMIN2]: "Administrateur 2",
-  [AccountRole.PRODUCT_KEEPER]: "Magasinier",
-  [AccountRole.CONSTRUCTION_SITE_MANAGER]: "Responsable Chantier",
-};
-
 export const PendingAccounts = () => {
   const {
     accounts,

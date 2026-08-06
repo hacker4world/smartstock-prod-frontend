@@ -40,14 +40,6 @@ export const Login = () => {
       const response = await login({ username, password });
       const { account, token } = response.data;
 
-      // Construction site managers cannot use the web dashboard
-      if (account.role === AccountRole.CONSTRUCTION_SITE_MANAGER) {
-        setError(
-          "Les chefs de chantier ne peuvent utiliser que l'application mobile. Le tableau de bord web leur est inaccessible.",
-        );
-        return;
-      }
-
       setAuth(account, token);
       toast.success(response.message || "Connexion réussie");
       navigate("/");

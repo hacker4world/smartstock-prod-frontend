@@ -33,7 +33,6 @@ import { useState, useEffect } from "react";
 import logo from "@/assets/logo.jfif";
 import { title } from "process";
 import { AuthState, useAuthStore } from "@/store/authStore";
-import { roleLabels } from "@/models/Account.model";
 
 const navigationItems = [
   { title: "Tableau de bord", url: "/", icon: LayoutDashboard },
@@ -357,12 +356,7 @@ export function DashboardSidebar() {
                   return `${account.firstname} ${account.lastname}`;
                 })()}
               </p>
-              <p className="text-xs text-muted-foreground">
-                {(() => {
-                  if (!account) return "";
-                  return roleLabels[account.role];
-                })()}
-              </p>
+              
             </div>
           </div>
         </div>

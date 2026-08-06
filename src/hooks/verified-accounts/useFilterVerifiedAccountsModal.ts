@@ -1,8 +1,9 @@
-import { AccountRole } from "@/models/Account.model";
-import { useState, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useVerifiedAccountStore } from "@/store/verifiedAccountStore";
-import axios from "axios";
+import { getAllRoles } from "@/services/role.service";
+import { IconSelectOption } from "@/components/reusables/CustomSelect";
 import { toast } from "sonner";
+import axios from "axios";
 
 interface UseFilterVerifiedAccountsModalReturn {
   /** Local input value for the firstname filter */
@@ -17,10 +18,18 @@ interface UseFilterVerifiedAccountsModalReturn {
   usernameInput: string;
   /** Setter for the local username input */
   setUsernameInput: (value: string) => void;
-  /** Local input value for the role filter */
-  roleInput: AccountRole | "";
+  /** Local input value for the role filter (role ID) */
+  roleInput: number | null;
   /** Setter for the local role input */
-  setRoleInput: (value: AccountRole | "") => void;
+  setRoleInput: (value: number | null) => void;
+
+  /** Role dropdown options (fetched dynamically) */
+  roleOptions: IconSelectOption[];
+  /** Whether roles are loading */
+  loadingRoles: boolean;
+  /** Roles error message (or null) */
+  rolesError: string | null;
+
   /** Whether the filter operation is loading */
   isLoading: boolean;
   /** Error message to display in the modal (or null) */
@@ -48,9 +57,47 @@ export function useFilterVerifiedAccountsModal(
   const [firstnameInput, setFirstnameInput] = useState(firstnameFilter);
   const [lastnameInput, setLastnameInput] = useState(lastnameFilter);
   const [usernameInput, setUsernameInput] = useState(usernameFilter);
-  const [roleInput, setRoleInput] = useState<AccountRole | "">(roleFilter);
+  const [roleInput, setRoleInput] = useState<number | null>(roleFilter);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  // ── Role dropdown state ────────────────────────────────
+  const [roleOptions, setRoleOptions] = useState<IconSelectOption[]>([]);
+  const [loadingRoles, setLoadingRoles] = useState(false);
+  const [rolesError, setRolesError] = useState<string | null>(null);
+
+  // ── Load roles on mount ────────────────────────────────
+  useEffect(() => {
+    loadRoles();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const loadRoles = async () => {
+    setLoadingRoles(true);
+    setRolesError(null);
+
+    try {
+      const response = await getAllRoles();
+      const roles = response.data;
+      setRoleOptions(roles.map((r) => ({ value: r.id, label: r.name })));
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err)) {
+        if (err.response) {
+          const apiMessage = (err.response.data as { message?: string })
+            ?.message;
+          setRolesError(apiMessage || "Erreur lors du chargement des rôles");
+        } else {
+          setRolesError(
+            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
+          );
+        }
+      } else {
+        setRolesError("Erreur lors du chargement des rôles");
+      }
+    } finally {
+      setLoadingRoles(false);
+    }
+  };
 
   const handleApply = useCallback(async () => {
     setIsLoading(true);
@@ -91,7 +138,7 @@ export function useFilterVerifiedAccountsModal(
     setFirstnameInput("");
     setLastnameInput("");
     setUsernameInput("");
-    setRoleInput("");
+    setRoleInput(null);
 
     try {
       await clearFilters();
@@ -129,6 +176,9 @@ export function useFilterVerifiedAccountsModal(
     setUsernameInput,
     roleInput,
     setRoleInput,
+    roleOptions,
+    loadingRoles,
+    rolesError,
     isLoading,
     error,
     handleApply,

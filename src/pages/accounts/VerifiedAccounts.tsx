@@ -1,7 +1,6 @@
 import { StatCard } from "@/components/dashboard/StatCard";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { FilterVerifiedAccountsModal } from "@/components/modals/verified-accounts/FilterVerifiedAccountsModal";
-import { VerifiedAccountDetailsModal } from "@/components/modals/verified-accounts/VerifiedAccountDetailsModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { Button } from "@/components/ui/button";
@@ -25,14 +24,6 @@ import {
   Warehouse,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-
-const roleLabels: Record<AccountRole, string> = {
-  [AccountRole.ADMIN]: "Administrateur",
-  [AccountRole.ADMIN1]: "Administrateur 1",
-  [AccountRole.ADMIN2]: "Administrateur 2",
-  [AccountRole.PRODUCT_KEEPER]: "Magasinier",
-  [AccountRole.CONSTRUCTION_SITE_MANAGER]: "Responsable Chantier",
-};
 
 export const VerifiedAccounts = () => {
   const {
@@ -80,28 +71,28 @@ export const VerifiedAccounts = () => {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
-        <StatCard
-          title="Administrateurs"
-          value={statsLoading ? "…" : (stats?.admins ?? 0).toString()}
-          icon={ShieldCheck}
-          delay={0}
-        />
-        <StatCard
-          title="Magasiniers"
-          value={statsLoading ? "…" : (stats?.productKeepers ?? 0).toString()}
-          icon={Warehouse}
-          delay={0}
-        />
-        <StatCard
-          title="Responsables"
-          value={
-            statsLoading
-              ? "…"
-              : (stats?.constructionSiteManagers ?? 0).toString()
-          }
-          icon={HardHat}
-          delay={0}
-        />
+        {statsLoading ? (
+          <div className="col-span-full flex items-center justify-center py-4">
+            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            <span className="ml-2 text-sm text-muted-foreground">
+              Chargement des statistiques...
+            </span>
+          </div>
+        ) : stats && Object.keys(stats.roles).length > 0 ? (
+          Object.entries(stats.roles).map(([roleName, count]) => (
+            <StatCard
+              key={roleName}
+              title={roleName}
+              value={String(count)}
+              icon={ShieldCheck}
+              delay={0}
+            />
+          ))
+        ) : !statsLoading ? (
+          <div className="col-span-full text-center py-4 text-sm text-muted-foreground">
+            Aucune statistique disponible
+          </div>
+        ) : null}
       </div>
 
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center justify-between">
@@ -258,7 +249,7 @@ export const VerifiedAccounts = () => {
                   </td>
                   <td className="px-6 py-4 align-middle">
                     <span className="text-foreground/80">
-                      {roleLabels[account.role] ?? account.role}
+                      {account.role?.name ?? "-"}
                     </span>
                   </td>
 
@@ -343,12 +334,6 @@ export const VerifiedAccounts = () => {
           handleConfirmDeleteAccount();
         }}
         open={showDeleteModal}
-      />
-
-      <VerifiedAccountDetailsModal
-        open={showDetailsModal}
-        account={selectedAccount}
-        onOpenChange={() => setShowDetailsModal(false)}
       />
 
       <FilterVerifiedAccountsModal

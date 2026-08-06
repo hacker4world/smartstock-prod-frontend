@@ -56,9 +56,7 @@ export function useFilterSitesModal(
   // Load manager options on mount: check verifiedAccountStore first, then API
   useEffect(() => {
     const store = useVerifiedAccountStore.getState();
-    const managers = store.accounts.filter(
-      (a) => a.role === AccountRole.CONSTRUCTION_SITE_MANAGER,
-    );
+    const managers = store.accounts;
 
     if (managers.length > 0) {
       setManagerOptions(
@@ -80,7 +78,6 @@ export function useFilterSitesModal(
 
     try {
       const filters: AccountFilters = {
-        role: AccountRole.CONSTRUCTION_SITE_MANAGER,
         confirmed: true,
       };
       if (searchQuery?.trim()) {
