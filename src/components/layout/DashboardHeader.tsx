@@ -10,6 +10,12 @@ import {
   TriangleAlert,
   PackageMinus,
   PackageX,
+  CircleUser,
+  Package,
+  Truck,
+  HardHat,
+  Clock,
+  Inbox,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -22,6 +28,9 @@ import {
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useNotificationStore } from "@/store/notificationStore";
+import { useNavigate } from "react-router-dom";
+import { NotificationType, notificationTypes } from "@/hooks/useNotifications";
 
 export function DashboardHeader() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -59,6 +68,24 @@ export function DashboardHeader() {
   const clearSearch = () => {
     setSearchQuery("");
     setIsPopoverOpen(false);
+  };
+
+  const navigate = useNavigate();
+  const { notifications, unreadCountByType } = useNotificationStore();
+
+  // Recent notifications by type for the tabs
+  const getNotificationsByType = (type: string) => {
+    if (type === "all") return notifications.slice(0, 10);
+    return notifications.filter((n) => n.type === type).slice(0, 10);
+  };
+
+  const typeTabIcons: Record<string, React.ElementType> = {
+    "new-account": CircleUser,
+    "new-import": Package,
+    "new-export": Truck,
+    "new-request": HardHat,
+    "new-return": HardHat,
+    "stock-alert": TriangleAlert,
   };
 
   return (
@@ -195,9 +222,11 @@ export function DashboardHeader() {
               )}
             >
               <Bell className="h-5 w-5" />
-              <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground animate-pulse">
-                3
-              </span>
+              {unreadCountByType.all > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground animate-pulse">
+                  {unreadCountByType.all > 9 ? "9+" : unreadCountByType.all}
+                </span>
+              )}
             </Button>
           </PopoverTrigger>
 
@@ -208,69 +237,114 @@ export function DashboardHeader() {
                 variant="ghost"
                 size="sm"
                 className="h-8 text-xs text-primary"
+                onClick={() => {
+                  // Determine which type is active and mark those as read
+                  const type = notifTab as NotificationType;
+                  useNotificationStore.getState().markAllAsRead(type);
+                }}
               >
                 Tout marquer comme lu
               </Button>
             </div>
 
             <Tabs
-              defaultValue="reservations"
+              defaultValue={notificationTypes[1].value}
               value={notifTab}
               onValueChange={setNotifTab}
               className="w-full"
             >
-              <TabsList className="grid w-full grid-cols-4 h-14 rounded-none border-b border-border bg-transparent p-0">
-                <TabsTrigger
-                  value="demandes"
-                  className="flex flex-col items-center justify-center gap-1.5 text-[11px] font-medium text-muted-foreground data-[state=active]:text-blue-600 dark:data-[state=active]:text-blue-400 data-[state=active]:bg-blue-50/50 dark:data-[state=active]:bg-blue-950/20 transition-all hover:text-foreground border-b-2 border-transparent data-[state=active]:border-blue-600"
-                >
-                  <Layers className="h-4.5 w-4.5" />
-                  <span>Demandes articles</span>
-                </TabsTrigger>
-
-                <TabsTrigger
-                  value="retours"
-                  className="flex flex-col items-center justify-center gap-1.5 text-[11px] font-medium text-muted-foreground data-[state=active]:text-blue-600 dark:data-[state=active]:text-blue-400 data-[state=active]:bg-blue-50/50 dark:data-[state=active]:bg-blue-950/20 transition-all hover:text-foreground border-b-2 border-transparent data-[state=active]:border-blue-600"
-                >
-                  <TriangleAlert className="h-4.5 w-4.5" />
-                  <span>Retours articles</span>
-                </TabsTrigger>
-
-                <TabsTrigger
-                  value="maintenance"
-                  className="flex flex-col items-center justify-center gap-1.5 text-[11px] font-medium text-muted-foreground data-[state=active]:text-orange-600 dark:data-[state=active]:text-orange-400 data-[state=active]:bg-orange-50/50 dark:data-[state=active]:bg-orange-950/20 transition-all hover:text-foreground border-b-2 border-transparent data-[state=active]:border-orange-600"
-                >
-                  <PackageMinus className="h-4.5 w-4.5" />
-                  <span>Produits presque épuisées</span>
-                </TabsTrigger>
-
-                <TabsTrigger
-                  value="visite"
-                  className="flex flex-col items-center justify-center gap-1.5 text-[11px] font-medium text-muted-foreground data-[state=active]:text-purple-600 dark:data-[state=active]:text-purple-400 data-[state=active]:bg-purple-50/50 dark:data-[state=active]:bg-purple-950/20 transition-all hover:text-foreground border-b-2 border-transparent data-[state=active]:border-purple-600"
-                >
-                  <PackageX className="h-4.5 w-4.5" />
-                  <span>Produits épuisées</span>
-                </TabsTrigger>
+              <TabsList
+                className="grid w-full h-14 rounded-none border-b border-border bg-transparent p-0"
+                style={{
+                  gridTemplateColumns: `repeat(${Math.min(4, notificationTypes.length - 1)}, 1fr)`,
+                }}
+              >
+                {notificationTypes
+                  .filter((t) => t.value !== "all")
+                  .slice(0, 4)
+                  .map((type) => {
+                    const Icon = typeTabIcons[type.value] || Bell;
+                    const count = unreadCountByType[type.value] || 0;
+                    return (
+                      <TabsTrigger
+                        key={type.value}
+                        value={type.value}
+                        className="flex flex-col items-center justify-center gap-1.5 text-[11px] font-medium text-muted-foreground data-[state=active]:text-primary data-[state=active]:bg-primary/5 transition-all hover:text-foreground border-b-2 border-transparent data-[state=active]:border-primary relative"
+                      >
+                        <Icon className="h-4 w-4" />
+                        <span>{type.label}</span>
+                        {count > 0 && (
+                          <span className="absolute -top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground">
+                            {count > 9 ? "9+" : count}
+                          </span>
+                        )}
+                      </TabsTrigger>
+                    );
+                  })}
               </TabsList>
 
               <div className="max-h-[500px] overflow-y-auto">
-                {/* Réservations Tab Content */}
-                <TabsContent
-                  value="reservations"
-                  className="mt-0 focus:outline-none"
-                ></TabsContent>
-
-                {/* Maintenance Tab Content */}
-                <TabsContent
-                  value="maintenance"
-                  className="mt-0 focus:outline-none"
-                ></TabsContent>
-
-                {/* Visite Tab Content */}
-                <TabsContent
-                  value="visite"
-                  className="mt-0 focus:outline-none"
-                ></TabsContent>
+                {notificationTypes
+                  .filter((t) => t.value !== "all")
+                  .slice(0, 4)
+                  .map((type) => {
+                    const items = getNotificationsByType(type.value);
+                    return (
+                      <TabsContent
+                        key={type.value}
+                        value={type.value}
+                        className="mt-0 focus:outline-none"
+                      >
+                        {items.length === 0 ? (
+                          <div className="flex flex-col items-center justify-center py-12 gap-2">
+                            <Inbox className="h-6 w-6 text-muted-foreground/30" />
+                            <p className="text-xs text-muted-foreground">
+                              Aucune notification
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="divide-y divide-border/50">
+                            {items.map((notif) => {
+                              const Icon = typeTabIcons[notif.type] || Bell;
+                              return (
+                                <div
+                                  key={notif.id}
+                                  className={cn(
+                                    "flex items-start gap-3 px-4 py-3 hover:bg-muted/50 cursor-pointer transition-colors",
+                                    !notif.isRead && "bg-primary/[0.02]",
+                                  )}
+                                  onClick={() => navigate("/notifications")}
+                                >
+                                  <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-muted">
+                                    <Icon className="h-4 w-4 text-primary" />
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <p
+                                      className={cn(
+                                        "text-sm",
+                                        !notif.isRead && "font-medium",
+                                      )}
+                                    >
+                                      {notif.message}
+                                    </p>
+                                    <div className="flex items-center gap-1 mt-1">
+                                      <Clock className="h-3 w-3 text-muted-foreground/50" />
+                                      <span className="text-xs text-muted-foreground">
+                                        {notif.date}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  {!notif.isRead && (
+                                    <div className="h-2 w-2 flex-shrink-0 rounded-full bg-primary mt-1.5" />
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </TabsContent>
+                    );
+                  })}
               </div>
             </Tabs>
           </PopoverContent>

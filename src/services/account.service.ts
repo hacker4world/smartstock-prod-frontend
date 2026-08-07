@@ -99,3 +99,17 @@ export const getAccountById = async (
   );
   return data;
 };
+
+export const logout = async (): Promise<SuccessResponse<null>> => {
+  const { data } = await apiClient.post<SuccessResponse<null>>(
+    `${BASE_URL}/logout`,
+  );
+  return data;
+};
+
+export const getMe = async (): Promise<SuccessResponse<LoginResponseData>> => {
+  const { data } = await apiClient.get<SuccessResponse<LoginResponseData>>(
+    `${BASE_URL}/me`,
+  );
+  return data;
+};

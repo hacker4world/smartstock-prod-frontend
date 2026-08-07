@@ -27,12 +27,14 @@ import {
   Lock,
   List,
 } from "lucide-react";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useState, useEffect, useMemo } from "react";
 import logo from "@/assets/logo.jfif";
 import { useAuthStore } from "@/store/authStore";
 import { PermissionName } from "@/models/permissions.enum";
+import { useQueryClient } from "@tanstack/react-query";
+import { logout } from "@/services/account.service";
 
 // ── Type for navigation items with optional permission ──
 type NavItem = {
@@ -231,12 +233,6 @@ const navigationItems: NavItem[] = [
     icon: Bell,
     permission: PermissionName.ACCESS_NOTIFICATIONS_PAGE,
   },
-  {
-    title: "Se déconnecter",
-    url: "/vehicles",
-    icon: Power,
-    permission: null,
-  },
 ];
 
 export function DashboardSidebar() {
@@ -275,6 +271,21 @@ export function DashboardSidebar() {
   // ── Filter children of a parent item ──
   const visibleChildren = (children: NavItem[]): NavItem[] => {
     return children.filter((child) => hasPermission(child.permission));
+  };
+
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const clearAuth = useAuthStore((state) => state.clearAuth);
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch {
+      // Even if the API call fails, we still log out locally
+    }
+    clearAuth();
+    queryClient.clear(); // Clear all React Query cache
+    navigate("/login");
   };
 
   useEffect(() => {
@@ -433,6 +444,18 @@ export function DashboardSidebar() {
             </div>
           );
         })}
+        <button
+          onClick={handleLogout}
+          className={cn(
+            "group flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-all duration-200",
+            "hover:bg-red-500/10 hover:text-red-500",
+            "text-sidebar-foreground border border-transparent",
+            collapsed && "justify-center px-3",
+          )}
+        >
+          <Power className="h-5 w-5 flex-shrink-0" />
+          {!collapsed && <span className="truncate">Se déconnecter</span>}
+        </button>
       </nav>
 
       {/* Collapse Button */}

@@ -203,7 +203,7 @@ export function ProductDetailsModal({
                     {isEditMode ? (
                       <FormField
                         control={form.control}
-                        name="currentStock"
+                        name="minimumStock"
                         render={({ field }) => (
                           <FormItem>
                             <FormControl>
@@ -222,7 +222,7 @@ export function ProductDetailsModal({
                     ) : (
                       <Input
                         id="stock"
-                        value={article?.currentStock ?? ""}
+                        value={article?.minimumStock ?? ""}
                         disabled
                         className="bg-muted/50"
                       />
