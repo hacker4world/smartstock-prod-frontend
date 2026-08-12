@@ -29,7 +29,7 @@ import { PendingReturns } from "./pages/returns/PendingReturns";
 import { ConfirmedReturns } from "./pages/returns/ConfirmedReturns";
 import { Calendar } from "./pages/Calendar";
 import { Permissions } from "./pages/Permissions";
-import { ProductHistory } from "./pages/history/ProductHIstory";
+import { ProductDetails } from "./pages/ProductDetails";
 import { ConstructionSiteHistory } from "./pages/history/ConstructionSiteHistory";
 import { AccountDetails } from "./pages/accounts/AccountDetails";
 import { PendingImportDetails } from "./pages/imports/PendingImportDetails";
@@ -253,7 +253,7 @@ const App = () => (
               path="/product/:id"
               element={
                 <AuthGuard permission={PermissionName.VIEW_PRODUCT}>
-                  <ProductHistory />
+                  <ProductDetails />
                 </AuthGuard>
               }
             />

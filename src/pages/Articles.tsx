@@ -1,6 +1,5 @@
 import { CreateProductModal } from "@/components/modals/articles/CreateProductModal";
 import { FilterProductsModal } from "@/components/modals/articles/FilterProductsModal";
-import { ProductDetailsModal } from "@/components/modals/articles/ProductDetailsModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -9,13 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useArticles } from "@/hooks/articles/useArticles";
 import { useProductStore } from "@/store/productStore";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 import {
   Building2,
   ChevronLeft,
   ChevronRight,
   Eye,
   Filter,
-  ListCheckIcon,
   Loader2,
   Package,
   PackageMinus,
@@ -29,6 +29,12 @@ import {
 import { Link } from "react-router-dom";
 
 export const Products = () => {
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canCreateProduct = permissionSet.has(PermissionName.CREATE_PRODUCT);
+  const canViewProduct = permissionSet.has(PermissionName.VIEW_PRODUCT);
+  const canDeleteProduct = permissionSet.has(PermissionName.DELETE_PRODUCT);
+
   const {
     articles,
     total,
@@ -47,8 +53,6 @@ export const Products = () => {
     setShowCreateModal,
     showDeleteModal,
     setShowDeleteModal,
-    showDetailsModal,
-    setShowDetailsModal,
     filterModal,
     setFilterModal,
     handleConfirmDeleteArticle,
@@ -127,13 +131,15 @@ export const Products = () => {
             <Filter className="h-4 w-4" />
             Filtres avancés
           </Button>
-          <Button
-            onClick={() => setShowCreateModal(true)}
-            className="gap-2 h-10 shadow-sm"
-          >
-            <Plus className="h-4 w-4" />
-            Ajouter un produit
-          </Button>
+          {canCreateProduct && (
+            <Button
+              onClick={() => setShowCreateModal(true)}
+              className="gap-2 h-10 shadow-sm"
+            >
+              <Plus className="h-4 w-4" />
+              Ajouter un produit
+            </Button>
+          )}
         </div>
       </div>
 
@@ -328,43 +334,35 @@ export const Products = () => {
                   </td>
                   <td className="px-6 py-4 text-right align-middle">
                     <div className="flex items-center justify-end gap-2">
-                      <Link to={`/product/${article.id}`}>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                        >
-                          <span className="sr-only">Historique</span>
-                          <ListCheckIcon className="h-4 w-4" />
-                        </Button>
-                      </Link>
                       {/* View Button */}
-                      <Button
-                        onClick={() => {
-                          setSelectedArticle(article);
-                          setShowDetailsModal(true);
-                        }}
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                      >
-                        <span className="sr-only">Voir détails</span>
-                        <Eye className="h-4 w-4" />
-                      </Button>
+                      {canViewProduct && (
+                        <Link to={`/product/${article.id}`}>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                          >
+                            <span className="sr-only">Voir détails</span>
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        </Link>
+                      )}
 
                       {/* Delete Button */}
-                      <Button
-                        onClick={() => {
-                          setSelectedArticle(article);
-                          setShowDeleteModal(true);
-                        }}
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                      >
-                        <span className="sr-only">Supprimer</span>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {canDeleteProduct && (
+                        <Button
+                          onClick={() => {
+                            setSelectedArticle(article);
+                            setShowDeleteModal(true);
+                          }}
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        >
+                          <span className="sr-only">Supprimer</span>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -412,13 +410,6 @@ export const Products = () => {
       <CreateProductModal
         open={showCreateModal}
         onOpenChange={setShowCreateModal}
-      />
-
-      {/* Details/Update Product Modal */}
-      <ProductDetailsModal
-        open={showDetailsModal}
-        onOpenChange={() => setShowDetailsModal(false)}
-        article={selectedArticle ?? null}
       />
 
       {/* Filter Product Modal */}

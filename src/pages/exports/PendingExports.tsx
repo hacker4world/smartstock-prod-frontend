@@ -9,6 +9,8 @@ import {
   ExportEntity,
 } from "@/models/export.model";
 import { usePendingExports } from "@/hooks/pending-exports/usePendingExports";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 import {
   ArrowUpDown,
   Calendar,
@@ -32,6 +34,12 @@ import { FilterPendingExportsModal } from "@/components/modals/exports/FilterPen
 import { useNavigate } from "react-router-dom";
 
 export function PendingExports() {
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canCreateExport = permissionSet.has(PermissionName.CREATE_EXPORT);
+  const canViewExport = permissionSet.has(PermissionName.VIEW_EXPORT);
+  const canDeleteExport = permissionSet.has(PermissionName.DENY_EXPORT);
+
   const {
     exports,
     total,
@@ -104,13 +112,15 @@ export function PendingExports() {
             <Filter className="h-4 w-4" />
             Filtres avancés
           </Button>
-          <Button
-            className="gap-2 h-10 shadow-sm"
-            onClick={() => setShowCreateModal(true)}
-          >
-            <Plus className="h-4 w-4" />
-            Ajouter Sortie
-          </Button>
+          {canCreateExport && (
+            <Button
+              className="gap-2 h-10 shadow-sm"
+              onClick={() => setShowCreateModal(true)}
+            >
+              <Plus className="h-4 w-4" />
+              Ajouter Sortie
+            </Button>
+          )}
         </div>
       </div>
 
@@ -269,32 +279,36 @@ export function PendingExports() {
                   </td>
                   <td className="px-6 py-4 text-right align-middle">
                     <div className="flex items-center justify-end gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                        onClick={() => navigate(`/exports/pending/${exp.id}`)}
-                      >
-                        <span className="sr-only">Voir les détails</span>
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={deletingId === exp.id || isLoading}
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                        onClick={() => {
-                          setSelectedExport(exp);
-                          setShowDeleteModal(true);
-                        }}
-                      >
-                        <span className="sr-only">Supprimer</span>
-                        {deletingId === exp.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-4 w-4" />
-                        )}
-                      </Button>
+                      {canViewExport && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                          onClick={() => navigate(`/exports/pending/${exp.id}`)}
+                        >
+                          <span className="sr-only">Voir les détails</span>
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                      )}
+                      {canDeleteExport && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={deletingId === exp.id || isLoading}
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          onClick={() => {
+                            setSelectedExport(exp);
+                            setShowDeleteModal(true);
+                          }}
+                        >
+                          <span className="sr-only">Supprimer</span>
+                          {deletingId === exp.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>

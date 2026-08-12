@@ -99,7 +99,7 @@ export function useProductDetails(
     if (article) {
       form.reset({
         name: article.name,
-        minimumStock: String(article.currentStock),
+        minimumStock: String(article.minimumStock),
         warehouseId: String(article.warehouseId),
         unitId: String(article.unitId),
         categoryId: String(article.categoryId),

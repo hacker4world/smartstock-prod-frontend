@@ -31,6 +31,8 @@ import {
 import { findImportById } from "@/services/import-export.service";
 import { ImportResponse } from "@/models/import-export.dtos";
 import { base_url } from "@/services/axios.client";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 import {
   useConfirmedImportDetails,
   ConfirmedImportDetailsTab,
@@ -39,6 +41,11 @@ import {
 export function ConfirmedImportDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+
+  const permissions = useAuthStore((state) => state.permissions);
+  const canDeleteImport = permissions?.some(
+    (p) => p.name === PermissionName.DENY_IMPORT,
+  );
 
   // 1. State for data fetching
   const [importData, setImportData] = useState<ImportResponse | null>(null);
@@ -132,19 +139,21 @@ export function ConfirmedImportDetails() {
         </div>
 
         <div className="flex gap-2">
-          <Button
-            variant="destructive"
-            onClick={handleOpenDeleteModal}
-            disabled={isDeleting}
-            className="gap-2"
-          >
-            {isDeleting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Trash2 className="h-4 w-4" />
-            )}
-            Supprimer
-          </Button>
+          {canDeleteImport && (
+            <Button
+              variant="destructive"
+              onClick={handleOpenDeleteModal}
+              disabled={isDeleting}
+              className="gap-2"
+            >
+              {isDeleting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4" />
+              )}
+              Supprimer
+            </Button>
+          )}
         </div>
       </div>
 

@@ -46,10 +46,20 @@ import {
   EXPORT_TYPE_LABELS,
 } from "@/models/export.model";
 import { useExportDetails } from "@/hooks/pending-exports/useExportDetails";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 
 export function PendingExportDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+
+  const permissions = useAuthStore((state) => state.permissions);
+  const canConfirmExport = permissions?.some(
+    (p) => p.name === PermissionName.CONFIRM_EXPORT,
+  );
+  const canDeleteExport = permissions?.some(
+    (p) => p.name === PermissionName.DENY_EXPORT,
+  );
 
   // 1. State for data fetching
   const [exportData, setExportData] = useState<ExportEntity | null>(null);
@@ -154,31 +164,35 @@ export function PendingExportDetails() {
         </div>
 
         <div className="flex gap-2">
-          <Button
-            variant="destructive"
-            onClick={handleOpenDeleteModal}
-            disabled={isOperating}
-            className="gap-2"
-          >
-            {isDeleting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Trash2 className="h-4 w-4" />
-            )}
-            Supprimer la sortie
-          </Button>
-          <Button
-            onClick={handleOpenConfirmModal}
-            disabled={isOperating}
-            className="gap-2"
-          >
-            {isConfirming ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <CheckCircle className="h-4 w-4" />
-            )}
-            Confirmer la sortie
-          </Button>
+          {canDeleteExport && (
+            <Button
+              variant="destructive"
+              onClick={handleOpenDeleteModal}
+              disabled={isOperating}
+              className="gap-2"
+            >
+              {isDeleting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4" />
+              )}
+              Supprimer la sortie
+            </Button>
+          )}
+          {canConfirmExport && (
+            <Button
+              onClick={handleOpenConfirmModal}
+              disabled={isOperating}
+              className="gap-2"
+            >
+              {isConfirming ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CheckCircle className="h-4 w-4" />
+              )}
+              Confirmer la sortie
+            </Button>
+          )}
         </div>
       </div>
 

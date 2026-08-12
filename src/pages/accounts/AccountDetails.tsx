@@ -42,6 +42,8 @@ import { StatCard } from "@/components/dashboard/StatCard";
 import { Account, AccountActivity } from "@/models/Account.model";
 import { useUpdateVerifiedAccount } from "@/hooks/verified-accounts/updateVerifiedAccount.hook";
 import { useVerifiedAccountStore } from "@/store/verifiedAccountStore";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 import { getAccountActivity, getAccountById } from "@/services/account.service";
 import { cn } from "@/lib/utils";
 import { getAllRoles } from "@/services/role.service";
@@ -151,6 +153,10 @@ const InfoDisplayItem = ({
 export const AccountDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const permissions = useAuthStore((state) => state.permissions);
+  const canUpdateAccount = permissions?.some(
+    (p) => p.name === PermissionName.UPDATE_CONFIRMED_ACCOUNT,
+  );
   const [isEditMode, setIsEditMode] = useState(false);
   const [activity, setActivity] = useState<AccountActivity | null>(null);
   const [activityLoading, setActivityLoading] = useState(true);
@@ -524,19 +530,21 @@ export const AccountDetails = () => {
                   compte.
                 </p>
               </div>
-              <div className="flex items-center gap-3 px-3 py-2 rounded-lg border border-border bg-muted/30">
-                <Switch
-                  id="edit-mode"
-                  checked={isEditMode}
-                  onCheckedChange={setIsEditMode}
-                />
-                <Label
-                  htmlFor="edit-mode"
-                  className="text-sm font-medium cursor-pointer"
-                >
-                  {isEditMode ? "Désactiver l'édition" : "Activer l'édition"}
-                </Label>
-              </div>
+              {canUpdateAccount && (
+                <div className="flex items-center gap-3 px-3 py-2 rounded-lg border border-border bg-muted/30">
+                  <Switch
+                    id="edit-mode"
+                    checked={isEditMode}
+                    onCheckedChange={setIsEditMode}
+                  />
+                  <Label
+                    htmlFor="edit-mode"
+                    className="text-sm font-medium cursor-pointer"
+                  >
+                    {isEditMode ? "Désactiver l'édition" : "Activer l'édition"}
+                  </Label>
+                </div>
+              )}
             </div>
 
             {isEditMode ? (
