@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { usePendingImports } from "@/hooks/pending-imports/usePendingImports";
 import { ImportResponse } from "@/models/import-export.dtos";
 import { usePendingImportStore } from "@/store/pendingImportStore";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 import {
   Box,
   Calendar,
@@ -26,8 +28,15 @@ import {
   Plus,
   Eye,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 export function PendingImports() {
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canCreateImport = permissionSet.has(PermissionName.CREATE_IMPORT);
+  const canViewImport = permissionSet.has(PermissionName.VIEW_IMPORT);
+  const canDeleteImport = permissionSet.has(PermissionName.DELETE_IMPORT);
+
   const {
     imports,
     total,
@@ -61,6 +70,8 @@ export function PendingImports() {
 
   const totalPages = Math.ceil(total / pageSize);
   const hasImports = imports.length > 0;
+
+  const navigate = useNavigate();
 
   return (
     <DashboardLayout>
@@ -103,13 +114,15 @@ export function PendingImports() {
             <Filter className="h-4 w-4" />
             Filtres avancés
           </Button>
-          <Button
-            onClick={() => setShowCreateModal(true)}
-            className="gap-2 h-10 shadow-sm"
-          >
-            <Plus className="h-4 w-4" />
-            Ajouter Entrée
-          </Button>
+          {canCreateImport && (
+            <Button
+              onClick={() => setShowCreateModal(true)}
+              className="gap-2 h-10 shadow-sm"
+            >
+              <Plus className="h-4 w-4" />
+              Ajouter Entrée
+            </Button>
+          )}
         </div>
       </div>
 
@@ -256,36 +269,39 @@ export function PendingImports() {
                   </td>
                   <td className="px-6 py-4 text-right align-middle">
                     <div className="flex items-center justify-end gap-2">
-                      <Button
-                        onClick={() => {
-                          setSelectedImportForDetails(imp);
-                          setShowDetailsModal(true);
-                        }}
-                        variant="ghost"
-                        size="sm"
-                        disabled={isLoading}
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                      >
-                        <span className="sr-only">Voir les détails</span>
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        onClick={() => {
-                          setSelectedImport(imp);
-                          setShowDeleteModal(true);
-                        }}
-                        variant="ghost"
-                        size="sm"
-                        disabled={deletingId === imp.id || isLoading}
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                      >
-                        <span className="sr-only">Supprimer</span>
-                        {deletingId === imp.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-4 w-4" />
-                        )}
-                      </Button>
+                      {canViewImport && (
+                        <Button
+                          onClick={() => {
+                            navigate(`/imports/pending/${imp.id}`);
+                          }}
+                          variant="ghost"
+                          size="sm"
+                          disabled={isLoading}
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                        >
+                          <span className="sr-only">Voir les détails</span>
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                      )}
+                      {canDeleteImport && (
+                        <Button
+                          onClick={() => {
+                            setSelectedImport(imp);
+                            setShowDeleteModal(true);
+                          }}
+                          variant="ghost"
+                          size="sm"
+                          disabled={deletingId === imp.id || isLoading}
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        >
+                          <span className="sr-only">Supprimer</span>
+                          {deletingId === imp.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -344,18 +360,6 @@ export function PendingImports() {
         open={showCreateModal}
         onOpenChange={() => setShowCreateModal(false)}
       />
-
-      {/* Import Details Modal */}
-      {selectedImportForDetails && (
-        <ImportDetailsModal
-          open={showDetailsModal}
-          onOpenChange={(open) => {
-            setShowDetailsModal(open);
-            if (!open) setSelectedImportForDetails(undefined);
-          }}
-          importData={selectedImportForDetails}
-        />
-      )}
 
       {/* ── NEW: Filter Pending Imports Modal ────── */}
       <FilterPendingImportsModal

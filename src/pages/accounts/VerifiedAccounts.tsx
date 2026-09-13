@@ -1,12 +1,13 @@
 import { StatCard } from "@/components/dashboard/StatCard";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { FilterVerifiedAccountsModal } from "@/components/modals/verified-accounts/FilterVerifiedAccountsModal";
-import { VerifiedAccountDetailsModal } from "@/components/modals/verified-accounts/VerifiedAccountDetailsModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useVerifiedAccounts } from "@/hooks/verified-accounts/useVerifiedAccounts";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 import { Account, AccountRole } from "@/models/Account.model";
 import { useVerifiedAccountStore } from "@/store/verifiedAccountStore";
 import {
@@ -24,14 +25,7 @@ import {
   UserRoundPen,
   Warehouse,
 } from "lucide-react";
-
-const roleLabels: Record<AccountRole, string> = {
-  [AccountRole.ADMIN]: "Administrateur",
-  [AccountRole.ADMIN1]: "Administrateur 1",
-  [AccountRole.ADMIN2]: "Administrateur 2",
-  [AccountRole.PRODUCT_KEEPER]: "Magasinier",
-  [AccountRole.CONSTRUCTION_SITE_MANAGER]: "Responsable Chantier",
-};
+import { useNavigate } from "react-router-dom";
 
 export const VerifiedAccounts = () => {
   const {
@@ -61,6 +55,13 @@ export const VerifiedAccounts = () => {
     statsLoading,
   } = useVerifiedAccounts();
 
+  const navigate = useNavigate();
+
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canViewAccount = permissionSet.has(PermissionName.VIEW_CONFIRMED_ACCOUNT);
+  const canDeleteAccount = permissionSet.has(PermissionName.DELETE_CONFIRMED_ACCOUNT);
+
   const totalPages = Math.ceil(total / pageSize);
   const hasAccounts = accounts.length > 0;
   return (
@@ -77,28 +78,28 @@ export const VerifiedAccounts = () => {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
-        <StatCard
-          title="Administrateurs"
-          value={statsLoading ? "…" : (stats?.admins ?? 0).toString()}
-          icon={ShieldCheck}
-          delay={0}
-        />
-        <StatCard
-          title="Magasiniers"
-          value={statsLoading ? "…" : (stats?.productKeepers ?? 0).toString()}
-          icon={Warehouse}
-          delay={0}
-        />
-        <StatCard
-          title="Responsables"
-          value={
-            statsLoading
-              ? "…"
-              : (stats?.constructionSiteManagers ?? 0).toString()
-          }
-          icon={HardHat}
-          delay={0}
-        />
+        {statsLoading ? (
+          <div className="col-span-full flex items-center justify-center py-4">
+            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            <span className="ml-2 text-sm text-muted-foreground">
+              Chargement des statistiques...
+            </span>
+          </div>
+        ) : stats && Object.keys(stats.roles).length > 0 ? (
+          Object.entries(stats.roles).map(([roleName, count]) => (
+            <StatCard
+              key={roleName}
+              title={roleName}
+              value={String(count)}
+              icon={ShieldCheck}
+              delay={0}
+            />
+          ))
+        ) : !statsLoading ? (
+          <div className="col-span-full text-center py-4 text-sm text-muted-foreground">
+            Aucune statistique disponible
+          </div>
+        ) : null}
       </div>
 
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center justify-between">
@@ -255,39 +256,44 @@ export const VerifiedAccounts = () => {
                   </td>
                   <td className="px-6 py-4 align-middle">
                     <span className="text-foreground/80">
-                      {roleLabels[account.role] ?? account.role}
+                      {account.role?.name ?? "-"}
                     </span>
                   </td>
 
                   <td className="px-6 py-4 text-right align-middle">
                     <div className="flex items-center justify-end gap-2">
                       {/* View Button */}
-                      <Button
-                        onClick={() => {
-                          setSelectedAccount(account);
-                          setShowDetailsModal(true);
-                        }}
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                      >
-                        <span className="sr-only">Voir détails</span>
-                        <Eye className="h-4 w-4" />
-                      </Button>
+                      {canViewAccount && (
+                        <Button
+                          onClick={() => {
+                            navigate(
+                              `/account-management/confirmed/${account.id}`,
+                            );
+                          }}
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                        >
+                          <span className="sr-only">Voir détails</span>
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                      )}
 
                       {/* Delete Button */}
-                      <Button
-                        onClick={() => {
-                          setSelectedAccount(account);
-                          setShowDeleteModal(true);
-                        }}
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                      >
-                        <span className="sr-only">Supprimer</span>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {canDeleteAccount && (
+                        <Button
+                          onClick={() => {
+                            setSelectedAccount(account);
+                            setShowDeleteModal(true);
+                          }}
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        >
+                          <span className="sr-only">Supprimer</span>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -339,12 +345,6 @@ export const VerifiedAccounts = () => {
           handleConfirmDeleteAccount();
         }}
         open={showDeleteModal}
-      />
-
-      <VerifiedAccountDetailsModal
-        open={showDetailsModal}
-        account={selectedAccount}
-        onOpenChange={() => setShowDetailsModal(false)}
       />
 
       <FilterVerifiedAccountsModal

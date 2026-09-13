@@ -21,6 +21,7 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 export function Manufacturers() {
   const {
@@ -53,6 +54,8 @@ export function Manufacturers() {
 
   const totalPages = Math.ceil(total / pageSize);
   const hasManufacturers = manufacturers.length > 0;
+
+  const navigate = useNavigate();
 
   return (
     <DashboardLayout>
@@ -228,8 +231,7 @@ export function Manufacturers() {
                       {/* View Button */}
                       <Button
                         onClick={() => {
-                          setSelectedManufacturer(manufacturer);
-                          setShowDetailsModal(true);
+                          navigate(`/manufacturers/${manufacturer.id}`);
                         }}
                         variant="ghost"
                         size="sm"
@@ -301,12 +303,7 @@ export function Manufacturers() {
         onOpenChange={setShowCreateModal}
       />
 
-      {/* Details/Update Manufacturer Modal */}
-      <ManufacturerDetailsModal
-        open={showDetailsModal}
-        onOpenChange={() => setShowDetailsModal(false)}
-        manufacturer={selectedManufacturer ?? null}
-      />
+      
 
       {/* Filter Manufacturer Modal */}
       <FilterManufacturersModal

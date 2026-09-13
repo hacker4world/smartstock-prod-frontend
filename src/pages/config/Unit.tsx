@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { useUnits } from "@/hooks/units/useUnits";
 import { UnitModel } from "@/models/Unit.model";
 import { Eye, Loader2, Plus, Ruler, Search, Trash2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 export function Units() {
   const {
@@ -32,6 +33,8 @@ export function Units() {
   } = useUnits();
 
   const hasUnits = units.length > 0;
+
+  const navigate = useNavigate();
 
   return (
     <DashboardLayout>
@@ -170,10 +173,7 @@ export function Units() {
                     <div className="flex items-center justify-end gap-2">
                       {/* View Button */}
                       <Button
-                        onClick={() => {
-                          setSelectedUnit(unit);
-                          setShowDetailsModal(true);
-                        }}
+                        onClick={() => navigate(`/config/units/${unit.id}`)}
                         variant="ghost"
                         size="sm"
                         className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
@@ -208,13 +208,6 @@ export function Units() {
       <CreateUnitModal
         open={showCreateModal}
         onOpenChange={setShowCreateModal}
-      />
-
-      {/* Details/Update Unit Modal */}
-      <UnitDetailsModal
-        open={showDetailsModal}
-        onOpenChange={() => setShowDetailsModal(false)}
-        unit={selectedUnit ?? null}
       />
 
       {/* Confirm Delete Modal */}

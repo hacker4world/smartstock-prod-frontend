@@ -1,0 +1,350 @@
+import { useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { StatusBanner } from "@/components/reusables/status-banner";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
+import {
+  Loader2,
+  Trash2,
+  Package,
+  FileText,
+  Info,
+  Calendar,
+  Factory,
+  User,
+  MessageSquare,
+  FileDown,
+  ExternalLink,
+  ArrowLeft,
+} from "lucide-react";
+import { findImportById } from "@/services/import-export.service";
+import { ImportResponse } from "@/models/import-export.dtos";
+import { base_url } from "@/services/axios.client";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
+import {
+  useConfirmedImportDetails,
+  ConfirmedImportDetailsTab,
+} from "@/hooks/confirmed-imports/useConfirmedImportDetails";
+
+export function ConfirmedImportDetails() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+
+  const permissions = useAuthStore((state) => state.permissions);
+  const canDeleteImport = permissions?.some(
+    (p) => p.name === PermissionName.DENY_IMPORT,
+  );
+
+  // 1. State for data fetching
+  const [importData, setImportData] = useState<ImportResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  // 2. ALL hooks must be called unconditionally at the top level
+  const {
+    activeTab,
+    setActiveTab,
+    isDeleting,
+    error,
+    showDeleteModal,
+    setShowDeleteModal,
+    handleOpenDeleteModal,
+    handleConfirmDelete,
+  } = useConfirmedImportDetails(Number(id), () =>
+    navigate("/imports/confirmed"),
+  );
+
+  useEffect(() => {
+    async function loadImport() {
+      try {
+        setIsLoading(true);
+        const response = await findImportById(Number(id));
+        setImportData(response.data);
+      } catch (err: any) {
+        setFetchError(
+          err.response?.data?.message ||
+            "Erreur lors du chargement de l'entrée",
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    loadImport();
+  }, [id]);
+
+  const getFileName = (filePath: string | null): string | null => {
+    if (!filePath) return null;
+    const parts = filePath.split("/");
+    return parts[parts.length - 1] || null;
+  };
+
+  // 3. Handle Loading/Error states inside the JSX return, NOT via early return
+  if (isLoading) {
+    return (
+      <DashboardLayout>
+        <div className="flex flex-col items-center justify-center h-[60vh] gap-4">
+          <Loader2 className="h-10 w-10 animate-spin text-primary" />
+          <p className="text-muted-foreground">Chargement des détails...</p>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (!importData || fetchError) {
+    return (
+      <DashboardLayout>
+        <div className="flex flex-col items-center justify-center h-[60vh] gap-4">
+          {fetchError && (
+            <StatusBanner
+              variant="danger"
+              title="Erreur"
+              description={fetchError}
+            />
+          )}
+          <Button onClick={() => navigate("/imports/confirmed")}>
+            Retourner à la liste
+          </Button>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  return (
+    <DashboardLayout>
+      <div className="mb-6 flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate("/imports/confirmed")}
+            className="gap-2"
+          >
+            <ArrowLeft className="h-4 w-4" /> Retour
+          </Button>
+          <h1 className="text-2xl font-bold tracking-tight">
+            Détails de l'entrée confirmée — #{importData.id}
+          </h1>
+        </div>
+
+        <div className="flex gap-2">
+          {canDeleteImport && (
+            <Button
+              variant="destructive"
+              onClick={handleOpenDeleteModal}
+              disabled={isDeleting}
+              className="gap-2"
+            >
+              {isDeleting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4" />
+              )}
+              Supprimer
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {error && (
+        <StatusBanner
+          variant="danger"
+          title="Erreur"
+          description={error}
+          className="mb-6"
+        />
+      )}
+
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as ConfirmedImportDetailsTab)}
+        className="w-full"
+      >
+        <TabsList className="grid w-full max-w-md grid-cols-2">
+          <TabsTrigger value="basic" className="gap-2">
+            <Info className="h-4 w-4" /> Informations & Produits
+          </TabsTrigger>
+          <TabsTrigger value="documents" className="gap-2">
+            <FileText className="h-4 w-4" /> Documents
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="basic" className="mt-6 space-y-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 rounded-xl border border-border p-6 bg-card shadow-sm">
+            <div className="space-y-2">
+              <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
+                <Calendar className="h-4 w-4" /> Date
+              </label>
+              <Input
+                type="date"
+                value={importData.date}
+                readOnly
+                disabled
+                className="bg-muted/50"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
+                <User className="h-4 w-4" /> Fournisseur
+              </label>
+              <Input
+                value={importData.supplier?.name ?? "—"}
+                readOnly
+                disabled
+                className="bg-muted/50"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
+                <Factory className="h-4 w-4" /> Fabricant
+              </label>
+              <Input
+                value={importData.manufacturer?.name ?? "—"}
+                readOnly
+                disabled
+                className="bg-muted/50"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
+                <MessageSquare className="h-4 w-4" /> Observation
+              </label>
+              <Input
+                value={importData.observation || "—"}
+                readOnly
+                disabled
+                className="bg-muted/50"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+            <div className="p-4 border-b border-border bg-muted/30 flex items-center gap-2 font-semibold">
+              <Package className="h-4 w-4 text-primary" />
+              Produits importés
+            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Produit</TableHead>
+                  <TableHead className="text-right">Quantité</TableHead>
+                  <TableHead className="text-right">
+                    Prix Unitaire (DA)
+                  </TableHead>
+                  <TableHead className="text-right">Total (DA)</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {importData.importItems.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={4}
+                      className="text-center py-8 text-muted-foreground"
+                    >
+                      Aucun produit associé
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  importData.importItems.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell className="font-medium">
+                        {item.product?.name ?? "—"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {item.enteredStock}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {item.unitPrice}
+                      </TableCell>
+                      <TableCell className="text-right font-semibold">
+                        {(item.enteredStock * item.unitPrice).toLocaleString()}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="documents" className="mt-6 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-4 rounded-xl border border-border bg-card space-y-3">
+              <label className="text-sm font-medium flex items-center gap-2">
+                <FileText className="h-4 w-4 text-primary" /> Bon de commande
+              </label>
+              {importData.bonDeCommande ? (
+                <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
+                  <div className="flex items-center gap-3 truncate">
+                    <FileDown className="h-5 w-5 shrink-0" />
+                    <span className="text-sm truncate">
+                      {getFileName(importData.bonDeCommande)}
+                    </span>
+                  </div>
+                  <a
+                    href={`${base_url}/uploads/${importData.bonDeCommande}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-primary hover:underline flex items-center gap-1 text-sm"
+                  >
+                    <ExternalLink className="h-4 w-4" /> Voir
+                  </a>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground italic">
+                  Aucun fichier joint
+                </p>
+              )}
+            </div>
+            <div className="p-4 rounded-xl border border-border bg-card space-y-3">
+              <label className="text-sm font-medium flex items-center gap-2">
+                <FileText className="h-4 w-4 text-primary" /> Bon de livraison
+              </label>
+              {importData.bonDeLivraison ? (
+                <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
+                  <div className="flex items-center gap-3 truncate">
+                    <FileDown className="h-5 w-5 shrink-0" />
+                    <span className="text-sm truncate">
+                      {getFileName(importData.bonDeLivraison)}
+                    </span>
+                  </div>
+                  <a
+                    href={`${base_url}/uploads/${importData.bonDeLivraison}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-primary hover:underline flex items-center gap-1 text-sm"
+                  >
+                    <ExternalLink className="h-4 w-4" /> Voir
+                  </a>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground italic">
+                  Aucun fichier joint
+                </p>
+              )}
+            </div>
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      <ConfirmDeleteModal
+        title="Supprimer l'entrée"
+        description={`Voulez-vous vraiment supprimer l'entrée #${importData.id} ? Cette action est irréversible.`}
+        onOpenChange={setShowDeleteModal}
+        onConfirm={handleConfirmDelete}
+        open={showDeleteModal}
+      />
+    </DashboardLayout>
+  );
+}

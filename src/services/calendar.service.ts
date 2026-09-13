@@ -36,3 +36,26 @@ export async function fetchSiteCalendarMonth(params: {
   });
   return data;
 }
+
+export interface SiteCalendarParams {
+  month: number; // 1-12
+  year: number;
+  constructionSiteId: number;
+}
+
+// The raw API response shape
+export interface SiteCalendarResponse {
+  success: boolean;
+  message: string;
+  data: {
+    exports: any[];
+    requests: any[];
+    returns: any[];
+  };
+}
+
+export const fetchSiteCalendar = (
+  params: SiteCalendarParams,
+): Promise<SiteCalendarResponse> => {
+  return apiClient.post("/calendar/site", params).then((res) => res.data);
+};

@@ -25,9 +25,8 @@ import {
 } from "lucide-react";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { Badge } from "@/components/ui/badge";
-import { ExportDetailsModal } from "@/components/modals/exports/ExportDetailsModal";
 import { FilterConfirmedExportsModal } from "@/components/modals/exports/FilterConfirmedExportsModal";
-import { ConfirmedExportDetailsModal } from "@/components/modals/exports/ConfirmedExportDetailsModal";
+import { useNavigate } from "react-router-dom";
 
 export function ConfirmedExports() {
   const {
@@ -60,6 +59,8 @@ export function ConfirmedExports() {
 
   const totalPages = Math.ceil(total / pageSize);
   const hasExports = exports.length > 0;
+
+  const navigate = useNavigate();
 
   return (
     <DashboardLayout>
@@ -261,10 +262,7 @@ export function ConfirmedExports() {
                         variant="ghost"
                         size="sm"
                         className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                        onClick={() => {
-                          setSelectedExportForDetails(exp);
-                          setShowDetailsModal(true);
-                        }}
+                        onClick={() => navigate(`/exports/confirmed/${exp.id}`)}
                       >
                         <span className="sr-only">Voir les détails</span>
                         <Eye className="h-4 w-4" />
@@ -339,14 +337,6 @@ export function ConfirmedExports() {
         }}
         open={showDeleteModal}
       />
-
-      {selectedExportForDetails && (
-        <ConfirmedExportDetailsModal
-          open={showDetailsModal}
-          onOpenChange={setShowDetailsModal}
-          exportData={selectedExportForDetails}
-        />
-      )}
 
       <FilterConfirmedExportsModal
         open={showFilterModal}

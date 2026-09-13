@@ -1,5 +1,4 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { ConfirmedImportDetailsModal } from "@/components/modals/imports/ConfirmedImportDetailsModal";
 import { FilterConfirmedImportsModal } from "@/components/modals/imports/FilterConfirmedImportsModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { StatusBanner } from "@/components/reusables/status-banner";
@@ -8,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { useConfirmedImports } from "@/hooks/confirmed-imports/useConfirmedImports";
 import { ImportResponse } from "@/models/import-export.dtos";
 import { useConfirmedImportStore } from "@/store/confirmedImportsStore";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 import {
   Box,
   Calendar,
@@ -24,8 +25,14 @@ import {
   Filter,
   Eye,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 export function ConfirmedImports() {
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canViewImport = permissionSet.has(PermissionName.VIEW_IMPORT);
+  const canDeleteImport = permissionSet.has(PermissionName.DENY_IMPORT);
+
   const {
     imports,
     total,
@@ -46,10 +53,6 @@ export function ConfirmedImports() {
     handleConfirmDeleteImport,
     handleLoadNextPage,
     deletingId,
-    showDetailsModal,
-    setShowDetailsModal,
-    selectedImportForDetails,
-    setSelectedImportForDetails,
     showFilterModal,
     setShowFilterModal,
     clearFilters,
@@ -57,6 +60,8 @@ export function ConfirmedImports() {
 
   const totalPages = Math.ceil(total / pageSize);
   const hasImports = imports.length > 0;
+
+  const navigate = useNavigate();
 
   return (
     <DashboardLayout>
@@ -257,36 +262,39 @@ export function ConfirmedImports() {
                   </td>
                   <td className="px-6 py-4 text-right align-middle">
                     <div className="flex items-center justify-end gap-2">
-                      <Button
-                        onClick={() => {
-                          setSelectedImportForDetails(imp);
-                          setShowDetailsModal(true);
-                        }}
-                        variant="ghost"
-                        size="sm"
-                        disabled={isLoading}
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                      >
-                        <span className="sr-only">Voir les détails</span>
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        onClick={() => {
-                          setSelectedImport(imp);
-                          setShowDeleteModal(true);
-                        }}
-                        variant="ghost"
-                        size="sm"
-                        disabled={deletingId === imp.id || isLoading}
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                      >
-                        <span className="sr-only">Supprimer</span>
-                        {deletingId === imp.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-4 w-4" />
-                        )}
-                      </Button>
+                      {canViewImport && (
+                        <Button
+                          onClick={() => {
+                            navigate(`/imports/confirmed/${imp.id}`);
+                          }}
+                          variant="ghost"
+                          size="sm"
+                          disabled={isLoading}
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                        >
+                          <span className="sr-only">Voir les détails</span>
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                      )}
+                      {canDeleteImport && (
+                        <Button
+                          onClick={() => {
+                            setSelectedImport(imp);
+                            setShowDeleteModal(true);
+                          }}
+                          variant="ghost"
+                          size="sm"
+                          disabled={deletingId === imp.id || isLoading}
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        >
+                          <span className="sr-only">Supprimer</span>
+                          {deletingId === imp.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -340,18 +348,6 @@ export function ConfirmedImports() {
         }}
         open={showDeleteModal}
       />
-
-      {/* Confirmed Import Details Modal */}
-      {selectedImportForDetails && (
-        <ConfirmedImportDetailsModal
-          open={showDetailsModal}
-          onOpenChange={(open) => {
-            setShowDetailsModal(open);
-            if (!open) setSelectedImportForDetails(undefined);
-          }}
-          importData={selectedImportForDetails}
-        />
-      )}
 
       {/* Filter Confirmed Imports Modal */}
       <FilterConfirmedImportsModal

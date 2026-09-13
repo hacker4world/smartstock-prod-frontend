@@ -54,78 +54,48 @@ import {
   getSiteReturns,
   getSiteRequests,
 } from "@/services/construction-site.service";
-import { fetchSiteCalendarMonth } from "@/services/calendar.service";
-import type { CalendarMonthData } from "@/models/calendar.model";
+import { fetchSiteCalendar } from "@/services/calendar.service";
 import { toast } from "sonner";
 
 // ── Calendar types & helpers ───────────────────────
-type EventType = "import" | "export" | "request" | "retour" | "event";
+type EventType = "export" | "request" | "retour";
 
 interface CalendarEvent {
   id: string;
   title: string;
   date: Date;
   type: EventType;
-  details?: string;
 }
 
-function mapApiDataToEvents(data: any): CalendarEvent[] {
+function mapApiDataToEvents(data: {
+  exports: any[];
+  requests: any[];
+  returns: any[];
+}): CalendarEvent[] {
   const events: CalendarEvent[] = [];
 
-  // The site calendar endpoint doesn't return imports or custom events,
-  // but we keep optional chaining for safety.
-  data.imports?.forEach((imp: any) => {
-    events.push({
-      id: `import-${imp.id}`,
-      title: `Entrée #${imp.id}`,
-      date: parseISO(imp.date),
-      type: "import",
-      details: imp.supplier
-        ? `${imp.supplier.name}${imp.importItems.length > 0 ? ` · ${imp.importItems.length} article(s)` : ""}`
-        : undefined,
-    });
-  });
-  data.exports?.forEach((exp: any) => {
+  data.exports?.forEach((exp) => {
     events.push({
       id: `export-${exp.id}`,
-      title: `Sortie #${exp.id}`,
+      title: `Export #${exp.id}`,
       date: parseISO(exp.date),
       type: "export",
-      details:
-        exp.exportType === "external"
-          ? (exp.clientName ?? "Client externe")
-          : exp.warehouse
-            ? `Dépôt: ${exp.warehouse.name}`
-            : exp.constructionSite
-              ? `Chantier: ${exp.constructionSite.name}`
-              : undefined,
     });
   });
-  data.requests?.forEach((req: any) => {
+  data.requests?.forEach((req) => {
     events.push({
       id: `request-${req.id}`,
       title: `Demande #${req.id}`,
       date: parseISO(req.date),
       type: "request",
-      details: req.constructionSite?.name ?? "",
     });
   });
-  data.returns?.forEach((ret: any) => {
+  data.returns?.forEach((ret) => {
     events.push({
       id: `retour-${ret.id}`,
       title: `Retour #${ret.id}`,
       date: parseISO(ret.date),
       type: "retour",
-      details: ret.constructionSite?.name ?? "",
-    });
-  });
-  data.events?.forEach((ev: any) => {
-    events.push({
-      id: `event-${ev.id}`,
-      title: ev.name,
-      date: parseISO(ev.date),
-      type: "event",
-      details: ev.description,
     });
   });
 
@@ -134,23 +104,17 @@ function mapApiDataToEvents(data: any): CalendarEvent[] {
 
 const EventBadge = ({ type, title }: { type: EventType; title: string }) => {
   const styles = {
-    import:
-      "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800",
     export:
       "bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800",
     request:
       "bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-900/30 dark:text-purple-400 dark:border-purple-800",
     retour:
       "bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800",
-    event:
-      "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800",
   };
   const icons = {
-    import: <LogIn className="h-2.5 w-2.5 mr-1" />,
     export: <LogOut className="h-2.5 w-2.5 mr-1" />,
     request: <Clock className="h-2.5 w-2.5 mr-1" />,
     retour: <MapPin className="h-2.5 w-2.5 mr-1" />,
-    event: <CalendarPlus className="h-2.5 w-2.5 mr-1" />,
   };
   return (
     <div
@@ -204,8 +168,8 @@ export function ConstructionSiteHistory() {
     setExportsLoading(true);
     try {
       const response = await getSiteExports(siteId, page, exportsPageSize);
-      setExports(response.items);
-      setExportsTotal(response.total);
+      setExports(response.data.items);
+      setExportsTotal(response.data.total);
     } catch (err: any) {
       toast.error("Erreur lors du chargement des sorties", {
         description: err?.message,
@@ -220,8 +184,8 @@ export function ConstructionSiteHistory() {
     setRequestsLoading(true);
     try {
       const response = await getSiteRequests(siteId, page, requestsPageSize);
-      setRequests(response.items);
-      setRequestsTotal(response.total);
+      setRequests(response.data.items);
+      setRequestsTotal(response.data.total);
     } catch (err: any) {
       toast.error("Erreur lors du chargement des demandes", {
         description: err?.message,
@@ -236,8 +200,8 @@ export function ConstructionSiteHistory() {
     setReturnsLoading(true);
     try {
       const response = await getSiteReturns(siteId, page, returnsPageSize);
-      setReturns(response.items);
-      setReturnsTotal(response.total);
+      setReturns(response.data.items);
+      setReturnsTotal(response.data.total);
     } catch (err: any) {
       toast.error("Erreur lors du chargement des retours", {
         description: err?.message,
@@ -250,10 +214,11 @@ export function ConstructionSiteHistory() {
   const fetchCalendarEvents = useCallback(async () => {
     const month = calendarCurrentDate.getMonth() + 1;
     const year = calendarCurrentDate.getFullYear();
+
     setCalendarLoading(true);
     setCalendarError(null);
     try {
-      const response = await fetchSiteCalendarMonth({
+      const response = await fetchSiteCalendar({
         month,
         year,
         constructionSiteId: siteId,
@@ -713,7 +678,7 @@ export function ConstructionSiteHistory() {
               <div className="hidden sm:flex gap-3 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-orange-500"></span>{" "}
-                  Sortie
+                  Export
                 </span>
                 <span className="flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-purple-500"></span>{" "}

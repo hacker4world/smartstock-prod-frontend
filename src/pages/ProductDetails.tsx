@@ -1,10 +1,21 @@
-// src/pages/ProductHistory.tsx
-import { useState, useEffect, useMemo, useCallback } from "react";
-import { useParams } from "react-router-dom";
+// src/pages/ProductDetails.tsx
+import { useState, useEffect, useMemo, useCallback, ReactNode } from "react";
+import { useParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import {
   Table,
   TableBody,
@@ -22,35 +33,15 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import {
-  AlertCircle,
-  ArrowDown,
-  Filter,
-  Layers,
-  Truck,
-  Warehouse,
-  Package,
-  Loader2,
-  Calendar as CalendarIcon,
-  ChevronLeft,
-  ChevronRight,
-  LogIn,
-  LogOut,
-  Clock,
-  MapPin,
-  CalendarPlus,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
-import {
-  format,
-  addMonths,
-  subMonths,
-  startOfMonth,
-  endOfMonth,
-  eachDayOfInterval,
-  isToday,
-  parseISO,
-} from "date-fns";
-import { fr } from "date-fns/locale";
+  CustomSelect,
+  IconSelectOption,
+} from "@/components/reusables/CustomSelect";
+import { StatusBanner } from "@/components/reusables/status-banner";
+import { ArticleModel, productToArticleModel } from "@/models/Product.model";
+import { PermissionName } from "@/models/permissions.enum";
+import { useAuthStore } from "@/store/authStore";
+import { productClient } from "@/services/product.service";
+import { useProductDetails } from "@/hooks/articles/useProductDetails";
 import { findFilteredImports } from "@/services/import-export.service";
 import { findFilteredExports } from "@/services/export.service";
 import { findFilteredRequests } from "@/services/request.service";
@@ -63,11 +54,57 @@ import type {
 } from "@/models/request.model";
 import type { ReturnEntity, PaginatedReturns } from "@/models/return.model";
 import type { CalendarMonthData } from "@/models/calendar.model";
+import { Control, FieldPath, FieldValues } from "react-hook-form";
+import { cn } from "@/lib/utils";
+import {
+  format,
+  addMonths,
+  subMonths,
+  startOfMonth,
+  endOfMonth,
+  eachDayOfInterval,
+  isToday,
+  parseISO,
+} from "date-fns";
+import { fr } from "date-fns/locale";
 import { toast } from "sonner";
+import {
+  AlertCircle,
+  ArrowDown,
+  ArrowLeft,
+  BarChart3,
+  Building2,
+  Coins,
+  Filter,
+  IdCard,
+  Layers,
+  Loader2,
+  Package,
+  Phone,
+  Ruler,
+  Tag,
+  Truck,
+  User,
+  UserRoundPen,
+  Warehouse,
+  Calendar as CalendarIcon,
+  ChevronLeft,
+  ChevronRight,
+  LogIn,
+  LogOut,
+  Clock,
+  MapPin,
+  CalendarPlus,
+} from "lucide-react";
+
+type PageTab = "analytics" | "details";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Analytics tab types & helpers (moved from ProductHistory)
+// ─────────────────────────────────────────────────────────────────────────────
 
 type TabValue = "entrees" | "sorties" | "demandes" | "retours" | "calendar";
 
-// --- Calendar types and helpers (same as Calendar page) ---
 type EventType = "import" | "export" | "request" | "retour" | "event";
 
 interface CalendarEvent {
@@ -158,9 +195,212 @@ const EventBadge = ({ type, title }: { type: EventType; title: string }) => {
   );
 };
 
-export function ProductHistory() {
-  const { id } = useParams<{ id: string }>();
-  const productId = Number(id);
+// ─────────────────────────────────────────────────────────────────────────────
+// Product details tab helpers (moved from ProductDetailsModal)
+// ─────────────────────────────────────────────────────────────────────────────
+
+type UseProductDetailsReturn = ReturnType<typeof useProductDetails>;
+
+function ReadOnlyField({
+  icon,
+  label,
+  value,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string | number;
+}) {
+  return (
+    <div className="space-y-2">
+      <Label className="flex items-center gap-2">
+        {icon}
+        {label}
+      </Label>
+      <Input value={value} disabled className="bg-muted/50" />
+    </div>
+  );
+}
+
+function EditableInputField<T extends FieldValues>({
+  control,
+  name,
+  icon,
+  label,
+  isEditMode,
+  isLoading,
+  readOnlyValue,
+  type,
+  placeholder,
+}: {
+  control: Control<T>;
+  name: FieldPath<T>;
+  icon: ReactNode;
+  label: string;
+  isEditMode: boolean;
+  isLoading: boolean;
+  readOnlyValue: string | number;
+  type?: string;
+  placeholder?: string;
+}) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={name} className="flex items-center gap-2">
+        {icon}
+        {label}
+      </Label>
+      {isEditMode ? (
+        <FormField
+          control={control}
+          name={name}
+          render={({ field }) => (
+            <FormItem>
+              <FormControl>
+                <Input
+                  id={name}
+                  type={type}
+                  placeholder={placeholder}
+                  disabled={isLoading}
+                  {...field}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      ) : (
+        <Input
+          id={name}
+          value={readOnlyValue}
+          disabled
+          className="bg-muted/50"
+        />
+      )}
+    </div>
+  );
+}
+
+function EditableSelectField<T extends FieldValues>({
+  control,
+  name,
+  icon,
+  label,
+  isEditMode,
+  isLoading,
+  readOnlyValue,
+  options,
+  loadingOptions,
+  optionsError,
+  placeholderLoading,
+  placeholderDefault,
+  searchable,
+  onSearch,
+}: {
+  control: Control<T>;
+  name: FieldPath<T>;
+  icon: ReactNode;
+  label: string;
+  isEditMode: boolean;
+  isLoading: boolean;
+  readOnlyValue: string;
+  options: IconSelectOption[];
+  loadingOptions: boolean;
+  optionsError: string | null;
+  placeholderLoading: string;
+  placeholderDefault: string;
+  searchable: boolean;
+  onSearch?: (query: string) => Promise<void>;
+}) {
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>
+            {icon}
+            {label}
+          </FormLabel>
+          {isEditMode ? (
+            <>
+              <FormControl>
+                <CustomSelect
+                  options={options}
+                  value={field.value ? Number(field.value) : ""}
+                  onValueChange={(val) => field.onChange(String(val))}
+                  onSearch={onSearch}
+                  placeholder={
+                    loadingOptions ? placeholderLoading : placeholderDefault
+                  }
+                  searchable={searchable}
+                  disabled={isLoading || loadingOptions}
+                />
+              </FormControl>
+              {optionsError && (
+                <p className="text-sm text-destructive">{optionsError}</p>
+              )}
+              <FormMessage />
+            </>
+          ) : (
+            <Input value={readOnlyValue} disabled className="bg-muted/50" />
+          )}
+        </FormItem>
+      )}
+    />
+  );
+}
+
+function EditModeToggle({
+  isEditMode,
+  isLoading,
+  onToggle,
+}: {
+  isEditMode: boolean;
+  isLoading: boolean;
+  onToggle: (checked: boolean) => void;
+}) {
+  return (
+    <div
+      className={cn(
+        "rounded-lg px-4 py-3 flex items-center justify-between border transition-colors",
+        isEditMode
+          ? "bg-primary/5 border-primary/20"
+          : "bg-muted/50 border-border",
+      )}
+    >
+      <div className="flex items-center gap-3">
+        <Switch
+          id="edit-mode"
+          checked={isEditMode}
+          onCheckedChange={onToggle}
+          disabled={isLoading}
+          className="data-[state=checked]:bg-primary"
+        />
+        <Label
+          htmlFor="edit-mode"
+          className="text-sm font-medium cursor-pointer"
+        >
+          Mode édition
+        </Label>
+      </div>
+      <span
+        className={cn(
+          "text-xs font-medium px-2.5 py-1 rounded-md transition-colors",
+          isEditMode
+            ? "bg-primary/20 text-primary"
+            : "bg-secondary text-secondary-foreground",
+        )}
+      >
+        {isEditMode ? "Modification activée" : "Lecture seule"}
+      </span>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Analytics tab (moved from ProductHistory)
+// ─────────────────────────────────────────────────────────────────────────────
+
+function AnalyticsTab({ productId }: { productId: number }) {
   const [activeTab, setActiveTab] = useState<TabValue>("entrees");
 
   // ── Entrées ───────────────────────────────────────
@@ -392,35 +632,9 @@ export function ProductHistory() {
   const weekDays = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
   return (
-    <DashboardLayout>
-      {/* ── Header ──────────────────────────────────────── */}
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
-            Historique du produit
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Mouvements du produit{" "}
-            <span className="font-medium">#{productId}</span>
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            className="gap-2 border-border h-10 shadow-sm"
-          >
-            <Filter className="h-4 w-4" />
-            Filtres avancés
-          </Button>
-          <Button variant="outline" className="gap-2 h-10 shadow-sm">
-            <ArrowDown className="h-4 w-4" />
-            Exporter historique
-          </Button>
-        </div>
-      </div>
-
+    <div className="space-y-6">
       {/* ── Stats Cards ─────────────────────────────────── */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Entrées"
           value={String(importsTotal)}
@@ -978,6 +1192,408 @@ export function ProductHistory() {
                 </div>
               )}
           </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Product details tab (moved from ProductDetailsModal)
+// ─────────────────────────────────────────────────────────────────────────────
+
+function ProductDetailsTab({
+  article,
+  isEditMode,
+  isLoading,
+  error,
+  hook,
+}: {
+  article: ArticleModel | null;
+  isEditMode: boolean;
+  isLoading: boolean;
+  error: string | null;
+  hook: UseProductDetailsReturn;
+}) {
+  const {
+    form,
+    unitOptions,
+    warehouseOptions,
+    categoryOptions,
+    loadingUnits,
+    loadingWarehouses,
+    loadingCategories,
+    unitsError,
+    warehousesError,
+    categoriesError,
+    handleCategorySearch,
+    onSubmit,
+  } = hook;
+
+  return (
+    <div className="space-y-6">
+      {/* ── Product data (editable / read-only) ─────────── */}
+      <div className="rounded-xl border border-border bg-card shadow-sm p-6">
+        <h3 className="text-base font-semibold text-foreground flex items-center gap-2 mb-6">
+          <Package className="h-4 w-4 text-primary" />
+          Informations du produit
+        </h3>
+
+        <Form {...form}>
+          <form
+            id="update-product-form"
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="space-y-6"
+          >
+            {/* Global error banner */}
+            {error && (
+              <StatusBanner
+                variant="danger"
+                title="Erreur de modification du produit"
+                description={error}
+              />
+            )}
+
+            {/* Editable fields */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <EditableInputField
+                control={form.control}
+                name="name"
+                icon={<Package className="h-3.5 w-3.5 text-muted-foreground" />}
+                label="Nom :"
+                isEditMode={isEditMode}
+                isLoading={isLoading}
+                readOnlyValue={article?.name || ""}
+                placeholder="Entrez le nom du produit"
+              />
+
+              <EditableInputField
+                control={form.control}
+                name="minimumStock"
+                icon={<Package className="h-3.5 w-3.5 text-muted-foreground" />}
+                label="Stock minimum :"
+                isEditMode={isEditMode}
+                isLoading={isLoading}
+                readOnlyValue={article?.minimumStock ?? ""}
+                type="number"
+                placeholder="0"
+              />
+
+              <EditableSelectField
+                control={form.control}
+                name="categoryId"
+                icon={<Tag className="h-3.5 w-3.5 text-muted-foreground" />}
+                label="Catégorie :"
+                isEditMode={isEditMode}
+                isLoading={isLoading}
+                readOnlyValue={article?.categoryName || ""}
+                options={categoryOptions}
+                loadingOptions={loadingCategories}
+                optionsError={categoriesError}
+                placeholderLoading="Chargement des catégories..."
+                placeholderDefault="Sélectionner une catégorie"
+                searchable
+                onSearch={handleCategorySearch}
+              />
+
+              <EditableSelectField
+                control={form.control}
+                name="unitId"
+                icon={<Ruler className="h-3.5 w-3.5 text-muted-foreground" />}
+                label="Unité :"
+                isEditMode={isEditMode}
+                isLoading={isLoading}
+                readOnlyValue={article?.unitName || ""}
+                options={unitOptions}
+                loadingOptions={loadingUnits}
+                optionsError={unitsError}
+                placeholderLoading="Chargement des unités..."
+                placeholderDefault="Sélectionner une unité"
+                searchable={false}
+              />
+            </div>
+
+            {/* Read-only fields */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <ReadOnlyField
+                icon={<Coins className="h-3.5 w-3.5 text-muted-foreground" />}
+                label="Prix moyen :"
+                value={
+                  article?.averagePrice != null
+                    ? `${Number(article.averagePrice).toFixed(2)} DT`
+                    : ""
+                }
+              />
+
+              <ReadOnlyField
+                icon={<Package className="h-3.5 w-3.5 text-muted-foreground" />}
+                label="Stock total :"
+                value={article?.currentStock ?? ""}
+              />
+            </div>
+
+            {/* Warehouse (full width) */}
+            <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
+              <EditableSelectField
+                control={form.control}
+                name="warehouseId"
+                icon={<Building2 className="h-3.5 w-3.5 text-muted-foreground" />}
+                label="Dépôt :"
+                isEditMode={isEditMode}
+                isLoading={isLoading}
+                readOnlyValue={article?.warehouseName || ""}
+                options={warehouseOptions}
+                loadingOptions={loadingWarehouses}
+                optionsError={warehousesError}
+                placeholderLoading="Chargement des dépôts..."
+                placeholderDefault="Sélectionner un dépôt"
+                searchable={false}
+              />
+            </div>
+
+            {/* Save button (only in edit mode) */}
+            {isEditMode && (
+              <div className="flex items-center gap-3 pt-2">
+                <Button
+                  type="submit"
+                  disabled={isLoading}
+                  className="gap-2"
+                >
+                  {isLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <UserRoundPen className="h-4 w-4" />
+                  )}
+                  Modifier le produit
+                </Button>
+              </div>
+            )}
+          </form>
+        </Form>
+      </div>
+
+
+      {/* ── Suppliers ─────────────────────────────────── */}
+      <div className="rounded-xl border border-border bg-card shadow-sm p-6">
+        <h3 className="text-base font-semibold text-foreground flex items-center gap-2 mb-4">
+          <Truck className="h-4 w-4 text-primary" />
+          Fournisseurs du produit
+        </h3>
+
+        {article?.suppliers && article.suppliers.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {article.suppliers.map((supplier) => (
+              <div
+                key={supplier.id}
+                className="flex items-start gap-3 rounded-lg border p-4 bg-card hover:bg-accent/50 transition-colors"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                  <User className="h-4 w-4 text-primary" />
+                </div>
+                <div className="flex-1 space-y-1.5">
+                  <p className="text-sm font-medium leading-none">
+                    {supplier.name}
+                  </p>
+                  <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <Phone className="h-3.5 w-3.5" />
+                    {supplier.contact}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-10 text-center">
+            <Truck className="h-8 w-8 text-muted-foreground/50 mb-2" />
+            <p className="text-sm text-muted-foreground">
+              Aucun fournisseur associé à ce produit.
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Main page
+// ─────────────────────────────────────────────────────────────────────────────
+
+export function ProductDetails() {
+  const { id } = useParams<{ id: string }>();
+  const productId = Number(id);
+  const navigate = useNavigate();
+
+  const permissions = useAuthStore((state) => state.permissions);
+  const canUpdateProduct = permissions?.some(
+    (p) => p.name === PermissionName.UPDATE_PRODUCT,
+  );
+
+  // ── Product data ─────────────────────────────────────
+  const [article, setArticle] = useState<ArticleModel | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // ── Page tab ─────────────────────────────────────────
+  const [pageTab, setPageTab] = useState<PageTab>("analytics");
+
+  // ── Edit mode ────────────────────────────────────────
+  const [isEditMode, setIsEditMode] = useState(false);
+
+  // ── Fetch product ────────────────────────────────────
+  const fetchProduct = useCallback(async () => {
+    if (!productId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await productClient.getById(productId);
+      setArticle(productToArticleModel(response.data.data));
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Erreur lors du chargement du produit";
+      setError(message);
+      toast.error("Impossible de charger le produit", {
+        description: message,
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [productId]);
+
+  // ── Update form hook ─────────────────────────────────
+  const hook = useProductDetails(article, () => {
+    // On success: refetch product and exit edit mode
+    fetchProduct();
+    setIsEditMode(false);
+  });
+
+  const { isLoading: updateLoading } = hook;
+
+  useEffect(() => {
+    fetchProduct();
+  }, [fetchProduct]);
+
+  const handleEditToggle = (checked: boolean) => {
+    setIsEditMode(checked);
+    hook.setError?.(null);
+  };
+
+  // ── Loading state ────────────────────────────────────
+  if (loading) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <div className="flex flex-col items-center gap-3">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">
+              Chargement du produit...
+            </p>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  // ── Error state ──────────────────────────────────────
+  if (error || !article) {
+    return (
+      <DashboardLayout>
+        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+          <Package className="h-12 w-12 text-muted-foreground/40" />
+          <div className="text-center">
+            <h2 className="text-xl font-semibold text-foreground mb-1">
+              Produit introuvable
+            </h2>
+            <p className="text-sm text-muted-foreground mb-4">
+              {error ?? "Ce produit n'existe pas ou a été supprimé."}
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => navigate("/products")}
+              className="gap-2"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Retour à la liste
+            </Button>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  return (
+    <DashboardLayout>
+      {/* ── Back button ─────────────────────────────────── */}
+      <div className="mb-6 flex items-center justify-between">
+        <Button
+          variant="ghost"
+          onClick={() => navigate("/products")}
+          className="gap-2 text-muted-foreground hover:text-foreground -ml-3"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Retour aux produits
+        </Button>
+      </div>
+
+      {/* ── Header ──────────────────────────────────────── */}
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-4">
+          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
+            <Package className="h-7 w-7" />
+          </div>
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">
+              {article.name}
+            </h1>
+            <p className="text-muted-foreground mt-1">
+              Détails et historique du produit{" "}
+              <span className="font-medium">#{article.id}</span>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Page Tabs: Analytics / Product Details ─────── */}
+      <Tabs
+        value={pageTab}
+        onValueChange={(v) => setPageTab(v as PageTab)}
+        className="w-full"
+      >
+        <TabsList className="grid w-full max-w-md grid-cols-2">
+          <TabsTrigger value="analytics" className="gap-2">
+            <BarChart3 className="h-4 w-4" />
+            Analytics
+          </TabsTrigger>
+          <TabsTrigger value="details" className="gap-2">
+            <IdCard className="h-4 w-4" />
+            Détails du produit
+          </TabsTrigger>
+        </TabsList>
+
+        {/* ── Analytics tab ─────────────────────────────── */}
+        <TabsContent value="analytics" className="mt-6">
+          <AnalyticsTab productId={productId} />
+        </TabsContent>
+
+        {/* ── Product Details tab ───────────────────────── */}
+        <TabsContent value="details" className="mt-6 space-y-6">
+          {canUpdateProduct && (
+            <EditModeToggle
+              isEditMode={isEditMode}
+              isLoading={updateLoading}
+              onToggle={handleEditToggle}
+            />
+          )}
+
+          <ProductDetailsTab
+            article={article}
+            isEditMode={isEditMode}
+            isLoading={updateLoading}
+            error={hook.error}
+            hook={hook}
+          />
         </TabsContent>
       </Tabs>
     </DashboardLayout>

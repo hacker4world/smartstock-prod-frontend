@@ -284,7 +284,6 @@ export function useFilterPendingExportsModal(
         page: 1,
         pageSize: 50,
         filters: {
-          role: AccountRole.PRODUCT_KEEPER,
           ...(searchQuery?.trim() ? { username: searchQuery.trim() } : {}),
         },
       });

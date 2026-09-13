@@ -8,7 +8,7 @@ interface DashboardLayoutProps {
 }
 
 export function DashboardLayout({ children }: DashboardLayoutProps) {
-
+  // Establish WebSocket connection for real-time notifications
   useWebSocketNotification();
 
   return (
@@ -16,9 +16,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
       <DashboardSidebar />
       <div className="pl-72 transition-all duration-300">
         <DashboardHeader />
-        <main className="p-6">
-          {children}
-        </main>
+        <main className="p-6">{children}</main>
       </div>
     </div>
   );

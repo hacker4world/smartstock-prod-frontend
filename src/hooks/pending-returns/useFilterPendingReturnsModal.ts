@@ -144,7 +144,6 @@ export function useFilterPendingReturnsModal(
         page: 1,
         pageSize: 50,
         filters: {
-          role: AccountRole.PRODUCT_KEEPER,
           ...(search?.trim() ? { username: search.trim() } : {}),
         },
       });

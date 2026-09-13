@@ -1,6 +1,6 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { updateAccount } from "@/services/account.service";
 import { useVerifiedAccountStore } from "@/store/verifiedAccountStore";
 import { toast } from "sonner";
@@ -21,7 +21,7 @@ interface UseUpdateVerifiedAccountReturn {
 }
 
 export function useUpdateVerifiedAccount(
-  account: Account,
+  account: Account | null,
   onSuccess: () => void,
 ): UseUpdateVerifiedAccountReturn {
   const [isLoading, setIsLoading] = useState(false);
@@ -33,53 +33,56 @@ export function useUpdateVerifiedAccount(
       firstname: account?.firstname ?? "",
       lastname: account?.lastname ?? "",
       username: account?.username ?? "",
-      role: account?.role ?? undefined,
+      roleId: account?.role?.id ?? null, // <-- changed
     },
   });
 
-  const onSubmit = async (data: UpdateVerifiedAccountFormData) => {
-    setIsLoading(true);
-    setError(null);
+  const onSubmit = useCallback(
+    async (data: UpdateVerifiedAccountFormData) => {
+      setIsLoading(true);
+      setError(null);
 
-    try {
-      const response = await updateAccount(
-        account.id,
-        data as UpdateAccountDto,
-      );
-      useVerifiedAccountStore
-        .getState()
-        .updateAccount(account.id, response.data);
-      toast("Compte modifié avec succès");
-      form.reset();
-      onSuccess();
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setError(apiMessage || "Erreur lors de la modification du compte");
+      try {
+        const response = await updateAccount(
+          account!.id,
+          data as UpdateAccountDto,
+        );
+        useVerifiedAccountStore
+          .getState()
+          .updateAccount(account!.id, response.data);
+        toast("Compte modifié avec succès");
+        form.reset();
+        onSuccess();
+      } catch (err: unknown) {
+        if (axios.isAxiosError(err)) {
+          if (err.response) {
+            const apiMessage = (err.response.data as { message?: string })
+              ?.message;
+            setError(apiMessage || "Erreur lors de la modification du compte");
+          } else {
+            setError(
+              "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
+            );
+          }
         } else {
-          setError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
+          setError("Erreur lors de la modification du compte");
         }
-      } else {
-        setError("Erreur lors de la modification du compte");
+      } finally {
+        setIsLoading(false);
       }
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    },
+    [account, onSuccess, form],
+  );
 
-  const reset = () => {
+  const reset = useCallback(() => {
     form.reset({
       firstname: account?.firstname ?? "",
       lastname: account?.lastname ?? "",
       username: account?.username ?? "",
-      role: account?.role ?? undefined,
+      roleId: account?.role?.id ?? null,
     });
     setError(null);
-  };
+  }, [account, form]);
 
   return {
     form,

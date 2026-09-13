@@ -82,38 +82,49 @@ export async function deleteConstructionSite(
   return response.data;
 }
 
-export async function getSiteExports(
-  siteId: number,
-  page = 1,
-  pageSize = 10,
-): Promise<any> {
-  const { data } = await apiClient.get<SuccessResponse<PaginatedAccounts>>(
-    `/construction-sites/${siteId}/exports`,
-    { params: { page, pageSize } },
-  );
-  return data;
+export interface PaginatedResponse<T> {
+  success: boolean;
+  message: string;
+  data: {
+    items: T[];
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 }
 
-export async function getSiteReturns(
+export const getSiteExports = (
   siteId: number,
-  page = 1,
-  pageSize = 10,
-): Promise<any> {
-  const { data } = await apiClient.get<SuccessResponse<PaginatedAccounts>>(
-    `/construction-sites/${siteId}/returns`,
-    { params: { page, pageSize } },
-  );
-  return data;
-}
+  page: number,
+  pageSize: number,
+): Promise<PaginatedResponse<any>> => {
+  return apiClient
+    .get(`/construction-sites/${siteId}/exports`, {
+      params: { page, pageSize },
+    })
+    .then((res) => res.data);
+};
 
-export async function getSiteRequests(
+export const getSiteReturns = (
   siteId: number,
-  page = 1,
-  pageSize = 10,
-): Promise<any> {
-  const { data } = await apiClient.get<SuccessResponse<PaginatedAccounts>>(
-    `/construction-sites/${siteId}/requests`,
-    { params: { page, pageSize } },
-  );
-  return data;
-}
+  page: number,
+  pageSize: number,
+): Promise<PaginatedResponse<any>> => {
+  return apiClient
+    .get(`/construction-sites/${siteId}/returns`, {
+      params: { page, pageSize },
+    })
+    .then((res) => res.data);
+};
+
+export const getSiteRequests = (
+  siteId: number,
+  page: number,
+  pageSize: number,
+): Promise<PaginatedResponse<any>> => {
+  return apiClient
+    .get(`/construction-sites/${siteId}/requests`, {
+      params: { page, pageSize },
+    })
+    .then((res) => res.data);
+};

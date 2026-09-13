@@ -27,7 +27,7 @@ interface UseExportDetailsReturn {
 }
 
 export function useExportDetails(
-  exportData: ExportEntity,
+  exportData: ExportEntity | null,
   onClose: () => void,
 ): UseExportDetailsReturn {
   const [activeTab, setActiveTab] = useState<ExportDetailsTab>("basic");
@@ -56,6 +56,7 @@ export function useExportDetails(
   }, []);
 
   const handleConfirm = useCallback(async () => {
+    if (!exportData) return;
     setIsConfirming(true);
     setError(null);
 
@@ -65,7 +66,7 @@ export function useExportDetails(
       // Remove the export from the pending list
       usePendingExportStore.getState().removeExport(exportData.id);
 
-      // ── NEW: Subtract exited stock from each product in the product store ──
+      // ── Subtract exited stock from each product in the product store ──
       const productStore = useProductStore.getState();
       for (const item of exportData.exportItems) {
         const existingArticle = productStore.articles.find(
@@ -97,9 +98,10 @@ export function useExportDetails(
     } finally {
       setIsConfirming(false);
     }
-  }, [exportData.id, exportData.exportItems, onClose]); // ← ADD exportData.exportItems to deps
+  }, [exportData, onClose]);
 
   const handleDelete = useCallback(async () => {
+    if (!exportData) return;
     setIsDeleting(true);
     setError(null);
 
@@ -125,7 +127,7 @@ export function useExportDetails(
     } finally {
       setIsDeleting(false);
     }
-  }, [exportData.id, onClose]);
+  }, [exportData, onClose]);
 
   const handleConfirmDelete = useCallback(async () => {
     await handleDelete();

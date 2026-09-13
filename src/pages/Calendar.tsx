@@ -38,6 +38,7 @@ import { fetchGlobalCalendarMonth } from "@/services/calendar.service";
 import type { CalendarMonthData } from "@/models/calendar.model";
 import { toast } from "sonner";
 import { createCustomEvent } from "@/services/event.service";
+import { useNavigate } from "react-router-dom";
 
 // --- Types ---
 type EventType = "import" | "export" | "request" | "retour" | "event";
@@ -48,6 +49,7 @@ interface CalendarEvent {
   date: Date;
   type: EventType;
   details?: string;
+  confirmed?: boolean; // <-- NEW
 }
 
 // --- Helper to map API data to CalendarEvent (now includes custom events) ---
@@ -60,6 +62,7 @@ function mapApiDataToEvents(data: CalendarMonthData): CalendarEvent[] {
       title: `Entrée #${imp.id}`,
       date: parseISO(imp.date),
       type: "import",
+      confirmed: imp.confirmed, // <-- NEW
       details: imp.supplier
         ? `${imp.supplier.name}${imp.importItems.length > 0 ? ` · ${imp.importItems.length} article(s)` : ""}`
         : undefined,
@@ -72,6 +75,7 @@ function mapApiDataToEvents(data: CalendarMonthData): CalendarEvent[] {
       title: `Sortie #${exp.id}`,
       date: parseISO(exp.date),
       type: "export",
+      confirmed: exp.confirmed, // <-- NEW
       details:
         exp.exportType === "external"
           ? (exp.clientName ?? "Client externe")
@@ -89,6 +93,7 @@ function mapApiDataToEvents(data: CalendarMonthData): CalendarEvent[] {
       title: `Demande #${req.id}`,
       date: parseISO(req.date),
       type: "request",
+      confirmed: req.confirmed, // <-- NEW
       details: req.constructionSite?.name ?? "",
     });
   });
@@ -99,11 +104,11 @@ function mapApiDataToEvents(data: CalendarMonthData): CalendarEvent[] {
       title: `Retour #${ret.id}`,
       date: parseISO(ret.date),
       type: "retour",
+      confirmed: ret.confirmed, // <-- NEW
       details: ret.constructionSite?.name ?? "",
     });
   });
 
-  // Map custom events (if any)
   data.events?.forEach((ev) => {
     events.push({
       id: `event-${ev.id}`,
@@ -111,14 +116,22 @@ function mapApiDataToEvents(data: CalendarMonthData): CalendarEvent[] {
       date: parseISO(ev.date),
       type: "event",
       details: ev.description,
+      // no confirmed for custom events
     });
   });
 
   return events;
 }
 
-// --- EventBadge component (with new "event" style) ---
-const EventBadge = ({ type, title }: { type: EventType; title: string }) => {
+const EventBadge = ({
+  type,
+  title,
+  onClick,
+}: {
+  type: EventType;
+  title: string;
+  onClick?: () => void;
+}) => {
   const styles = {
     import:
       "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800",
@@ -140,12 +153,29 @@ const EventBadge = ({ type, title }: { type: EventType; title: string }) => {
     event: <CalendarPlus className="h-2.5 w-2.5 mr-1" />,
   };
 
+  const isClickable = onClick != null;
+
   return (
     <div
+      onClick={onClick}
       className={cn(
         "flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded border truncate w-full mb-1",
         styles[type],
+        isClickable &&
+          "cursor-pointer hover:brightness-95 hover:shadow-sm transition-all",
       )}
+      role={isClickable ? "button" : undefined}
+      tabIndex={isClickable ? 0 : undefined}
+      onKeyDown={
+        isClickable
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
     >
       {icons[type]}
       {title}
@@ -289,6 +319,8 @@ export const Calendar = () => {
 
   const handlePrevMonth = () => setCurrentDate(subMonths(currentDate, 1));
   const handleNextMonth = () => setCurrentDate(addMonths(currentDate, 1));
+
+  const navigate = useNavigate();
   const handleToday = () => setCurrentDate(new Date());
 
   // Generate Grid Days
@@ -317,6 +349,39 @@ export const Calendar = () => {
 
     return [...paddedDays, ...monthDays];
   }, [currentDate]);
+
+  const handleEventClick = useCallback(
+    (event: CalendarEvent) => {
+      // Custom events are not clickable
+      if (event.type === "event") return;
+
+      // Extract numeric ID from the composite id (e.g., "import-42" → "42")
+      const numericId = event.id.replace(/^\w+-/, "");
+
+      const isConfirmed = event.confirmed ?? false;
+
+      const routeMap: Record<string, string> = {
+        import: isConfirmed
+          ? `/imports/confirmed/${numericId}`
+          : `/imports/pending/${numericId}`,
+        export: isConfirmed
+          ? `/exports/confirmed/${numericId}`
+          : `/exports/pending/${numericId}`,
+        request: isConfirmed
+          ? `/article-requests/confirmed-requests/details/${numericId}`
+          : `/article-requests/pending-requests/${numericId}`,
+        retour: isConfirmed
+          ? `/article-returns/confirmed-returns/${numericId}`
+          : `/article-returns/pending-returns/${numericId}`,
+      };
+
+      const path = routeMap[event.type];
+      if (path) {
+        navigate(path);
+      }
+    },
+    [navigate],
+  );
 
   // Group events by date string for O(1) lookup
   const eventsByDate = useMemo(() => {
@@ -474,6 +539,11 @@ export const Calendar = () => {
                         key={event.id}
                         type={event.type}
                         title={event.title}
+                        onClick={
+                          event.type !== "event"
+                            ? () => handleEventClick(event)
+                            : undefined
+                        }
                       />
                     ))}
                     {dayEvents.length > 3 && (

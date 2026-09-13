@@ -57,3 +57,12 @@ export async function turnRequestIntoExport(
   );
   return data;
 }
+
+export async function findRequestById(
+  id: number,
+): Promise<SuccessResponse<ProductRequestEntity>> {
+  const { data } = await apiClient.get<SuccessResponse<ProductRequestEntity>>(
+    `${BASE_PATH}/${id}`,
+  );
+  return data;
+}

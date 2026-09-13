@@ -29,8 +29,26 @@ import { PendingReturns } from "./pages/returns/PendingReturns";
 import { ConfirmedReturns } from "./pages/returns/ConfirmedReturns";
 import { Calendar } from "./pages/Calendar";
 import { Permissions } from "./pages/Permissions";
-import { ProductHistory } from "./pages/history/ProductHIstory";
+import { ProductDetails } from "./pages/ProductDetails";
 import { ConstructionSiteHistory } from "./pages/history/ConstructionSiteHistory";
+import { AccountDetails } from "./pages/accounts/AccountDetails";
+import { PendingImportDetails } from "./pages/imports/PendingImportDetails";
+import { ConfirmedImportDetails } from "./pages/imports/ConfirmedImportDetails";
+import { PendingExportDetails } from "./pages/exports/PendingExportDetails";
+import { ConfirmedExportDetails } from "./pages/exports/ConfirmedExportDetails";
+import { PendingRequestDetails } from "./pages/requests/PendingRequestDetails";
+import { ConfirmedRequestDetails } from "./pages/requests/ConfirmedRequestDetails";
+import { PendingReturnDetails } from "./pages/returns/PendingReturnDetails";
+import { ConfirmedReturnDetails } from "./pages/returns/ConfirmedReturnDetails";
+import { SupplierDetails } from "./pages/SupplierDetails";
+import { ManufacturerDetails } from "./pages/ManufacturerDetails";
+import { UnitDetails } from "./pages/config/UnitDetails";
+import { WarehouseDetails } from "./pages/config/WarehouseDetails";
+import { FamilyDetails } from "./pages/classement/FamilyDetails";
+import { SubfamilyDetails } from "./pages/classement/SubfamilyDetails";
+import { CategoryDetails } from "./pages/classement/CategoryDetails";
+import { AuthGuard } from "./components/guards/AuthGuard";
+import { PermissionName } from "./models/permissions.enum";
 
 const queryClient = new QueryClient();
 
@@ -42,52 +60,379 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <Routes>
+            {/* ── Public routes (no guard) ── */}
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
-            <Route path="/" element={<Index />} />
+
+            {/* ── Dashboard (auth only, no specific permission) ── */}
+            <Route
+              path="/"
+              element={
+                <AuthGuard>
+                  <Index />
+                </AuthGuard>
+              }
+            />
+
+            {/* ── Account management ── */}
             <Route
               path="/account-management/confirmed"
-              element={<VerifiedAccounts />}
+              element={
+                <AuthGuard
+                  permission={PermissionName.ACCESS_CONFIRMED_ACCOUNTS_PAGE}
+                >
+                  <VerifiedAccounts />
+                </AuthGuard>
+              }
             />
             <Route
               path="/account-management/pending"
-              element={<PendingAccounts />}
+              element={
+                <AuthGuard
+                  permission={PermissionName.ACCESS_PENDING_ACCOUNTS_PAGE}
+                >
+                  <PendingAccounts />
+                </AuthGuard>
+              }
             />
-            <Route path="/products" element={<Products />} />
-            <Route path="/suppliers" element={<Suppliers />} />
-            <Route path="/manufacturers" element={<Manufacturers />} />
-            <Route path="/config/warehouses" element={<Warehouses />} />
-            <Route path="/config/units" element={<Units />} />
-            <Route path="/classement/families" element={<Families />} />
-            <Route path="/classement/subfamilies" element={<Subfamilies />} />
-            <Route path="/classement/categories" element={<Categories />} />
-            <Route path="/sites" element={<Sites />} />
-            <Route path="/imports/pending" element={<PendingImports />} />
-            <Route path="/imports/confirmed" element={<ConfirmedImports />} />
-            <Route path="/exports/pending" element={<PendingExports />} />
-            <Route path="/exports/confirmed" element={<ConfirmedExports />} />
             <Route
-              path="/article-requests/pending-requests"
-              element={<PendingRequests />}
+              path="/account-management/confirmed/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_CONFIRMED_ACCOUNT}>
+                  <AccountDetails />
+                </AuthGuard>
+              }
             />
 
+            {/* ── Imports ── */}
             <Route
-              path="/article-requests/confirmed-requests"
-              element={<ConfirmedRequests />}
+              path="/imports/pending"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_IMPORTS_PAGE}>
+                  <PendingImports />
+                </AuthGuard>
+              }
             />
             <Route
+              path="/imports/confirmed"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_IMPORTS_PAGE}>
+                  <ConfirmedImports />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/imports/pending/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_IMPORT}>
+                  <PendingImportDetails />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/imports/confirmed/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_IMPORT}>
+                  <ConfirmedImportDetails />
+                </AuthGuard>
+              }
+            />
+
+            {/* ── Exports ── */}
+            <Route
+              path="/exports/pending"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_EXPORTS_PAGE}>
+                  <PendingExports />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/exports/confirmed"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_EXPORTS_PAGE}>
+                  <ConfirmedExports />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/exports/pending/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_EXPORT}>
+                  <PendingExportDetails />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/exports/confirmed/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_EXPORT}>
+                  <ConfirmedExportDetails />
+                </AuthGuard>
+              }
+            />
+
+            {/* ── Article Requests ── */}
+            <Route
+              path="/article-requests/pending-requests"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_REQUESTS_PAGE}>
+                  <PendingRequests />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/article-requests/confirmed-requests"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_REQUESTS_PAGE}>
+                  <ConfirmedRequests />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/article-requests/pending-requests/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_REQUEST}>
+                  <PendingRequestDetails />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/article-requests/confirmed-requests/details/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_REQUEST}>
+                  <ConfirmedRequestDetails />
+                </AuthGuard>
+              }
+            />
+
+            {/* ── Article Returns ── */}
+            <Route
               path="/article-returns/pending-returns"
-              element={<PendingReturns />}
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_RETURNS_PAGE}>
+                  <PendingReturns />
+                </AuthGuard>
+              }
             />
             <Route
               path="/article-returns/confirmed-returns"
-              element={<ConfirmedReturns />}
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_RETURNS_PAGE}>
+                  <ConfirmedReturns />
+                </AuthGuard>
+              }
             />
-            <Route path="/notifications" element={<Notifications />} />
-            <Route path="/calendar" element={<Calendar />} />
-            <Route path="/permissions" element={<Permissions />} />
-            <Route path="/product/:id" element={<ProductHistory />} />
-            <Route path="/construction-site/:id" element={<ConstructionSiteHistory />} />
+            <Route
+              path="/article-returns/pending-returns/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_RETURN}>
+                  <PendingReturnDetails />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/article-returns/confirmed-returns/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_RETURN}>
+                  <ConfirmedReturnDetails />
+                </AuthGuard>
+              }
+            />
+
+            {/* ── Products ── */}
+            <Route
+              path="/products"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_PRODUCTS_PAGE}>
+                  <Products />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/product/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_PRODUCT}>
+                  <ProductDetails />
+                </AuthGuard>
+              }
+            />
+
+            {/* ── Suppliers ── */}
+            <Route
+              path="/suppliers"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_SUPPLIERS_PAGE}>
+                  <Suppliers />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/suppliers/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_SUPPLIER}>
+                  <SupplierDetails />
+                </AuthGuard>
+              }
+            />
+
+            {/* ── Manufacturers ── */}
+            <Route
+              path="/manufacturers"
+              element={
+                <AuthGuard
+                  permission={PermissionName.ACCESS_MANUFACTURERS_PAGE}
+                >
+                  <Manufacturers />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/manufacturers/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_MANUFACTURER}>
+                  <ManufacturerDetails />
+                </AuthGuard>
+              }
+            />
+
+            {/* ── Configuration (Warehouses & Units) ── */}
+            <Route
+              path="/config/warehouses"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_WAREHOUSES_PAGE}>
+                  <Warehouses />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/config/warehouses/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_WAREHOUSE}>
+                  <WarehouseDetails />
+                </AuthGuard>
+              }
+            />
+            {/* NOTE: Units don't have a dedicated ACCESS_* permission in the enum.
+                You may want to add one, or reuse an existing one like WAREHOUSES */}
+            <Route
+              path="/config/units"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_UNITS_PAGE}>
+                  <Units />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/config/units/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_UNIT}>
+                  <UnitDetails />
+                </AuthGuard>
+              }
+            />
+
+            {/* ── Classification ── */}
+            <Route
+              path="/classement/families"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_FAMILIES_PAGE}>
+                  <Families />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/classement/families/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_FAMILY}>
+                  <FamilyDetails />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/classement/subfamilies"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_SUBFAMILIES_PAGE}>
+                  <Subfamilies />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/classement/subfamilies/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_SUBFAMILY}>
+                  <SubfamilyDetails />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/classement/categories"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_CATEGORIES_PAGE}>
+                  <Categories />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/classement/categories/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_CATEGORY}>
+                  <CategoryDetails />
+                </AuthGuard>
+              }
+            />
+
+            {/* ── Sites ── */}
+            <Route
+              path="/sites"
+              element={
+                <AuthGuard
+                  permission={PermissionName.ACCESS_CONSTRUCTION_SITES_PAGE}
+                >
+                  <Sites />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/construction-site/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_CONSTRUCTION_SITE}>
+                  <ConstructionSiteHistory />
+                </AuthGuard>
+              }
+            />
+
+            {/* ── Calendar ── */}
+            <Route
+              path="/calendar"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_CALENDAR_PAGE}>
+                  <Calendar />
+                </AuthGuard>
+              }
+            />
+
+            {/* ── Notifications (auth only, no specific page permission) ── */}
+            <Route
+              path="/notifications"
+              element={
+                <AuthGuard
+                  permission={PermissionName.ACCESS_NOTIFICATIONS_PAGE}
+                >
+                  <Notifications />
+                </AuthGuard>
+              }
+            />
+
+            {/* ── Permissions (auth only, likely admin-only) ── */}
+            <Route
+              path="/permissions"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_ROLES_PAGE}>
+                  <Permissions />
+                </AuthGuard>
+              }
+            />
           </Routes>
         </BrowserRouter>
       </TooltipProvider>

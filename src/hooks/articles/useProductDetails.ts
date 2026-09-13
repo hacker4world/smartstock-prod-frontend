@@ -22,7 +22,7 @@ import axios from "axios";
 
 const updateProductSchema = z.object({
   name: z.string().min(1, "Le nom est requis"),
-  currentStock: z.string().min(1, "Le stock minimum est requis"),
+  minimumStock: z.string().min(1, "Le stock minimum est requis"),
   warehouseId: z.string().min(1, "Le dépôt est requis"),
   unitId: z.string().min(1, "L'unité est requise"),
   categoryId: z.string().min(1, "La catégorie est requise"),
@@ -87,7 +87,7 @@ export function useProductDetails(
     resolver: zodResolver(updateProductSchema),
     defaultValues: {
       name: "",
-      currentStock: "",
+      minimumStock: "",
       warehouseId: "",
       unitId: "",
       categoryId: "",
@@ -99,7 +99,7 @@ export function useProductDetails(
     if (article) {
       form.reset({
         name: article.name,
-        currentStock: String(article.currentStock),
+        minimumStock: String(article.minimumStock),
         warehouseId: String(article.warehouseId),
         unitId: String(article.unitId),
         categoryId: String(article.categoryId),
@@ -285,7 +285,7 @@ export function useProductDetails(
     try {
       const payload: UpdateProductRequest = {
         name: data.name,
-        minimumStock: Number(data.currentStock),
+        minimumStock: Number(data.minimumStock),
         unitId: Number(data.unitId),
         warehouseId: Number(data.warehouseId),
         categoryId: Number(data.categoryId),

@@ -1,42 +1,58 @@
 import {
-  Wrench,
   Bell,
-  LayoutDashboard,
+  Bolt,
+  Box,
+  Calendar,
+  CalendarSync,
   ChevronLeft,
   ChevronRight,
-  ClipboardCheck,
-  CalendarSync,
   CircleUser,
-  Box,
-  Warehouse,
-  Truck,
-  HardHat,
+  ClipboardCheck,
   Factory,
-  Bolt,
-  Power,
   FileSpreadsheet,
-  Package,
   Filter,
+  HardHat,
   Layers,
-  TriangleAlert,
+  LayoutDashboard,
   ListChecks,
   ListRestart,
+  Lock,
+  Package,
   PackageCheck,
   PackageX,
-  Calendar,
-  Lock,
-  List,
+  Power,
+  TriangleAlert,
+  Truck,
+  Warehouse,
+  Wrench,
 } from "lucide-react";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import logo from "@/assets/logo.jfif";
-import { title } from "process";
-import { AuthState, useAuthStore } from "@/store/authStore";
-import { roleLabels } from "@/models/Account.model";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
+import { useQueryClient } from "@tanstack/react-query";
+import { logout } from "@/services/account.service";
+import type { Account } from "@/models/Account.model";
 
-const navigationItems = [
-  { title: "Tableau de bord", url: "/", icon: LayoutDashboard },
+// ── Type for navigation items with optional permission ──
+type NavItem = {
+  title: string;
+  url: string;
+  icon: React.ComponentType<{ className?: string }>;
+  permission?: PermissionName | null;
+  children?: NavItem[];
+};
+
+// ── Navigation configuration ──
+const navigationItems: NavItem[] = [
+  {
+    title: "Tableau de bord",
+    url: "/",
+    icon: LayoutDashboard,
+    permission: null,
+  },
   {
     title: "Comptes",
     url: "/account-management",
@@ -46,15 +62,22 @@ const navigationItems = [
         title: "Comptes confirmés",
         url: "/account-management/confirmed",
         icon: ClipboardCheck,
+        permission: PermissionName.ACCESS_CONFIRMED_ACCOUNTS_PAGE,
       },
       {
         title: "Comptes en attentes",
         url: "/account-management/pending",
         icon: CalendarSync,
+        permission: PermissionName.ACCESS_PENDING_ACCOUNTS_PAGE,
       },
     ],
   },
-  { title: "Produits", url: "/products", icon: Box },
+  {
+    title: "Produits",
+    url: "/products",
+    icon: Box,
+    permission: PermissionName.ACCESS_PRODUCTS_PAGE,
+  },
   {
     title: "Gestion des Entrées",
     url: "/imports",
@@ -64,11 +87,13 @@ const navigationItems = [
         title: "Entrées en attentes",
         url: "/imports/pending",
         icon: Box,
+        permission: PermissionName.ACCESS_IMPORTS_PAGE,
       },
       {
         title: "Entrées confirmés",
         url: "/imports/confirmed",
         icon: Box,
+        permission: PermissionName.ACCESS_IMPORTS_PAGE,
       },
     ],
   },
@@ -81,11 +106,13 @@ const navigationItems = [
         title: "Sorties en attentes",
         url: "/exports/pending",
         icon: PackageX,
+        permission: PermissionName.ACCESS_EXPORTS_PAGE,
       },
       {
         title: "Sorties confirmées",
         url: "/exports/confirmed",
         icon: PackageCheck,
+        permission: PermissionName.ACCESS_EXPORTS_PAGE,
       },
     ],
   },
@@ -98,11 +125,13 @@ const navigationItems = [
         title: "Demandes en attentes",
         url: "/article-requests/pending-requests",
         icon: ListRestart,
+        permission: PermissionName.ACCESS_REQUESTS_PAGE,
       },
       {
         title: "Demandes confirmés",
         url: "/article-requests/confirmed-requests",
         icon: ListChecks,
+        permission: PermissionName.ACCESS_REQUESTS_PAGE,
       },
     ],
   },
@@ -115,24 +144,51 @@ const navigationItems = [
         title: "Retours en attentes",
         url: "/article-returns/pending-returns",
         icon: PackageX,
+        permission: PermissionName.ACCESS_RETURNS_PAGE,
       },
       {
         title: "Retours confirmés",
         url: "/article-returns/confirmed-returns",
         icon: PackageCheck,
+        permission: PermissionName.ACCESS_RETURNS_PAGE,
       },
     ],
   },
-  { title: "Chantiers", url: "/sites", icon: HardHat },
-  { title: "Fournisseurs", url: "/suppliers", icon: FileSpreadsheet },
-  { title: "Fabricants", url: "/manufacturers", icon: Factory },
+  {
+    title: "Chantiers",
+    url: "/sites",
+    icon: HardHat,
+    permission: PermissionName.ACCESS_CONSTRUCTION_SITES_PAGE,
+  },
+  {
+    title: "Fournisseurs",
+    url: "/suppliers",
+    icon: FileSpreadsheet,
+    permission: PermissionName.ACCESS_SUPPLIERS_PAGE,
+  },
+  {
+    title: "Fabricants",
+    url: "/manufacturers",
+    icon: Factory,
+    permission: PermissionName.ACCESS_MANUFACTURERS_PAGE,
+  },
   {
     title: "Configuration",
     url: "/config",
     icon: Wrench,
     children: [
-      { title: "Dépots", url: "/config/warehouses", icon: Bolt },
-      { title: "Unités", url: "/config/units", icon: Bolt },
+      {
+        title: "Dépots",
+        url: "/config/warehouses",
+        icon: Bolt,
+        permission: PermissionName.ACCESS_WAREHOUSES_PAGE,
+      },
+      {
+        title: "Unités",
+        url: "/config/units",
+        icon: Bolt,
+        permission: PermissionName.ACCESS_UNITS_PAGE, // no dedicated ACCESS_UNITS_PAGE exists; all auth users can view
+      },
     ],
   },
   {
@@ -144,45 +200,357 @@ const navigationItems = [
         title: "Familles",
         url: "/classement/families",
         icon: ClipboardCheck,
+        permission: PermissionName.ACCESS_FAMILIES_PAGE,
       },
       {
         title: "Sous Familles",
         url: "/classement/subfamilies",
         icon: ClipboardCheck,
+        permission: PermissionName.ACCESS_SUBFAMILIES_PAGE,
       },
       {
         title: "Catégories",
         url: "/classement/categories",
         icon: ClipboardCheck,
+        permission: PermissionName.ACCESS_CATEGORIES_PAGE,
       },
     ],
   },
-  { title: "Calendrier", url: "/calendar", icon: Calendar },
-  { title: "Gestion des permissions", url: "/permissions", icon: Lock },
-  { title: "Historique d'activités", url: "/activities", icon: List },
-  { title: "Notifications", url: "/notifications", icon: Bell },
-  { title: "Se déconnecter", url: "/vehicles", icon: Power },
+  {
+    title: "Calendrier",
+    url: "/calendar",
+    icon: Calendar,
+    permission: PermissionName.ACCESS_CALENDAR_PAGE,
+  },
+  {
+    title: "Gestion des permissions",
+    url: "/permissions",
+    icon: Lock,
+    permission: PermissionName.ACCESS_ROLES_PAGE,
+  },
+  {
+    title: "Notifications",
+    url: "/notifications",
+    icon: Bell,
+    permission: PermissionName.ACCESS_NOTIFICATIONS_PAGE,
+  },
 ];
 
+// ── Shared styling helpers ──
+const navItemBaseClass =
+  "group flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-all duration-200 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground";
+
+const navItemStateClass = (isActive: boolean, isChild = false) =>
+  isActive
+    ? "bg-primary/10 text-primary border border-primary/20"
+    : isChild
+      ? "text-sidebar-foreground/70 border border-transparent"
+      : "text-sidebar-foreground border border-transparent";
+
+const navIconClass = (isActive: boolean) =>
+  cn(
+    "h-5 w-5 flex-shrink-0 transition-colors",
+    isActive ? "text-primary" : "text-sidebar-foreground group-hover:text-primary",
+  );
+
+// ── Sub-components ──
+function SidebarLogo({ collapsed }: { collapsed: boolean }) {
+  return (
+    <div className="flex h-20 flex-shrink-0 items-center justify-between border-b border-sidebar-border px-6">
+      {!collapsed && (
+        <div className="flex items-center gap-3 animate-fade-in">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary overflow-hidden">
+            <Package />
+          </div>
+          <div>
+            <h1 className="text-lg font-semibold text-foreground">SmartStock</h1>
+            <p className="text-xs text-muted-foreground">Stock management solution</p>
+          </div>
+        </div>
+      )}
+      {collapsed && (
+        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-primary overflow-hidden">
+          <img src={logo} alt="AutoRent Logo" className="h-full w-full object-cover" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SidebarChildItem({ child }: { child: NavItem }) {
+  const location = useLocation();
+  const isActive = location.pathname === child.url;
+
+  return (
+    <NavLink
+      to={child.url}
+      className={cn(
+        "group flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium transition-all duration-200",
+        "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+        navItemStateClass(isActive, true),
+      )}
+    >
+      <child.icon className="h-4 w-4 flex-shrink-0" />
+      <span className="truncate">{child.title}</span>
+      {isActive && (
+        <div className="ml-auto h-2 w-2 rounded-full bg-primary animate-pulse-glow" />
+      )}
+    </NavLink>
+  );
+}
+
+function SidebarNavItem({
+  item,
+  childItems,
+  collapsed,
+  isExpanded,
+  isActive,
+  onToggle,
+}: {
+  item: NavItem;
+  childItems: NavItem[];
+  collapsed: boolean;
+  isExpanded: boolean;
+  isActive: boolean;
+  onToggle: (title: string) => void;
+}) {
+  const hasChildren = childItems.length > 0;
+
+  // Leaf item → plain link
+  if (!hasChildren) {
+    return (
+      <NavLink
+        to={item.url}
+        className={cn(
+          navItemBaseClass,
+          navItemStateClass(isActive),
+          collapsed && "justify-center px-3",
+        )}
+      >
+        <item.icon className={navIconClass(isActive)} />
+        {!collapsed && <span className="truncate">{item.title}</span>}
+        {isActive && !collapsed && (
+          <div className="ml-auto h-2 w-2 rounded-full bg-primary animate-pulse-glow" />
+        )}
+      </NavLink>
+    );
+  }
+
+  // Parent item → toggle button + expandable children
+  return (
+    <>
+      <button
+        onClick={() => onToggle(item.title)}
+        className={cn(
+          navItemBaseClass,
+          navItemStateClass(isActive),
+          collapsed && "justify-center px-3",
+        )}
+      >
+        <item.icon className={navIconClass(isActive)} />
+        {!collapsed && (
+          <>
+            <span className="flex-1 text-left truncate">{item.title}</span>
+            <ChevronRight
+              className={cn(
+                "h-4 w-4 flex-shrink-0 transition-transform duration-200",
+                isExpanded ? "rotate-90" : "rotate-0",
+              )}
+            />
+          </>
+        )}
+      </button>
+      {!collapsed && isExpanded && (
+        <div className="ml-4 mt-1 flex flex-col gap-1 border-l border-sidebar-border pl-4">
+          {childItems.map((child) => (
+            <SidebarChildItem key={child.title} child={child} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function SidebarLogoutButton({
+  collapsed,
+  onLogout,
+}: {
+  collapsed: boolean;
+  onLogout: () => void;
+}) {
+  return (
+    <button
+      onClick={onLogout}
+      className={cn(
+        "group flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-all duration-200",
+        "hover:bg-red-500/10 hover:text-red-500",
+        "text-sidebar-foreground border border-transparent",
+        collapsed && "justify-center px-3",
+      )}
+    >
+      <Power className="h-5 w-5 flex-shrink-0" />
+      {!collapsed && <span className="truncate">Se déconnecter</span>}
+    </button>
+  );
+}
+
+function SidebarCollapseButton({
+  collapsed,
+  onToggle,
+}: {
+  collapsed: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      onClick={onToggle}
+      className="absolute -right-3 top-24 flex h-6 w-6 items-center justify-center rounded-full border border-sidebar-border bg-sidebar text-muted-foreground shadow-lg transition-colors hover:bg-sidebar-accent hover:text-foreground"
+    >
+      {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+    </button>
+  );
+}
+
+function SidebarFooter({ account }: { account: Account | null }) {
+  return (
+    <div className="flex-shrink-0 border-t border-sidebar-border p-4">
+      <div className="flex items-center gap-3 rounded-lg bg-secondary/50 p-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
+          <span className="text-sm font-medium text-foreground">
+            {account ? (account.firstname.charAt(0) + account.lastname.charAt(0)).toUpperCase() : "??"}
+          </span>
+        </div>
+        <div className="flex-1 truncate">
+          <p className="text-sm font-medium text-foreground">
+            {account ? `${account.firstname} ${account.lastname}` : "Non connecté"}
+          </p>
+          <p className="text-xs text-muted-foreground">{account?.role?.name ?? "Aucun rôle"}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SidebarNav({
+  items,
+  collapsed,
+  expandedItem,
+  onToggle,
+  onLogout,
+}: {
+  items: NavItem[];
+  collapsed: boolean;
+  expandedItem: string | null;
+  onToggle: (title: string) => void;
+  onLogout: () => void;
+}) {
+  const location = useLocation();
+
+  return (
+    <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-4">
+      {items.map((item) => {
+        const childItems = item.children ?? [];
+        const isChildActive = childItems.some((child) => location.pathname === child.url);
+        const isActive = location.pathname === item.url || isChildActive;
+        const isExpanded = expandedItem === item.title;
+
+        return (
+          <div key={item.title}>
+            <SidebarNavItem
+              item={item}
+              childItems={childItems}
+              collapsed={collapsed}
+              isExpanded={isExpanded}
+              isActive={isActive}
+              onToggle={onToggle}
+            />
+          </div>
+        );
+      })}
+      <SidebarLogoutButton collapsed={collapsed} onLogout={onLogout} />
+    </nav>
+  );
+}
+
+// ── Main component ──
 export function DashboardSidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
   const location = useLocation();
 
-  const { account } = useAuthStore((state: AuthState) => state);
+  const account = useAuthStore((state) => state.account);
+  const permissions = useAuthStore((state) => state.permissions);
+
+  // ── Build a Set of permission names the user has ──
+  const permissionSet = useMemo(
+    () => new Set(permissions?.map((p) => p.name) ?? []),
+    [permissions],
+  );
+
+  // ── Check if the user has a specific permission ──
+  const hasPermission = useCallback(
+    (perm: PermissionName | null | undefined): boolean => {
+      if (perm == null) return true; // null → no permission required
+      return permissionSet.has(perm);
+    },
+    [permissionSet],
+  );
+
+  // ── Filter navigation items based on permissions ──
+  const visibleItems = useMemo(
+    () =>
+      navigationItems.filter((item) =>
+        item.children
+          ? item.children.some((child) => hasPermission(child.permission))
+          : hasPermission(item.permission),
+      ),
+    [hasPermission],
+  );
+
+  // ── Filter children of a parent item ──
+  const visibleChildren = useCallback(
+    (children: NavItem[]): NavItem[] =>
+      children.filter((child) => hasPermission(child.permission)),
+    [hasPermission],
+  );
+
+  // ── Navigation items with permission-filtered children ──
+  const navItems = useMemo(
+    () =>
+      visibleItems.map((item) => ({
+        ...item,
+        children: item.children ? visibleChildren(item.children) : undefined,
+      })),
+    [visibleItems, visibleChildren],
+  );
+
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const clearAuth = useAuthStore((state) => state.clearAuth);
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch {
+      // Even if the API call fails, we still log out locally
+    }
+    clearAuth();
+    queryClient.clear(); // Clear all React Query cache
+    navigate("/login");
+  };
 
   useEffect(() => {
     if (collapsed) {
       setExpandedItem(null);
       return;
     }
-    const activeParent = navigationItems.find((item) =>
+    const activeParent = visibleItems.find((item) =>
       item.children?.some((child) => location.pathname === child.url),
     );
     if (activeParent) {
       setExpandedItem(activeParent.title);
     }
-  }, [location.pathname, collapsed]);
+  }, [location.pathname, collapsed, visibleItems]);
 
   const handleToggle = (title: string) => {
     if (collapsed) return;
@@ -190,184 +558,28 @@ export function DashboardSidebar() {
   };
 
   return (
-    // Added "flex flex-col" here
     <aside
       className={cn(
         "fixed left-0 top-0 z-40 flex h-screen flex-col border-r border-sidebar-border bg-sidebar transition-all duration-300 ease-in-out",
         collapsed ? "w-20" : "w-72",
       )}
     >
-      {/* Logo - Added flex-shrink-0 to prevent it from shrinking */}
-      <div className="flex h-20 flex-shrink-0 items-center justify-between border-b border-sidebar-border px-6">
-        {!collapsed && (
-          <div className="flex items-center gap-3 animate-fade-in">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary overflow-hidden">
-              <Package />
-            </div>
-            <div>
-              <h1 className="text-lg font-semibold text-foreground">
-                SmartStock
-              </h1>
-              <p className="text-xs text-muted-foreground">
-                Stock management solution
-              </p>
-            </div>
-          </div>
-        )}
-        {collapsed && (
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-primary overflow-hidden">
-            <img
-              src={logo}
-              alt="AutoRent Logo"
-              className="h-full w-full object-cover"
-            />
-          </div>
-        )}
-      </div>
+      <SidebarLogo collapsed={collapsed} />
 
-      {/* Navigation - Added flex-1 overflow-y-auto here to make it scrollable */}
-      <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-4">
-        {navigationItems.map((item, index) => {
-          const isChildActive = item.children?.some(
-            (child) => location.pathname === child.url,
-          );
-          const isActive = location.pathname === item.url || isChildActive;
-          const isExpanded = expandedItem === item.title;
-
-          return (
-            <div key={item.title}>
-              {item.children ? (
-                <button
-                  onClick={() => handleToggle(item.title)}
-                  className={cn(
-                    "group flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-all duration-200",
-                    "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                    isActive
-                      ? "bg-primary/10 text-primary border border-primary/20"
-                      : "text-sidebar-foreground border border-transparent",
-                    collapsed && "justify-center px-3",
-                  )}
-                >
-                  <item.icon
-                    className={cn(
-                      "h-5 w-5 flex-shrink-0 transition-colors",
-                      isActive
-                        ? "text-primary"
-                        : "text-sidebar-foreground group-hover:text-primary",
-                    )}
-                  />
-                  {!collapsed && (
-                    <>
-                      <span className="flex-1 text-left truncate">
-                        {item.title}
-                      </span>
-                      <ChevronRight
-                        className={cn(
-                          "h-4 w-4 flex-shrink-0 transition-transform duration-200",
-                          isExpanded ? "rotate-90" : "rotate-0",
-                        )}
-                      />
-                    </>
-                  )}
-                </button>
-              ) : (
-                <NavLink
-                  to={item.url}
-                  className={cn(
-                    "group flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-all duration-200",
-                    "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                    isActive
-                      ? "bg-primary/10 text-primary border border-primary/20"
-                      : "text-sidebar-foreground border border-transparent",
-                    collapsed && "justify-center px-3",
-                  )}
-                >
-                  <item.icon
-                    className={cn(
-                      "h-5 w-5 flex-shrink-0 transition-colors",
-                      isActive
-                        ? "text-primary"
-                        : "text-sidebar-foreground group-hover:text-primary",
-                    )}
-                  />
-                  {!collapsed && <span className="truncate">{item.title}</span>}
-                  {isActive && !collapsed && (
-                    <div className="ml-auto h-2 w-2 rounded-full bg-primary animate-pulse-glow" />
-                  )}
-                </NavLink>
-              )}
-
-              {item.children && !collapsed && isExpanded && (
-                <div className="ml-4 mt-1 flex flex-col gap-1 border-l border-sidebar-border pl-4">
-                  {item.children.map((child) => (
-                    <NavLink
-                      key={child.title}
-                      to={child.url}
-                      className={cn(
-                        "group flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium transition-all duration-200",
-                        "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                        location.pathname === child.url
-                          ? "bg-primary/10 text-primary border border-primary/20"
-                          : "text-sidebar-foreground/70 border border-transparent",
-                      )}
-                    >
-                      <child.icon className="h-4 w-4 flex-shrink-0" />
-                      <span className="truncate">{child.title}</span>
-                      {location.pathname === child.url && (
-                        <div className="ml-auto h-2 w-2 rounded-full bg-primary animate-pulse-glow" />
-                      )}
-                    </NavLink>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </nav>
+      {/* Navigation */}
+      <SidebarNav
+        items={navItems}
+        collapsed={collapsed}
+        expandedItem={expandedItem}
+        onToggle={handleToggle}
+        onLogout={handleLogout}
+      />
 
       {/* Collapse Button */}
-      <button
-        onClick={() => setCollapsed(!collapsed)}
-        className="absolute -right-3 top-24 flex h-6 w-6 items-center justify-center rounded-full border border-sidebar-border bg-sidebar text-muted-foreground shadow-lg transition-colors hover:bg-sidebar-accent hover:text-foreground"
-      >
-        {collapsed ? (
-          <ChevronRight className="h-4 w-4" />
-        ) : (
-          <ChevronLeft className="h-4 w-4" />
-        )}
-      </button>
+      <SidebarCollapseButton collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />
 
-      {/* Footer - Removed absolute positioning, added flex-shrink-0 and mt-auto to stick to bottom safely */}
-      {!collapsed && (
-        <div className="flex-shrink-0 border-t border-sidebar-border p-4">
-          <div className="flex items-center gap-3 rounded-lg bg-secondary/50 p-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
-              <span className="text-sm font-medium text-foreground">
-                {(() => {
-                  if (!account) return "??";
-                  return (
-                    account.firstname.charAt(0) + account.lastname.charAt(0)
-                  ).toUpperCase();
-                })()}
-              </span>
-            </div>
-            <div className="flex-1 truncate">
-              <p className="text-sm font-medium text-foreground">
-                {(() => {
-                  if (!account) return "Non connecté";
-                  return `${account.firstname} ${account.lastname}`;
-                })()}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {(() => {
-                  if (!account) return "";
-                  return roleLabels[account.role];
-                })()}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Footer */}
+      {!collapsed && <SidebarFooter account={account} />}
     </aside>
   );
 }

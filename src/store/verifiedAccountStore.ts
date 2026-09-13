@@ -26,7 +26,7 @@ interface VerifiedAccountState {
   firstnameFilter: string;
   lastnameFilter: string;
   usernameFilter: string;
-  roleFilter: AccountRole | "";
+  roleFilter: number | null;
   isFiltered: boolean;
 
   // UI state
@@ -43,7 +43,7 @@ interface VerifiedAccountState {
   setFirstnameFilter: (value: string) => void;
   setLastnameFilter: (value: string) => void;
   setUsernameFilter: (value: string) => void;
-  setRoleFilter: (value: AccountRole | "") => void;
+  setRoleFilter: (value: number | null) => void;
   applyFilters: () => Promise<void>;
   clearFilters: () => Promise<void>;
   removeAccount: (id: number) => void;
@@ -64,7 +64,7 @@ const initialState = {
   firstnameFilter: "",
   lastnameFilter: "",
   usernameFilter: "",
-  roleFilter: "" as AccountRole | "",
+  roleFilter: null,
   isFiltered: false,
   isLoading: false,
   error: null,
@@ -94,7 +94,7 @@ function buildFilters(
   firstnameFilter: string,
   lastnameFilter: string,
   usernameFilter: string,
-  roleFilter: AccountRole | "",
+  roleFilter: number | null,
 ): AccountFilters {
   const filters: AccountFilters = {
     confirmed: true,
@@ -111,369 +111,344 @@ function buildFilters(
   if (usernameFilter.trim()) {
     filters.username = usernameFilter.trim();
   }
-  if (roleFilter) {
-    filters.role = roleFilter;
+  if (roleFilter !== null) {
+    filters.roleId = roleFilter;
   }
   return filters;
 }
 
-function isAdminRole(role: AccountRole): boolean {
-  return (
-    role === AccountRole.ADMIN ||
-    role === AccountRole.ADMIN1 ||
-    role === AccountRole.ADMIN2
-  );
-}
-
-function decrementStatsByRole(
+function decrementRoleStat(
   stats: AccountStats,
-  role: AccountRole,
+  roleName: string,
 ): AccountStats {
-  if (isAdminRole(role)) {
-    return { ...stats, admins: Math.max(0, stats.admins - 1) };
+  const roles = { ...stats.roles };
+  if (roles[roleName] !== undefined) {
+    roles[roleName] = Math.max(0, roles[roleName] - 1);
   }
-  if (role === AccountRole.PRODUCT_KEEPER) {
-    return { ...stats, productKeepers: Math.max(0, stats.productKeepers - 1) };
-  }
-  if (role === AccountRole.CONSTRUCTION_SITE_MANAGER) {
-    return {
-      ...stats,
-      constructionSiteManagers: Math.max(0, stats.constructionSiteManagers - 1),
-    };
-  }
-  return stats;
+  return { ...stats, roles };
 }
 
-function incrementStatsByRole(
+function incrementRoleStat(
   stats: AccountStats,
-  role: AccountRole,
+  roleName: string,
 ): AccountStats {
-  if (isAdminRole(role)) {
-    return { ...stats, admins: stats.admins + 1 };
-  }
-  if (role === AccountRole.PRODUCT_KEEPER) {
-    return { ...stats, productKeepers: stats.productKeepers + 1 };
-  }
-  if (role === AccountRole.CONSTRUCTION_SITE_MANAGER) {
-    return {
-      ...stats,
-      constructionSiteManagers: stats.constructionSiteManagers + 1,
-    };
-  }
-  return stats;
+  const roles = { ...stats.roles };
+  roles[roleName] = (roles[roleName] ?? 0) + 1;
+  return { ...stats, roles };
 }
 
-export const useVerifiedAccountStore = create<VerifiedAccountState>()(
-  (set, get) => ({
-    ...initialState,
+export const useVerifiedAccountStore = create<VerifiedAccountState>()((set, get) => ({
+  ...initialState,
 
-    fetchAccounts: async (reset = false) => {
-      const state = get();
-      const currentPage = reset ? 1 : state.page;
+  fetchAccounts: async (reset = false) => {
+    const state = get();
+    const currentPage = reset ? 1 : state.page;
 
-      set({ isLoading: true, error: null });
+    set({ isLoading: true, error: null });
 
-      if (reset) {
-        set({ accounts: [], page: 1 });
-      }
+    if (reset) {
+      set({ accounts: [], page: 1 });
+    }
 
-      const params: ListAccountDto = {
-        page: currentPage,
-        pageSize: state.pageSize,
-        filters: buildFilters(
-          state.searchQuery,
-          state.firstnameFilter,
-          state.lastnameFilter,
-          state.usernameFilter,
-          state.roleFilter,
-        ),
-      };
+    const params: ListAccountDto = {
+      page: currentPage,
+      pageSize: state.pageSize,
+      filters: buildFilters(
+        state.searchQuery,
+        state.firstnameFilter,
+        state.lastnameFilter,
+        state.usernameFilter,
+        state.roleFilter,
+      ),
+    };
 
-      try {
-        const response = await listAccounts(params);
-        const { items, total, page, pageSize } = response.data;
+    try {
+      const response = await listAccounts(params);
+      const { items, total, page, pageSize } = response.data;
 
-        set((prev) => ({
-          accounts: reset ? items : [...prev.accounts, ...items],
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < state.pageSize,
-          isLoading: false,
-        }));
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors du chargement des comptes confirmés",
-        );
-        set({ error: message, isLoading: false });
-      }
-    },
+      set((prev) => ({
+        accounts: reset ? items : [...prev.accounts, ...items],
+        total,
+        page,
+        pageSize,
+        lastPage: items.length < state.pageSize,
+        isLoading: false,
+      }));
+    } catch (err: unknown) {
+      const message = extractErrorMessage(
+        err,
+        "Erreur lors du chargement des comptes confirmés",
+      );
+      set({ error: message, isLoading: false });
+    }
+  },
 
-    loadNextPage: async () => {
-      const state = get();
-      if (state.lastPage || state.isLoading) return;
+  loadNextPage: async () => {
+    const state = get();
+    if (state.lastPage || state.isLoading) return;
 
-      set({ page: state.page + 1 });
-      await get().fetchAccounts(false);
-    },
+    set({ page: state.page + 1 });
+    await get().fetchAccounts(false);
+  },
 
-    fetchStats: async () => {
-      set({ statsLoading: true });
-      try {
-        const response = await getAccountStats();
-        set({ stats: response.data, statsLoading: false });
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors du chargement des statistiques",
-        );
-        set({ error: message, statsLoading: false });
-      }
-    },
+  fetchStats: async () => {
+    set({ statsLoading: true });
+    try {
+      const response = await getAccountStats();
+      set({ stats: response.data, statsLoading: false });
+    } catch (err: unknown) {
+      const message = extractErrorMessage(
+        err,
+        "Erreur lors du chargement des statistiques",
+      );
+      set({ error: message, statsLoading: false });
+    }
+  },
 
-    setSearchQuery: (query: string) => {
-      set({ searchQuery: query });
-    },
+  setSearchQuery: (query: string) => {
+    set({ searchQuery: query });
+  },
 
-    searchAccounts: async () => {
+  searchAccounts: async () => {
+    set({
+      accounts: [],
+      page: 1,
+      isFiltered: true,
+      error: null,
+      isLoading: true,
+    });
+
+    const state = get();
+    const params: ListAccountDto = {
+      page: 1,
+      pageSize: state.pageSize,
+      filters: buildFilters(
+        state.searchQuery,
+        state.firstnameFilter,
+        state.lastnameFilter,
+        state.usernameFilter,
+        state.roleFilter,
+      ),
+    };
+
+    try {
+      const response = await listAccounts(params);
+      const { items, total, page, pageSize } = response.data;
+
       set({
-        accounts: [],
-        page: 1,
-        isFiltered: true,
-        error: null,
-        isLoading: true,
+        accounts: items,
+        total,
+        page,
+        pageSize,
+        lastPage: items.length < state.pageSize,
+        isLoading: false,
       });
+    } catch (err: unknown) {
+      const message = extractErrorMessage(
+        err,
+        "Erreur lors de la recherche des comptes",
+      );
+      set({ error: message, isLoading: false });
+    }
+  },
 
-      const state = get();
-      const params: ListAccountDto = {
-        page: 1,
-        pageSize: state.pageSize,
-        filters: buildFilters(
-          state.searchQuery,
-          state.firstnameFilter,
-          state.lastnameFilter,
-          state.usernameFilter,
-          state.roleFilter,
-        ),
-      };
+  clearSearch: async () => {
+    set({
+      searchQuery: "",
+      firstnameFilter: "",
+      lastnameFilter: "",
+      usernameFilter: "",
+      roleFilter: null,
+      isFiltered: false,
+      accounts: [],
+      page: 1,
+      error: null,
+      isLoading: true,
+    });
 
-      try {
-        const response = await listAccounts(params);
-        const { items, total, page, pageSize } = response.data;
+    const params: ListAccountDto = {
+      page: 1,
+      pageSize: get().pageSize,
+      filters: { confirmed: true },
+    };
 
-        set({
-          accounts: items,
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < state.pageSize,
-          isLoading: false,
-        });
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors de la recherche des comptes",
-        );
-        set({ error: message, isLoading: false });
-      }
-    },
+    try {
+      const response = await listAccounts(params);
+      const { items, total, page, pageSize } = response.data;
 
-    clearSearch: async () => {
       set({
-        searchQuery: "",
-        firstnameFilter: "",
-        lastnameFilter: "",
-        usernameFilter: "",
-        roleFilter: "" as AccountRole | "",
-        isFiltered: false,
-        accounts: [],
-        page: 1,
-        error: null,
-        isLoading: true,
+        accounts: items,
+        total,
+        page,
+        pageSize,
+        lastPage: items.length < get().pageSize,
+        isLoading: false,
       });
+    } catch (err: unknown) {
+      const message = extractErrorMessage(
+        err,
+        "Erreur lors du chargement des comptes",
+      );
+      set({ error: message, isLoading: false });
+    }
+  },
 
-      const params: ListAccountDto = {
-        page: 1,
-        pageSize: get().pageSize,
-        filters: { confirmed: true },
-      };
+  setFirstnameFilter: (value: string) => {
+    set({ firstnameFilter: value });
+  },
 
-      try {
-        const response = await listAccounts(params);
-        const { items, total, page, pageSize } = response.data;
+  setLastnameFilter: (value: string) => {
+    set({ lastnameFilter: value });
+  },
 
-        set({
-          accounts: items,
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < get().pageSize,
-          isLoading: false,
-        });
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors du chargement des comptes",
-        );
-        set({ error: message, isLoading: false });
-      }
-    },
+  setUsernameFilter: (value: string) => {
+    set({ usernameFilter: value });
+  },
 
-    setFirstnameFilter: (value: string) => {
-      set({ firstnameFilter: value });
-    },
+  setRoleFilter: (value: number | null) => {
+    set({ roleFilter: value });
+  },
 
-    setLastnameFilter: (value: string) => {
-      set({ lastnameFilter: value });
-    },
+  applyFilters: async () => {
+    set({
+      accounts: [],
+      page: 1,
+      isFiltered: true,
+      error: null,
+      isLoading: true,
+    });
 
-    setUsernameFilter: (value: string) => {
-      set({ usernameFilter: value });
-    },
+    const state = get();
+    const params: ListAccountDto = {
+      page: 1,
+      pageSize: state.pageSize,
+      filters: buildFilters(
+        state.searchQuery,
+        state.firstnameFilter,
+        state.lastnameFilter,
+        state.usernameFilter,
+        state.roleFilter,
+      ),
+    };
 
-    setRoleFilter: (value: AccountRole | "") => {
-      set({ roleFilter: value });
-    },
+    try {
+      const response = await listAccounts(params);
+      const { items, total, page, pageSize } = response.data;
 
-    applyFilters: async () => {
       set({
-        accounts: [],
-        page: 1,
-        isFiltered: true,
-        error: null,
-        isLoading: true,
+        accounts: items,
+        total,
+        page,
+        pageSize,
+        lastPage: items.length < state.pageSize,
+        isLoading: false,
       });
+    } catch (err: unknown) {
+      const message = extractErrorMessage(
+        err,
+        "Erreur lors de l'application des filtres",
+      );
+      set({ error: message, isLoading: false });
+    }
+  },
 
-      const state = get();
-      const params: ListAccountDto = {
-        page: 1,
-        pageSize: state.pageSize,
-        filters: buildFilters(
-          state.searchQuery,
-          state.firstnameFilter,
-          state.lastnameFilter,
-          state.usernameFilter,
-          state.roleFilter,
-        ),
-      };
+  clearFilters: async () => {
+    set({
+      firstnameFilter: "",
+      lastnameFilter: "",
+      usernameFilter: "",
+      roleFilter: null,
+      isFiltered: get().searchQuery ? true : false,
+      accounts: [],
+      page: 1,
+      error: null,
+      isLoading: true,
+    });
 
-      try {
-        const response = await listAccounts(params);
-        const { items, total, page, pageSize } = response.data;
+    const state = get();
+    const params: ListAccountDto = {
+      page: 1,
+      pageSize: state.pageSize,
+      filters: buildFilters(state.searchQuery, "", "", "", null),
+    };
 
-        set({
-          accounts: items,
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < state.pageSize,
-          isLoading: false,
-        });
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors de l'application des filtres",
-        );
-        set({ error: message, isLoading: false });
-      }
-    },
+    try {
+      const response = await listAccounts(params);
+      const { items, total, page, pageSize } = response.data;
 
-    clearFilters: async () => {
       set({
-        firstnameFilter: "",
-        lastnameFilter: "",
-        usernameFilter: "",
-        roleFilter: "" as AccountRole | "",
-        isFiltered: get().searchQuery ? true : false,
-        accounts: [],
-        page: 1,
-        error: null,
-        isLoading: true,
+        accounts: items,
+        total,
+        page,
+        pageSize,
+        lastPage: items.length < state.pageSize,
+        isLoading: false,
       });
+    } catch (err: unknown) {
+      const message = extractErrorMessage(
+        err,
+        "Erreur lors du chargement des comptes",
+      );
+      set({ error: message, isLoading: false });
+    }
+  },
 
-      const state = get();
-      const params: ListAccountDto = {
-        page: 1,
-        pageSize: state.pageSize,
-        filters: buildFilters(state.searchQuery, "", "", "", ""),
-      };
-
-      try {
-        const response = await listAccounts(params);
-        const { items, total, page, pageSize } = response.data;
-
-        set({
-          accounts: items,
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < state.pageSize,
-          isLoading: false,
-        });
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors du chargement des comptes",
-        );
-        set({ error: message, isLoading: false });
-      }
-    },
-
-    removeAccount: (id: number) => {
-      set((prev) => {
-        const accountToRemove = prev.accounts.find((a) => a.id === id);
-        if (!accountToRemove) {
-          return {
-            accounts: prev.accounts.filter((a) => a.id !== id),
-            total: prev.total - 1,
-          };
-        }
+  removeAccount: (id: number) => {
+    set((prev) => {
+      const accountToRemove = prev.accounts.find((a) => a.id === id);
+      if (!accountToRemove) {
         return {
           accounts: prev.accounts.filter((a) => a.id !== id),
           total: prev.total - 1,
-          stats: prev.stats
-            ? decrementStatsByRole(prev.stats, accountToRemove.role)
-            : null,
         };
-      });
-    },
+      }
+      return {
+        accounts: prev.accounts.filter((a) => a.id !== id),
+        total: prev.total - 1,
+        stats:
+          prev.stats && accountToRemove.role
+            ? decrementRoleStat(prev.stats, accountToRemove.role.name)
+            : prev.stats,
+      };
+    });
+  },
 
-    updateAccount: (id: number, updatedAccount: Account) => {
-      set((prev) => {
-        const oldAccount = prev.accounts.find((a) => a.id === id);
-        if (!oldAccount) {
-          return {
-            accounts: prev.accounts.map((a) =>
-              a.id === id ? updatedAccount : a,
-            ),
-          };
-        }
-
-        let updatedStats = prev.stats;
-        if (updatedStats && oldAccount.role !== updatedAccount.role) {
-          updatedStats = decrementStatsByRole(updatedStats, oldAccount.role);
-          updatedStats = incrementStatsByRole(
-            updatedStats,
-            updatedAccount.role,
-          );
-        }
-
+  updateAccount: (id: number, updatedAccount: Account) => {
+    set((prev) => {
+      const oldAccount = prev.accounts.find((a) => a.id === id);
+      if (!oldAccount) {
         return {
           accounts: prev.accounts.map((a) =>
             a.id === id ? updatedAccount : a,
           ),
-          stats: updatedStats,
         };
-      });
-    },
+      }
 
-    reset: () => {
-      set({ ...initialState });
-    },
+      let updatedStats = prev.stats;
+      if (updatedStats && oldAccount.role?.name !== updatedAccount.role?.name) {
+        if (oldAccount.role) {
+          updatedStats = decrementRoleStat(updatedStats, oldAccount.role.name);
+        }
+        if (updatedAccount.role) {
+          updatedStats = incrementRoleStat(
+            updatedStats,
+            updatedAccount.role.name,
+          );
+        }
+      }
 
-    clearError: () => {
-      set({ error: null });
-    },
-  }),
-);
+      return {
+        accounts: prev.accounts.map((a) => (a.id === id ? updatedAccount : a)),
+        stats: updatedStats,
+      };
+    });
+  },
+
+  reset: () => {
+    set({ ...initialState });
+  },
+
+  clearError: () => {
+    set({ error: null });
+  },
+}));

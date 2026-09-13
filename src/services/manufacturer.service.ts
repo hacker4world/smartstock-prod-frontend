@@ -69,3 +69,12 @@ export async function deleteManufacturer(
   );
   return response.data;
 }
+
+export async function getManufacturerStats(
+  id: number,
+): Promise<ApiResponse<{ importCount: number }>> {
+  const response = await apiClient.get<ApiResponse<{ importCount: number }>>(
+    `/manufacturers/${id}/stats`,
+  );
+  return response.data;
+}

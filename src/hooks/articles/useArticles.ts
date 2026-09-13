@@ -9,7 +9,6 @@ export function useArticles() {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [filterModal, setFilterModal] = useState(false);
 
   // Zustand store
@@ -110,8 +109,6 @@ export function useArticles() {
     setShowCreateModal,
     showDeleteModal,
     setShowDeleteModal,
-    showDetailsModal,
-    setShowDetailsModal,
     filterModal,
     setFilterModal,
 

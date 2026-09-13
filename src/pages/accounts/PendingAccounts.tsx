@@ -5,6 +5,8 @@ import { StatusBanner } from "@/components/reusables/status-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePendingAccounts } from "@/hooks/pending-accounts/usePendingAccounts";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 import { Account, AccountRole } from "@/models/Account.model";
 import { usePendingAccountStore } from "@/store/pendingAccountStore";
 import {
@@ -20,14 +22,6 @@ import {
   UserRoundPen,
 } from "lucide-react";
 import React from "react";
-
-const ROLE_LABELS: Record<AccountRole, string> = {
-  [AccountRole.ADMIN]: "Administrateur",
-  [AccountRole.ADMIN1]: "Administrateur 1",
-  [AccountRole.ADMIN2]: "Administrateur 2",
-  [AccountRole.PRODUCT_KEEPER]: "Magasinier",
-  [AccountRole.CONSTRUCTION_SITE_MANAGER]: "Responsable Chantier",
-};
 
 export const PendingAccounts = () => {
   const {
@@ -58,6 +52,11 @@ export const PendingAccounts = () => {
     handleConfirmAccount,
     confirmingId,
   } = usePendingAccounts();
+
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canConfirmAccount = permissionSet.has(PermissionName.CONFIRM_PENDING_ACCOUNT);
+  const canDeleteAccount = permissionSet.has(PermissionName.DELETE_PENDING_ACCOUNT);
 
   const totalPages = Math.ceil(total / pageSize);
   const hasAccounts = accounts.length > 0;
@@ -214,33 +213,37 @@ export const PendingAccounts = () => {
                   </td>
                   <td className="px-6 py-4 text-right align-middle">
                     <div className="flex items-center justify-end gap-2">
-                      <Button
-                        onClick={() => handleOpenConfirmModal(account)}
-                        variant="ghost"
-                        size="sm"
-                        disabled={confirmingId === account.id || isLoading}
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                      >
-                        <span className="sr-only">Confirmer</span>
-                        {confirmingId === account.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <ClipboardCheck className="h-4 w-4" />
-                        )}
-                      </Button>
+                      {canConfirmAccount && (
+                        <Button
+                          onClick={() => handleOpenConfirmModal(account)}
+                          variant="ghost"
+                          size="sm"
+                          disabled={confirmingId === account.id || isLoading}
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                        >
+                          <span className="sr-only">Confirmer</span>
+                          {confirmingId === account.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <ClipboardCheck className="h-4 w-4" />
+                          )}
+                        </Button>
+                      )}
                       {/* Delete Button */}
-                      <Button
-                        onClick={() => {
-                          setSelectedAccount(account);
-                          setShowDeleteModal(true);
-                        }}
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                      >
-                        <span className="sr-only">Supprimer</span>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {canDeleteAccount && (
+                        <Button
+                          onClick={() => {
+                            setSelectedAccount(account);
+                            setShowDeleteModal(true);
+                          }}
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        >
+                          <span className="sr-only">Supprimer</span>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>

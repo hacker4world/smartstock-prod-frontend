@@ -6,7 +6,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -23,41 +22,8 @@ import {
   User,
   UserRoundPen,
   ClipboardCheck,
-  ShieldPlus,
-  Warehouse,
-  HardHat,
-  ListFilter,
 } from "lucide-react";
 import { useFilterVerifiedAccountsModal } from "@/hooks/verified-accounts/useFilterVerifiedAccountsModal";
-import { AccountRole } from "@/models/Account.model";
-
-const roleOptions: IconSelectOption[] = [
-  {
-    label: "Administrateur",
-    value: AccountRole.ADMIN,
-    icon: ShieldPlus,
-  },
-  {
-    label: "Administrateur 1",
-    value: AccountRole.ADMIN1,
-    icon: ShieldPlus,
-  },
-  {
-    label: "Administrateur 2",
-    value: AccountRole.ADMIN2,
-    icon: ShieldPlus,
-  },
-  {
-    label: "Magasinier",
-    value: AccountRole.PRODUCT_KEEPER,
-    icon: Warehouse,
-  },
-  {
-    label: "Responsable Chantier",
-    value: AccountRole.CONSTRUCTION_SITE_MANAGER,
-    icon: HardHat,
-  },
-];
 
 interface CustomerFilterModalProps {
   open: boolean;
@@ -77,6 +43,9 @@ export function FilterVerifiedAccountsModal({
     setUsernameInput,
     roleInput,
     setRoleInput,
+    roleOptions,
+    loadingRoles,
+    rolesError,
     isLoading,
     error,
     handleApply,
@@ -164,13 +133,22 @@ export function FilterVerifiedAccountsModal({
               </Label>
               <CustomSelect
                 options={roleOptions}
-                value={roleInput}
+                value={roleInput !== null ? roleInput : ""}
                 onValueChange={(value) => {
-                  setRoleInput(value as AccountRole | "");
+                  setRoleInput(value !== "" ? (value as number) : null);
                   if (error) clearError();
                 }}
-                placeholder="Sélectionner un rôle"
+                placeholder={
+                  loadingRoles
+                    ? "Chargement des rôles..."
+                    : "Sélectionner un rôle"
+                }
+                searchable={false}
+                disabled={isLoading || loadingRoles}
               />
+              {rolesError && (
+                <p className="text-sm text-destructive">{rolesError}</p>
+              )}
             </div>
           </div>
         </div>
