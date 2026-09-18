@@ -1,6 +1,0 @@
-- history pages (product, construction site)
-- clickable events in the calendar
-- notifications
-- security with roles
-- find and fix existing issues
-- inventory

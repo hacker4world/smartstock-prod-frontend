@@ -36,6 +36,9 @@ import {
   Clock,
   MapPin,
   CalendarPlus,
+  ListChecks,
+  Trash2,
+  Plus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -53,9 +56,19 @@ import {
   getSiteExports,
   getSiteReturns,
   getSiteRequests,
+  getAllTasks,
+  updateTaskStatus,
+  deleteTask,
 } from "@/services/construction-site.service";
 import { fetchSiteCalendar } from "@/services/calendar.service";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 import { toast } from "sonner";
+import { CreateTaskModal } from "@/components/modals/sites/CreateTaskModal";
+import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
+import { CustomSelect } from "@/components/reusables/CustomSelect";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { Task, TaskStatus } from "@/models/Task.model";
 
 // ── Calendar types & helpers ───────────────────────
 type EventType = "export" | "request" | "retour";
@@ -130,11 +143,43 @@ const EventBadge = ({ type, title }: { type: EventType; title: string }) => {
 };
 
 // ── Main component ──────────────────────────────────
-type TabValue = "sorties" | "demandes" | "retours" | "calendar";
+type TabValue = "sorties" | "demandes" | "retours" | "tasks" | "calendar";
+
+const TASK_STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
+  { value: "pending", label: "En attente" },
+  { value: "in_progress", label: "En cours" },
+  { value: "completed", label: "Terminée" },
+];
+
+const TASK_STATUS_STYLES: Record<TaskStatus, string> = {
+  pending:
+    "bg-yellow-100 text-yellow-700 border-yellow-200 dark:bg-yellow-900/30 dark:text-yellow-400 dark:border-yellow-800",
+  in_progress:
+    "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800",
+  completed:
+    "bg-green-100 text-green-700 border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800",
+};
+
+const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  pending: "En attente",
+  in_progress: "En cours",
+  completed: "Terminée",
+};
 
 export function ConstructionSiteHistory() {
   const { id } = useParams<{ id: string }>();
   const siteId = Number(id);
+
+  // ── Task permissions ─────────────────────────────
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canViewTask = permissionSet.has(PermissionName.VIEW_TASK);
+  const canCreateTask = permissionSet.has(PermissionName.CREATE_TASK);
+  const canUpdateTaskStatus = permissionSet.has(
+    PermissionName.UPDATE_TASK_STATUS,
+  );
+  const canDeleteTask = permissionSet.has(PermissionName.DELETE_TASK);
+
   const [activeTab, setActiveTab] = useState<TabValue>("sorties");
 
   // ── Table states ─────────────────────────────────
@@ -155,6 +200,15 @@ export function ConstructionSiteHistory() {
   const [returnsLoading, setReturnsLoading] = useState(false);
   const [returnsPage, setReturnsPage] = useState(1);
   const returnsPageSize = 10;
+
+  // ── Tasks state ──────────────────────────────────
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [tasksLoading, setTasksLoading] = useState(false);
+  const [createTaskOpen, setCreateTaskOpen] = useState(false);
+  const [deleteTaskId, setDeleteTaskId] = useState<number | null>(null);
+  const [statusUpdatingIds, setStatusUpdatingIds] = useState<Set<number>>(
+    new Set(),
+  );
 
   // ── Calendar state ──────────────────────────────
   const [calendarCurrentDate, setCalendarCurrentDate] = useState(new Date());
@@ -211,6 +265,58 @@ export function ConstructionSiteHistory() {
     }
   };
 
+  const fetchTasks = async () => {
+    if (!siteId) return;
+    setTasksLoading(true);
+    try {
+      const response = await getAllTasks();
+      // Filter to only tasks belonging to this site (no pagination on backend)
+      setTasks(response.data.filter((t) => t.constructionSiteId === siteId));
+    } catch (err: any) {
+      toast.error("Erreur lors du chargement des tâches", {
+        description: err?.message,
+      });
+    } finally {
+      setTasksLoading(false);
+    }
+  };
+
+  const handleUpdateTaskStatus = async (taskId: number, status: TaskStatus) => {
+    setStatusUpdatingIds((prev) => new Set(prev).add(taskId));
+    try {
+      await updateTaskStatus(taskId, { status });
+      setTasks((prev) =>
+        prev.map((t) => (t.id === taskId ? { ...t, status } : t)),
+      );
+      toast("Statut de la tâche mis à jour");
+    } catch (err: any) {
+      toast.error("Erreur lors de la mise à jour du statut", {
+        description: err?.message,
+      });
+    } finally {
+      setStatusUpdatingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(taskId);
+        return next;
+      });
+    }
+  };
+
+  const handleDeleteTask = async () => {
+    if (deleteTaskId === null) return;
+    try {
+      await deleteTask(deleteTaskId);
+      setTasks((prev) => prev.filter((t) => t.id !== deleteTaskId));
+      toast("Tâche supprimée");
+    } catch (err: any) {
+      toast.error("Erreur lors de la suppression de la tâche", {
+        description: err?.message,
+      });
+    } finally {
+      setDeleteTaskId(null);
+    }
+  };
+
   const fetchCalendarEvents = useCallback(async () => {
     const month = calendarCurrentDate.getMonth() + 1;
     const year = calendarCurrentDate.getFullYear();
@@ -246,11 +352,21 @@ export function ConstructionSiteHistory() {
       case "retours":
         fetchReturns(returnsPage);
         break;
+      case "tasks":
+        fetchTasks();
+        break;
       case "calendar":
         fetchCalendarEvents();
         break;
     }
-  }, [activeTab, exportsPage, requestsPage, returnsPage, fetchCalendarEvents]);
+  }, [
+    activeTab,
+    exportsPage,
+    requestsPage,
+    returnsPage,
+    siteId,
+    fetchCalendarEvents,
+  ]);
 
   const handleTabChange = (value: string) => {
     setActiveTab(value as TabValue);
@@ -314,13 +430,6 @@ export function ConstructionSiteHistory() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button
-            variant="outline"
-            className="gap-2 border-border h-10 shadow-sm"
-          >
-            <Filter className="h-4 w-4" />
-            Filtres avancés
-          </Button>
           <Button variant="outline" className="gap-2 h-10 shadow-sm">
             <ArrowDown className="h-4 w-4" />
             Exporter historique
@@ -356,7 +465,12 @@ export function ConstructionSiteHistory() {
         onValueChange={handleTabChange}
         className="w-full"
       >
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList
+          className={cn(
+            "grid w-full",
+            canViewTask ? "grid-cols-5" : "grid-cols-4",
+          )}
+        >
           <TabsTrigger value="sorties" className="gap-2">
             <Truck className="h-4 w-4" /> Sorties
           </TabsTrigger>
@@ -366,6 +480,11 @@ export function ConstructionSiteHistory() {
           <TabsTrigger value="retours" className="gap-2">
             <AlertCircle className="h-4 w-4" /> Retours
           </TabsTrigger>
+          {canViewTask && (
+            <TabsTrigger value="tasks" className="gap-2">
+              <ListChecks className="h-4 w-4" /> Tâches
+            </TabsTrigger>
+          )}
           <TabsTrigger value="calendar" className="gap-2">
             <CalendarIcon className="h-4 w-4" /> Calendrier
           </TabsTrigger>
@@ -639,6 +758,144 @@ export function ConstructionSiteHistory() {
               </Pagination>
             </>
           )}
+        </TabsContent>
+
+        {/* Tasks Tab */}
+        <TabsContent value="tasks" className="mt-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-foreground">
+              Tâches du chantier
+            </h2>
+            {canCreateTask && (
+              <Button
+                variant="outline"
+                onClick={() => setCreateTaskOpen(true)}
+                className="gap-2 h-9 shadow-sm"
+              >
+                <Plus className="h-4 w-4" />
+                Nouvelle tâche
+              </Button>
+            )}
+          </div>
+
+          {tasksLoading ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : tasks.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <ListChecks className="mx-auto h-8 w-8 mb-2 opacity-50" />
+              <p>Aucune tâche trouvée pour ce chantier.</p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nom</TableHead>
+                  <TableHead>Description</TableHead>
+                  <TableHead>Date de création</TableHead>
+                  <TableHead>Date limite</TableHead>
+                  <TableHead>Statut</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {tasks.map((task) => (
+                  <TableRow key={task.id}>
+                    <TableCell className="font-medium">{task.name}</TableCell>
+                    <TableCell className="max-w-xs truncate text-muted-foreground">
+                      {task.description ? (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span>{task.description}</span>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-sm whitespace-pre-wrap">
+                            {task.description}
+                          </TooltipContent>
+                        </Tooltip>
+                      ) : (
+                        "—"
+                      )}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {format(parseISO(task.createdAt), "dd MMM yyyy", {
+                        locale: fr,
+                      })}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {format(parseISO(task.deadline), "dd MMM yyyy", {
+                        locale: fr,
+                      })}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={cn(
+                            "inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded border",
+                            TASK_STATUS_STYLES[task.status],
+                          )}
+                        >
+                          {TASK_STATUS_LABELS[task.status]}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        {canUpdateTaskStatus ? (
+                          <CustomSelect
+                            options={TASK_STATUS_OPTIONS}
+                            value={task.status}
+                            onValueChange={(v) =>
+                              handleUpdateTaskStatus(task.id, v as TaskStatus)
+                            }
+                            placeholder="Changer le statut"
+                            disabled={statusUpdatingIds.has(task.id)}
+                            className="h-8 w-[130px] text-xs"
+                          />
+                        ) : (
+                          <span
+                            className={cn(
+                              "inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded border",
+                              TASK_STATUS_STYLES[task.status],
+                            )}
+                          >
+                            {TASK_STATUS_LABELS[task.status]}
+                          </span>
+                        )}
+                        {canDeleteTask && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setDeleteTaskId(task.id)}
+                            className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+
+          <CreateTaskModal
+            open={createTaskOpen}
+            onOpenChange={setCreateTaskOpen}
+            constructionSiteId={siteId}
+            onSuccess={fetchTasks}
+          />
+
+          <ConfirmDeleteModal
+            open={deleteTaskId !== null}
+            onOpenChange={(open) => {
+              if (!open) setDeleteTaskId(null);
+            }}
+            onConfirm={handleDeleteTask}
+            title="Supprimer la tâche"
+            description="Êtes-vous sûr de vouloir supprimer cette tâche ? Cette action est irréversible."
+          />
         </TabsContent>
 
         {/* Calendar Tab */}

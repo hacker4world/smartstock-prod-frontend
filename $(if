@@ -1,0 +1,3 @@
+mobile-app - (Test-Path mobile-app\node_modules) {'EXISTS'} else {'MISSING'})
+backend - (Test-Path backend\node_modules) {'EXISTS'} else {'MISSING'})
+. - (Test-Path .\node_modules) {'EXISTS'} else {'MISSING'})

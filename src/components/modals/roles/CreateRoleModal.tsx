@@ -250,6 +250,16 @@ const permissionGroups = [
     icon: Bell, // add Bell to the lucide-react imports
     permissions: ["ACCESS_NOTIFICATIONS_PAGE", "VIEW_NOTIFICATION"],
   },
+  {
+    entity: "Tâches",
+    icon: ListChecks,
+    permissions: [
+      "VIEW_TASK",
+      "CREATE_TASK",
+      "UPDATE_TASK_STATUS",
+      "DELETE_TASK",
+    ],
+  },
 ];
 
 // Human-readable permission labels
@@ -340,6 +350,12 @@ const permissionLabels: Record<string, string> = {
   VIEW_NOTIFICATION: "Voir les notifications",
   UPDATE_CALENDAR_EVENT: "Modifier un événement",
  DELETE_CALENDAR_EVENT: "Supprimer un événement",
+  // Tasks
+  ACCESS_TASKS_PAGE: "Accès à la page",
+  VIEW_TASK: "Voir",
+  CREATE_TASK: "Créer",
+  UPDATE_TASK_STATUS: "Modifier le statut",
+  DELETE_TASK: "Supprimer",
 };
 
 interface CreateRoleModalProps {

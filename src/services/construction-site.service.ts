@@ -8,6 +8,11 @@ import {
 } from "@/models/ConstructionSite.model";
 import { apiClient } from "./axios.client";
 import { PaginatedAccounts } from "@/models/Account.model";
+import {
+  Task,
+  CreateTaskRequest,
+  UpdateTaskStatusRequest,
+} from "@/models/Task.model";
 
 export async function createConstructionSite(
   data: CreateConstructionSiteRequest,
@@ -128,3 +133,54 @@ export const getSiteRequests = (
     })
     .then((res) => res.data);
 };
+
+// ── Tasks ────────────────────────────────────────────
+
+/**
+ * Get all tasks (no pagination).
+ * GET /tasks
+ */
+export async function getAllTasks(): Promise<SuccessResponse<Task[]>> {
+  const response = await apiClient.get<SuccessResponse<Task[]>>("/tasks");
+  return response.data;
+}
+
+/**
+ * Create a task.
+ * POST /tasks
+ */
+export async function createTask(
+  data: CreateTaskRequest,
+): Promise<SuccessResponse<Task>> {
+  const response = await apiClient.post<SuccessResponse<Task>>(
+    "/tasks",
+    data,
+  );
+  return response.data;
+}
+
+/**
+ * Update a task's status.
+ * PATCH /tasks/:id/status
+ */
+export async function updateTaskStatus(
+  id: number,
+  data: UpdateTaskStatusRequest,
+): Promise<SuccessResponse<Task>> {
+  const response = await apiClient.patch<SuccessResponse<Task>>(
+    `/tasks/${id}/status`,
+    data,
+  );
+  return response.data;
+}
+
+/**
+ * Delete a task.
+ * DELETE /tasks/:id
+ */
+export async function deleteTask(
+  id: number,
+): Promise<SuccessResponse<null>> {
+  const response = await apiClient.delete<SuccessResponse<null>>(`/tasks/${id}`);
+  return response.data;
+}
