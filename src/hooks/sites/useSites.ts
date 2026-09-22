@@ -10,7 +10,6 @@ export function useSites() {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [filterModal, setFilterModal] = useState(false);
 
   // Zustand store
@@ -121,8 +120,6 @@ export function useSites() {
     setShowCreateModal,
     showDeleteModal,
     setShowDeleteModal,
-    showDetailsModal,
-    setShowDetailsModal,
     filterModal,
     setFilterModal,
 

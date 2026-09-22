@@ -1,6 +1,6 @@
 // src/pages/ConstructionSiteHistory.tsx
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,8 @@ import {
   CalendarPlus,
   ListChecks,
   Plus,
+  IdCard,
+  List,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -60,12 +62,15 @@ import {
   deleteTask,
 } from "@/services/construction-site.service";
 import { fetchSiteCalendar } from "@/services/calendar.service";
+import { getConstructionSite } from "@/services/construction-site.service";
 import { useAuthStore } from "@/store/authStore";
 import { PermissionName } from "@/models/permissions.enum";
 import { toast } from "sonner";
 import { CreateTaskModal } from "@/components/modals/sites/CreateTaskModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { TasksTable } from "@/components/dashboard/TasksTable";
+import { SiteInformationsTab } from "@/components/sites/SiteInformationsTab";
+import type { SiteModel } from "@/models/Site.model";
 import type { Task, TaskStatus } from "@/models/Task.model";
 
 // ── Calendar types & helpers ───────────────────────
@@ -142,10 +147,63 @@ const EventBadge = ({ type, title }: { type: EventType; title: string }) => {
 
 // ── Main component ──────────────────────────────────
 type TabValue = "sorties" | "demandes" | "retours" | "tasks" | "calendar";
+type OuterTabValue = "historique" | "informations";
 
 export function ConstructionSiteHistory() {
   const { id } = useParams<{ id: string }>();
   const siteId = Number(id);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // ── Outer tab (history vs. site informations) ────
+  const outerTab: OuterTabValue = useMemo(() => {
+    return searchParams.get("tab") === "informations"
+      ? "informations"
+      : "historique";
+  }, [searchParams]);
+
+  const handleOuterTabChange = (value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value === "informations") {
+      next.set("tab", "informations");
+    } else {
+      next.delete("tab");
+    }
+    setSearchParams(next, { replace: true });
+  };
+
+  // ── Site (for the informations tab & the header) ──
+  const [site, setSite] = useState<SiteModel | null>(null);
+  const [siteLoading, setSiteLoading] = useState(false);
+
+  const fetchSite = useCallback(async () => {
+    if (!siteId) return;
+    setSiteLoading(true);
+    try {
+      const response = await getConstructionSite(siteId);
+      const s = response.data;
+      setSite({
+        id: s.id,
+        name: s.name,
+        address: s.address,
+        managerName: s.manager
+          ? `${s.manager.firstname} ${s.manager.lastname}`
+          : "—",
+        managerId: s.manager?.id,
+        createdAt: s.createdAt,
+        updatedAt: s.updatedAt,
+      });
+    } catch (err: any) {
+      toast.error("Erreur lors du chargement du chantier", {
+        description: err?.message,
+      });
+    } finally {
+      setSiteLoading(false);
+    }
+  }, [siteId]);
+
+  useEffect(() => {
+    fetchSite();
+  }, [fetchSite]);
 
   // ── Task permissions ─────────────────────────────
   const permissions = useAuthStore((state) => state.permissions);
@@ -399,7 +457,7 @@ export function ConstructionSiteHistory() {
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">
-            Historique du chantier
+            {site ? site.name : "Historique du chantier"}
           </h1>
           <p className="text-muted-foreground mt-1">
             Mouvements du chantier{" "}
@@ -436,6 +494,22 @@ export function ConstructionSiteHistory() {
         />
       </div>
 
+      {/* Outer Tabs: history / informations */}
+      <Tabs
+        value={outerTab}
+        onValueChange={handleOuterTabChange}
+        className="w-full"
+      >
+        <TabsList className="grid w-full grid-cols-2 mb-6">
+          <TabsTrigger value="historique" className="gap-2">
+            <List className="h-4 w-4" /> Historique
+          </TabsTrigger>
+          <TabsTrigger value="informations" className="gap-2">
+            <IdCard className="h-4 w-4" /> Informations du chantier
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="historique" className="space-y-4 focus-visible:outline-none">
       {/* Tabs */}
       <Tabs
         value={activeTab}
@@ -898,6 +972,16 @@ export function ConstructionSiteHistory() {
                 </div>
               )}
           </div>
+        </TabsContent>
+      </Tabs>
+        </TabsContent>
+
+        {/* Informations Tab */}
+        <TabsContent
+          value="informations"
+          className="space-y-4 focus-visible:outline-none"
+        >
+          <SiteInformationsTab site={site} onSuccess={fetchSite} />
         </TabsContent>
       </Tabs>
     </DashboardLayout>

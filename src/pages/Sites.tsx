@@ -1,7 +1,6 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { CreateSiteModal } from "@/components/modals/sites/CreateSiteModal";
 import { FilterSitesModal } from "@/components/modals/sites/FilterSitesModal";
-import { SiteDetailsModal } from "@/components/modals/sites/SiteDetailsModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { Button } from "@/components/ui/button";
@@ -46,8 +45,6 @@ export function Sites() {
     setShowCreateModal,
     showDeleteModal,
     setShowDeleteModal,
-    showDetailsModal,
-    setShowDetailsModal,
     filterModal,
     setFilterModal,
     handleConfirmDeleteSite,
@@ -241,18 +238,16 @@ export function Sites() {
                         </Button>
                       </Link>
                       {/* View Button */}
-                      <Button
-                        onClick={() => {
-                          setSelectedSite(site);
-                          setShowDetailsModal(true);
-                        }}
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                      >
-                        <span className="sr-only">Voir détails</span>
-                        <Eye className="h-4 w-4" />
-                      </Button>
+                      <Link to={`/construction-site/${site.id}?tab=informations`}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                        >
+                          <span className="sr-only">Voir détails</span>
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                      </Link>
 
                       {/* Delete Button */}
                       <Button
@@ -314,13 +309,6 @@ export function Sites() {
       <CreateSiteModal
         open={showCreateModal}
         onOpenChange={setShowCreateModal}
-      />
-
-      {/* Details/Update Site Modal */}
-      <SiteDetailsModal
-        open={showDetailsModal}
-        onOpenChange={() => setShowDetailsModal(false)}
-        site={selectedSite ?? null}
       />
 
       {/* Filter Sites Modal */}
