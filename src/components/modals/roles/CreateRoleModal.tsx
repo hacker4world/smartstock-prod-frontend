@@ -50,6 +50,7 @@ import {
   Clock,
   CheckCircle2,
   Bell,
+  Smartphone,
 } from "lucide-react";
 import { createRole } from "@/services/role.service";
 
@@ -260,6 +261,11 @@ const permissionGroups = [
       "DELETE_TASK",
     ],
   },
+  {
+    entity: "Application mobile",
+    icon: Smartphone,
+    permissions: ["ACCESS_MOBILE_APP"],
+  },
 ];
 
 // Human-readable permission labels
@@ -349,13 +355,15 @@ const permissionLabels: Record<string, string> = {
   ACCESS_NOTIFICATIONS_PAGE: "Accès à la page",
   VIEW_NOTIFICATION: "Voir les notifications",
   UPDATE_CALENDAR_EVENT: "Modifier un événement",
- DELETE_CALENDAR_EVENT: "Supprimer un événement",
+  DELETE_CALENDAR_EVENT: "Supprimer un événement",
   // Tasks
   ACCESS_TASKS_PAGE: "Accès à la page",
   VIEW_TASK: "Voir",
   CREATE_TASK: "Créer",
   UPDATE_TASK_STATUS: "Modifier le statut",
   DELETE_TASK: "Supprimer",
+  // Mobile app
+  ACCESS_MOBILE_APP: "Accéder à l'application mobile",
 };
 
 interface CreateRoleModalProps {
@@ -397,6 +405,7 @@ export function CreateRoleModal({
     );
 
     try {
+      console.log(permissions);
       await createRole({
         name: data.name,
         permissions: permissions,
@@ -405,6 +414,8 @@ export function CreateRoleModal({
       resetAndClose();
       if (onRoleCreated) onRoleCreated();
     } catch (err: any) {
+      console.log(err);
+
       // Extraction du message d'erreur provenant d'axios / nestjs
       const message =
         err?.response?.data?.message ||

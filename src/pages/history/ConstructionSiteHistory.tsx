@@ -37,7 +37,6 @@ import {
   MapPin,
   CalendarPlus,
   ListChecks,
-  Trash2,
   Plus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -66,8 +65,7 @@ import { PermissionName } from "@/models/permissions.enum";
 import { toast } from "sonner";
 import { CreateTaskModal } from "@/components/modals/sites/CreateTaskModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
-import { CustomSelect } from "@/components/reusables/CustomSelect";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TasksTable } from "@/components/dashboard/TasksTable";
 import type { Task, TaskStatus } from "@/models/Task.model";
 
 // ── Calendar types & helpers ───────────────────────
@@ -144,27 +142,6 @@ const EventBadge = ({ type, title }: { type: EventType; title: string }) => {
 
 // ── Main component ──────────────────────────────────
 type TabValue = "sorties" | "demandes" | "retours" | "tasks" | "calendar";
-
-const TASK_STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
-  { value: "pending", label: "En attente" },
-  { value: "in_progress", label: "En cours" },
-  { value: "completed", label: "Terminée" },
-];
-
-const TASK_STATUS_STYLES: Record<TaskStatus, string> = {
-  pending:
-    "bg-yellow-100 text-yellow-700 border-yellow-200 dark:bg-yellow-900/30 dark:text-yellow-400 dark:border-yellow-800",
-  in_progress:
-    "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800",
-  completed:
-    "bg-green-100 text-green-700 border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800",
-};
-
-const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
-  pending: "En attente",
-  in_progress: "En cours",
-  completed: "Terminée",
-};
 
 export function ConstructionSiteHistory() {
   const { id } = useParams<{ id: string }>();
@@ -762,123 +739,17 @@ export function ConstructionSiteHistory() {
 
         {/* Tasks Tab */}
         <TabsContent value="tasks" className="mt-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-foreground">
-              Tâches du chantier
-            </h2>
-            {canCreateTask && (
-              <Button
-                variant="outline"
-                onClick={() => setCreateTaskOpen(true)}
-                className="gap-2 h-9 shadow-sm"
-              >
-                <Plus className="h-4 w-4" />
-                Nouvelle tâche
-              </Button>
-            )}
-          </div>
-
-          {tasksLoading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
-          ) : tasks.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <ListChecks className="mx-auto h-8 w-8 mb-2 opacity-50" />
-              <p>Aucune tâche trouvée pour ce chantier.</p>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nom</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>Date de création</TableHead>
-                  <TableHead>Date limite</TableHead>
-                  <TableHead>Statut</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {tasks.map((task) => (
-                  <TableRow key={task.id}>
-                    <TableCell className="font-medium">{task.name}</TableCell>
-                    <TableCell className="max-w-xs truncate text-muted-foreground">
-                      {task.description ? (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span>{task.description}</span>
-                          </TooltipTrigger>
-                          <TooltipContent className="max-w-sm whitespace-pre-wrap">
-                            {task.description}
-                          </TooltipContent>
-                        </Tooltip>
-                      ) : (
-                        "—"
-                      )}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {format(parseISO(task.createdAt), "dd MMM yyyy", {
-                        locale: fr,
-                      })}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {format(parseISO(task.deadline), "dd MMM yyyy", {
-                        locale: fr,
-                      })}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={cn(
-                            "inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded border",
-                            TASK_STATUS_STYLES[task.status],
-                          )}
-                        >
-                          {TASK_STATUS_LABELS[task.status]}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        {canUpdateTaskStatus ? (
-                          <CustomSelect
-                            options={TASK_STATUS_OPTIONS}
-                            value={task.status}
-                            onValueChange={(v) =>
-                              handleUpdateTaskStatus(task.id, v as TaskStatus)
-                            }
-                            placeholder="Changer le statut"
-                            disabled={statusUpdatingIds.has(task.id)}
-                            className="h-8 w-[130px] text-xs"
-                          />
-                        ) : (
-                          <span
-                            className={cn(
-                              "inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded border",
-                              TASK_STATUS_STYLES[task.status],
-                            )}
-                          >
-                            {TASK_STATUS_LABELS[task.status]}
-                          </span>
-                        )}
-                        {canDeleteTask && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setDeleteTaskId(task.id)}
-                            className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+          <TasksTable
+            tasks={tasks}
+            loading={tasksLoading}
+            canUpdateTaskStatus={canUpdateTaskStatus}
+            canDeleteTask={canDeleteTask}
+            canCreateTask={canCreateTask}
+            statusUpdatingIds={statusUpdatingIds}
+            onUpdateStatus={handleUpdateTaskStatus}
+            onDelete={setDeleteTaskId}
+            onCreate={() => setCreateTaskOpen(true)}
+          />
 
           <CreateTaskModal
             open={createTaskOpen}

@@ -50,6 +50,7 @@ import {
   Clock,
   CheckCircle2,
   Bell,
+  Smartphone,
 } from "lucide-react";
 import { updateRole } from "@/services/role.service";
 import { RoleResponse } from "@/models/Role.model";
@@ -254,6 +255,11 @@ const permissionGroups = [
       "DELETE_TASK",
     ],
   },
+  {
+    entity: "Application mobile",
+    icon: Smartphone,
+    permissions: ["ACCESS_MOBILE_APP"],
+  },
 ];
 
 const permissionLabels: Record<string, string> = {
@@ -349,6 +355,8 @@ const permissionLabels: Record<string, string> = {
   CREATE_TASK: "Créer",
   UPDATE_TASK_STATUS: "Modifier le statut",
   DELETE_TASK: "Supprimer",
+  // Mobile app
+  ACCESS_MOBILE_APP: "Accéder à l'application mobile",
 };
 // -----------------------------------------------------------------------------------------
 
