@@ -1,13 +1,11 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useUnitStore } from "@/store/unitStore";
 import { useWarehouseStore } from "@/store/warehouseStore";
-import { useCategoryStore } from "@/store/categoryStore";
+import { useCategoryOptionsStore } from "@/store/categoryOptionsStore";
 import { getAllUnits } from "@/services/unit.service";
 import { getAllWarehouses } from "@/services/warehouse.service";
-import { getFilteredCategories } from "@/services/category.service";
-import { mapToCategoryModel } from "@/models/Category.model";
 import { productClient } from "@/services/product.service";
 import {
   productToArticleModel,
@@ -74,11 +72,9 @@ export function useCreateProduct(
   const [warehousesError, setWarehousesError] = useState<string | null>(null);
 
   // ── Category state ──────────────────────────────────────
-  const [categoryOptions, setCategoryOptions] = useState<IconSelectOption[]>(
-    [],
-  );
-  const [loadingCategories, setLoadingCategories] = useState(false);
-  const [categoriesError, setCategoriesError] = useState<string | null>(null);
+  // Options come from the dedicated "category options" store (see below), so
+  // only the search state still lives here.
+  const [categorySearchQuery, setCategorySearchQuery] = useState("");
 
   const form = useForm<CreateProductFormData>({
     resolver: zodResolver(createProductSchema),
@@ -120,19 +116,40 @@ export function useCreateProduct(
   }, []);
 
   // ── Load categories on mount ────────────────────────────
+  // Uses the dedicated "category options" store, which fetches all categories
+  // (id + name) once from the API and caches them.
+  const loadCategoryOptions = useCategoryOptionsStore(
+    (state) => state.loadCategoryOptions,
+  );
+  const cachedCategoryOptions = useCategoryOptionsStore(
+    (state) => state.categoryOptions,
+  );
+  const categoryOptionsError = useCategoryOptionsStore((state) => state.error);
+  const loadingCategoryOptions = useCategoryOptionsStore(
+    (state) => state.isLoading,
+  );
+
   useEffect(() => {
-    const store = useCategoryStore.getState();
+    loadCategoryOptions();
+  }, [loadCategoryOptions]);
 
-    if (store.categories.length > 0) {
-      setCategoryOptions(
-        store.categories.map((c) => ({ value: c.id, label: c.name })),
-      );
-      return;
-    }
+  const categoryOptions: IconSelectOption[] = useMemo(() => {
+    const query = categorySearchQuery.trim().toLowerCase();
+    const matches = query
+      ? cachedCategoryOptions.filter((c) =>
+          c.name.toLowerCase().includes(query),
+        )
+      : cachedCategoryOptions;
+    return matches.map((c) => ({ value: c.id, label: c.name }));
+  }, [cachedCategoryOptions, categorySearchQuery]);
 
-    loadCategoriesFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const loadingCategories = loadingCategoryOptions;
+  const categoriesError = categoryOptionsError;
+
+  // ── Category search (filters the cached options client-side) ────
+  const handleCategorySearch = async (query: string) => {
+    setCategorySearchQuery(query);
+  };
 
   // ── API loaders ─────────────────────────────────────────
 
@@ -192,73 +209,6 @@ export function useCreateProduct(
     }
   };
 
-  const loadCategoriesFromApi = async () => {
-    setLoadingCategories(true);
-    setCategoriesError(null);
-
-    try {
-      const response = await getFilteredCategories({
-        page: 1,
-        pageSize: 50,
-      });
-      const items = response.data.items.map(mapToCategoryModel);
-      setCategoryOptions(items.map((c) => ({ value: c.id, label: c.name })));
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setCategoriesError(
-            apiMessage || "Erreur lors du chargement des catégories",
-          );
-        } else {
-          setCategoriesError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setCategoriesError("Erreur lors du chargement des catégories");
-      }
-    } finally {
-      setLoadingCategories(false);
-    }
-  };
-
-  // ── Category search (triggered on Enter key) ────────────
-  const handleCategorySearch = async (query: string) => {
-    setLoadingCategories(true);
-    setCategoriesError(null);
-
-    try {
-      const response = await getFilteredCategories({
-        page: 1,
-        pageSize: 50,
-        filters: query.trim() ? { name: query.trim() } : undefined,
-      });
-      const items = response.data.items.map(mapToCategoryModel);
-      setCategoryOptions(items.map((c) => ({ value: c.id, label: c.name })));
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setCategoriesError(
-            apiMessage || "Erreur lors de la recherche des catégories",
-          );
-        } else {
-          setCategoriesError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setCategoriesError("Erreur lors de la recherche des catégories");
-      }
-    } finally {
-      setLoadingCategories(false);
-    }
-  };
-
-  // ── Form submission ─────────────────────────────────────
   const onSubmit = async (data: CreateProductFormData) => {
     setIsLoading(true);
     setError(null);
@@ -304,6 +254,7 @@ export function useCreateProduct(
   const resetForm = () => {
     form.reset();
     setError(null);
+    setCategorySearchQuery("");
   };
 
   return {

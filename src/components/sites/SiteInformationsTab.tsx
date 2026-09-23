@@ -115,7 +115,7 @@ export function SiteInformationsTab({
 
   return (
     <div className="mt-6">
-      <div className="max-w-3xl rounded-xl border border-border bg-card shadow-sm p-6 space-y-6">
+      <div className="w-full rounded-xl border border-border bg-card shadow-sm p-6 space-y-6">
         {/* Edit Mode Toggle */}
         <div
           className={cn(

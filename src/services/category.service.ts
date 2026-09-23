@@ -1,5 +1,6 @@
 import {
   Category,
+  CategoryOption,
   CreateCategoryDto,
   ListCategoryRequest,
   UpdateCategoryDto,
@@ -21,6 +22,16 @@ export async function createCategory(
 export async function getAllCategories(): Promise<ApiResponse<Category[]>> {
   const response = await apiClient.get<ApiResponse<Category[]>>(
     "/classification/categories",
+  );
+  return response.data;
+}
+
+/** Get all category options (id + name only), no pagination, no relationships */
+export async function getCategoryOptions(): Promise<
+  ApiResponse<CategoryOption[]>
+> {
+  const response = await apiClient.get<ApiResponse<CategoryOption[]>>(
+    "/classification/categories/options",
   );
   return response.data;
 }

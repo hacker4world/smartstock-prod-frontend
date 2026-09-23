@@ -50,3 +50,9 @@ export interface ListCategoryRequest {
   pageSize?: number;
   filters?: CategoryFilters;
 }
+
+/** Lightweight category option used to populate select inputs (id + name only) */
+export interface CategoryOption {
+  id: number;
+  name: string;
+}
