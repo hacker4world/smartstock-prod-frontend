@@ -2,6 +2,7 @@
 import { apiClient } from "./axios.client";
 import type {
   SupplierModel,
+  SupplierOption,
   CreateSupplierRequest,
   UpdateSupplierRequest,
   ListSupplierRequest,
@@ -23,6 +24,15 @@ export async function createSupplier(
 export async function getAllSuppliers(): Promise<ApiResponse<SupplierModel[]>> {
   const response =
     await apiClient.get<ApiResponse<SupplierModel[]>>("/suppliers");
+  return response.data;
+}
+
+/** Get all supplier options (id + name only), no pagination, no relationships */
+export async function getSupplierOptions(): Promise<
+  ApiResponse<SupplierOption[]>
+> {
+  const response =
+    await apiClient.get<ApiResponse<SupplierOption[]>>("/suppliers/options");
   return response.data;
 }
 

@@ -59,15 +59,12 @@ export function CreateImportModal({
     supplierOptions,
     loadingSuppliers,
     suppliersError,
-    handleSupplierSearch,
     manufacturerOptions,
     loadingManufacturers,
     manufacturersError,
-    handleManufacturerSearch,
     productOptions,
     loadingProducts,
     productsError,
-    handleProductSearch,
     importItems,
     addItem,
     removeItem,
@@ -183,7 +180,6 @@ export function CreateImportModal({
                             onValueChange={(value) =>
                               field.onChange(Number(value))
                             }
-                            onSearch={handleSupplierSearch}
                             placeholder="Sélectionner un fournisseur"
                             searchable
                             disabled={isLoading}
@@ -225,7 +221,6 @@ export function CreateImportModal({
                             onValueChange={(value) =>
                               field.onChange(Number(value))
                             }
-                            onSearch={handleManufacturerSearch}
                             placeholder="Sélectionner un fabricant"
                             searchable
                             disabled={isLoading}
@@ -298,7 +293,7 @@ export function CreateImportModal({
                         )}
                       </div>
 
-                      {/* Product select — search triggered on Enter */}
+                      {/* Product select — filtered client-side from the cached options */}
                       <div>
                         <FormLabel className="text-xs">
                           <Package className="h-3 w-3 inline mr-1 text-muted-foreground" />
@@ -318,7 +313,6 @@ export function CreateImportModal({
                             onValueChange={(value) =>
                               updateItem(index, "productId", Number(value))
                             }
-                            onSearch={handleProductSearch}
                             placeholder="Sélectionner un produit"
                             searchable
                             disabled={isLoading}

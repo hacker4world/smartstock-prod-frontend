@@ -63,6 +63,8 @@ import {
   EXPORT_TYPE_BADGE_CLASSES,
   EXPORT_TYPE_ICONS,
 } from "@/models/export.model";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 
 type InnerTabValue = "products" | "exports";
 type OuterTabValue = "informations" | "edit";
@@ -71,6 +73,11 @@ export function WarehouseDetails() {
   const { id } = useParams<{ id: string }>();
   const warehouseId = Number(id);
   const navigate = useNavigate();
+
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canUpdateWarehouse = permissionSet.has(PermissionName.UPDATE_WAREHOUSE);
+  const canDeleteWarehouse = permissionSet.has(PermissionName.DELETE_WAREHOUSE);
 
   // ── Warehouse data ─────────────────────────────────────
   const [warehouse, setWarehouse] = useState<WarehouseModel | null>(null);
@@ -303,20 +310,22 @@ export function WarehouseDetails() {
           Retour aux dépôts
         </Button>
 
-        <Button
-          variant="destructive"
-          size="sm"
-          onClick={() => setShowDeleteModal(true)}
-          disabled={deleteLoading}
-          className="gap-2"
-        >
-          {deleteLoading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Trash2 className="h-4 w-4" />
-          )}
-          Supprimer
-        </Button>
+        {canDeleteWarehouse && (
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => setShowDeleteModal(true)}
+            disabled={deleteLoading}
+            className="gap-2"
+          >
+            {deleteLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Trash2 className="h-4 w-4" />
+            )}
+            Supprimer
+          </Button>
+        )}
       </div>
 
       {/* ── Header ───────────────────────────────────────── */}
@@ -641,9 +650,9 @@ export function WarehouseDetails() {
           </Tabs>
         </TabsContent>
 
-        {/* ══════════════════════════════════════════════════
+{/* ══════════════════════════════════════════════════
             TAB 2 — MODIFIER (update form)
-            ══════════════════════════════════════════════════ */}
+            ═══════════════════════════════════════════════════ */}
         <TabsContent value="edit" className="mt-6 space-y-6">
           <div className="rounded-xl border border-border bg-card shadow-sm p-6">
             <h3 className="text-lg font-semibold text-foreground mb-6 flex items-center gap-2">
@@ -654,7 +663,11 @@ export function WarehouseDetails() {
             <Form {...form}>
               <form
                 id="update-warehouse-form"
-                onSubmit={form.handleSubmit(onSubmit)}
+                onSubmit={
+                  canUpdateWarehouse
+                    ? form.handleSubmit(onSubmit)
+                    : (e) => e.preventDefault()
+                }
                 className="space-y-6"
               >
                 {updateError && (
@@ -665,54 +678,59 @@ export function WarehouseDetails() {
                   />
                 )}
 
-                <div className="grid grid-cols-1 gap-6">
-                  <FormField
-                    control={form.control}
-                    name="name"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="flex items-center gap-2">
-                          <Warehouse className="h-3.5 w-3.5 text-muted-foreground" />
-                          Nom :
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Nom du dépôt"
-                            disabled={updateLoading}
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                <fieldset
+                  disabled={updateLoading || !canUpdateWarehouse}
+                  className="space-y-6"
+                >
+                  <div className="grid grid-cols-1 gap-6">
+                    <FormField
+                      control={form.control}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center gap-2">
+                            <Warehouse className="h-3.5 w-3.5 text-muted-foreground" />
+                            Nom :
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="Nom du dépôt"
+                              disabled={updateLoading || !canUpdateWarehouse}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
 
-                <div className="flex items-center gap-3 pt-2">
-                  <Button
-                    type="submit"
-                    disabled={updateLoading}
-                    className="gap-2"
-                  >
-                    {updateLoading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <UserRoundPen className="h-4 w-4" />
-                    )}
-                    Enregistrer les modifications
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      resetUpdateForm();
-                      setOuterTab("informations");
-                    }}
-                    disabled={updateLoading}
-                  >
-                    Annuler
-                  </Button>
-                </div>
+                  <div className="flex items-center gap-3 pt-2">
+                    <Button
+                      type="submit"
+                      disabled={updateLoading || !canUpdateWarehouse}
+                      className="gap-2"
+                    >
+                      {updateLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <UserRoundPen className="h-4 w-4" />
+                      )}
+                      Enregistrer les modifications
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        resetUpdateForm();
+                        setOuterTab("informations");
+                      }}
+                      disabled={updateLoading}
+                    >
+                      Annuler
+                    </Button>
+                  </div>
+                </fieldset>
               </form>
             </Form>
           </div>

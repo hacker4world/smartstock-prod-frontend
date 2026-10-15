@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { createSupplier } from "@/services/supplier.service";
 import { useSupplierStore } from "@/store/supplierStore";
+import { useSupplierOptionsStore } from "@/store/supplierOptionsStore";
 import { toast } from "sonner";
 import { CreateSupplierRequest } from "@/models/Supplier.model";
 import {
@@ -40,6 +41,9 @@ export function useCreateSupplier(
     try {
       const response = await createSupplier(data as CreateSupplierRequest);
       useSupplierStore.getState().addSupplier(response.data);
+      useSupplierOptionsStore
+        .getState()
+        .addSupplierOption({ id: response.data.id, name: response.data.name });
       toast("Fournisseur ajouté avec succès");
       form.reset();
       onSuccess();

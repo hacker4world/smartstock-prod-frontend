@@ -1,19 +1,8 @@
 // /src/hooks/pending-imports/useCreateImport.ts
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
-import {
-  getAllSuppliers,
-  getFilteredSuppliers,
-} from "@/services/supplier.service";
-import {
-  getAllManufacturers,
-  getFilteredManufacturers,
-} from "@/services/manufacturer.service";
-import { productClient } from "@/services/product.service";
-import { useSupplierStore } from "@/store/supplierStore";
-import { useManufacturerStore } from "@/store/manufacturerStore";
 import {
   createImportSchema,
   CreateImportFormData,
@@ -25,6 +14,9 @@ import z from "zod";
 import { CreateImportItemDto } from "@/models/import-export.dtos";
 import { createImport } from "@/services/import-export.service";
 import { usePendingImportStore } from "@/store/pendingImportStore";
+import { useSupplierOptionsStore } from "@/store/supplierOptionsStore";
+import { useManufacturerOptionsStore } from "@/store/manufacturerOptionsStore";
+import { useProductOptionsStore } from "@/store/productOptionsStore";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/authStore";
 
@@ -51,19 +43,16 @@ interface UseCreateImportReturn {
   supplierOptions: IconSelectOption[];
   loadingSuppliers: boolean;
   suppliersError: string | null;
-  handleSupplierSearch: (query: string) => Promise<void>;
 
   // Manufacturer
   manufacturerOptions: IconSelectOption[];
   loadingManufacturers: boolean;
   manufacturersError: string | null;
-  handleManufacturerSearch: (query: string) => Promise<void>;
 
   // Product options (for product items)
   productOptions: IconSelectOption[];
   loadingProducts: boolean;
   productsError: string | null;
-  handleProductSearch: (query: string) => Promise<void>;
 
   // Product items management
   importItems: ImportItemFormData[];
@@ -95,26 +84,61 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // ── Supplier state ──────────────────────────────────────
-  const [supplierOptions, setSupplierOptions] = useState<IconSelectOption[]>(
-    [],
+  // ── Select options (dedicated options stores, independent from the
+  //    supplier / manufacturer / product table stores) ──
+  const loadSupplierOptions = useSupplierOptionsStore(
+    (state) => state.loadSupplierOptions,
   );
-  const [loadingSuppliers, setLoadingSuppliers] = useState(false);
-  const [suppliersError, setSuppliersError] = useState<string | null>(null);
+  const cachedSupplierOptions = useSupplierOptionsStore(
+    (state) => state.supplierOptions,
+  );
+  const suppliersError = useSupplierOptionsStore((state) => state.error);
+  const loadingSuppliers = useSupplierOptionsStore((state) => state.isLoading);
 
-  // ── Manufacturer state ──────────────────────────────────
-  const [manufacturerOptions, setManufacturerOptions] = useState<
-    IconSelectOption[]
-  >([]);
-  const [loadingManufacturers, setLoadingManufacturers] = useState(false);
-  const [manufacturersError, setManufacturersError] = useState<string | null>(
-    null,
+  const loadManufacturerOptions = useManufacturerOptionsStore(
+    (state) => state.loadManufacturerOptions,
+  );
+  const cachedManufacturerOptions = useManufacturerOptionsStore(
+    (state) => state.manufacturerOptions,
+  );
+  const manufacturersError = useManufacturerOptionsStore(
+    (state) => state.error,
+  );
+  const loadingManufacturers = useManufacturerOptionsStore(
+    (state) => state.isLoading,
   );
 
-  // ── Product options state ───────────────────────────────
-  const [productOptions, setProductOptions] = useState<IconSelectOption[]>([]);
-  const [loadingProducts, setLoadingProducts] = useState(false);
-  const [productsError, setProductsError] = useState<string | null>(null);
+  const loadProductOptions = useProductOptionsStore(
+    (state) => state.loadProductOptions,
+  );
+  const cachedProductOptions = useProductOptionsStore(
+    (state) => state.productOptions,
+  );
+  const productsError = useProductOptionsStore((state) => state.error);
+  const loadingProducts = useProductOptionsStore((state) => state.isLoading);
+
+  // Each store fetches its own list once, then serves every consumer from cache.
+  useEffect(() => {
+    loadSupplierOptions();
+    loadManufacturerOptions();
+    loadProductOptions();
+  }, [loadSupplierOptions, loadManufacturerOptions, loadProductOptions]);
+
+  const supplierOptions: IconSelectOption[] = useMemo(
+    () => cachedSupplierOptions.map((s) => ({ value: s.id, label: s.name })),
+    [cachedSupplierOptions],
+  );
+
+  const manufacturerOptions: IconSelectOption[] = useMemo(
+    () =>
+      cachedManufacturerOptions.map((m) => ({ value: m.id, label: m.name })),
+    [cachedManufacturerOptions],
+  );
+
+  const productOptions: IconSelectOption[] = useMemo(
+    () => cachedProductOptions.map((p) => ({ value: p.id, label: p.name })),
+    [cachedProductOptions],
+  );
 
   // ── Product items local state ───────────────────────────
   const [importItems, setImportItems] = useState<ImportItemFormData[]>([
@@ -161,240 +185,6 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
       },
     );
   }, [importItems, form]);
-
-  // ── Load suppliers on mount ─────────────────────────────
-  useEffect(() => {
-    const store = useSupplierStore.getState();
-    if (store.suppliers.length > 0) {
-      setSupplierOptions(
-        store.suppliers.map((s) => ({ value: s.id, label: s.name })),
-      );
-      return;
-    }
-    loadSuppliersFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── Load manufacturers on mount ─────────────────────────
-  useEffect(() => {
-    const store = useManufacturerStore.getState();
-    if (store.manufacturers.length > 0) {
-      setManufacturerOptions(
-        store.manufacturers.map((m) => ({ value: m.id, label: m.name })),
-      );
-      return;
-    }
-    loadManufacturersFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── Load ALL products on mount (initial list) ───────────
-  useEffect(() => {
-    loadAllProducts();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── API loaders ─────────────────────────────────────────
-
-  const loadSuppliersFromApi = async () => {
-    setLoadingSuppliers(true);
-    setSuppliersError(null);
-    try {
-      const response = await getAllSuppliers();
-      setSupplierOptions(
-        response.data.map((s) => ({ value: s.id, label: s.name })),
-      );
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setSuppliersError(
-            apiMessage || "Erreur lors du chargement des fournisseurs",
-          );
-        } else {
-          setSuppliersError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setSuppliersError("Erreur lors du chargement des fournisseurs");
-      }
-    } finally {
-      setLoadingSuppliers(false);
-    }
-  };
-
-  const loadManufacturersFromApi = async () => {
-    setLoadingManufacturers(true);
-    setManufacturersError(null);
-    try {
-      const response = await getAllManufacturers();
-      setManufacturerOptions(
-        response.data.map((m) => ({ value: m.id, label: m.name })),
-      );
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setManufacturersError(
-            apiMessage || "Erreur lors du chargement des fabricants",
-          );
-        } else {
-          setManufacturersError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setManufacturersError("Erreur lors du chargement des fabricants");
-      }
-    } finally {
-      setLoadingManufacturers(false);
-    }
-  };
-
-  // Loads all products in one go — initial list before any search
-  const loadAllProducts = async () => {
-    setLoadingProducts(true);
-    setProductsError(null);
-    try {
-      const response = await productClient.getFiltered({
-        page: 1,
-        pageSize: 200,
-      });
-      const items = response.data.data.items;
-      setProductOptions(
-        items.map((p) => ({
-          value: p.id,
-          label: `${p.name} (stock: ${p.stock})`,
-        })),
-      );
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setProductsError(
-            apiMessage || "Erreur lors du chargement des produits",
-          );
-        } else {
-          setProductsError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setProductsError("Erreur lors du chargement des produits");
-      }
-    } finally {
-      setLoadingProducts(false);
-    }
-  };
-
-  // ── Search handlers (triggered on Enter key via onSearch) ──
-
-  const handleSupplierSearch = async (query: string) => {
-    setLoadingSuppliers(true);
-    setSuppliersError(null);
-    try {
-      const response = await getFilteredSuppliers({
-        page: 1,
-        pageSize: 50,
-        filters: query.trim() ? { name: query.trim() } : undefined,
-      });
-      setSupplierOptions(
-        response.data.items.map((s) => ({ value: s.id, label: s.name })),
-      );
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setSuppliersError(
-            apiMessage || "Erreur lors de la recherche des fournisseurs",
-          );
-        } else {
-          setSuppliersError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setSuppliersError("Erreur lors de la recherche des fournisseurs");
-      }
-    } finally {
-      setLoadingSuppliers(false);
-    }
-  };
-
-  const handleManufacturerSearch = async (query: string) => {
-    setLoadingManufacturers(true);
-    setManufacturersError(null);
-    try {
-      const response = await getFilteredManufacturers({
-        page: 1,
-        pageSize: 50,
-        filters: query.trim() ? { name: query.trim() } : undefined,
-      });
-      setManufacturerOptions(
-        response.data.items.map((m) => ({ value: m.id, label: m.name })),
-      );
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setManufacturersError(
-            apiMessage || "Erreur lors de la recherche des fabricants",
-          );
-        } else {
-          setManufacturersError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setManufacturersError("Erreur lors de la recherche des fabricants");
-      }
-    } finally {
-      setLoadingManufacturers(false);
-    }
-  };
-
-  const handleProductSearch = async (query: string) => {
-    setLoadingProducts(true);
-    setProductsError(null);
-    try {
-      const response = await productClient.getFiltered({
-        page: 1,
-        pageSize: 50,
-        filters: query.trim() ? { name: query.trim() } : undefined,
-      });
-      const items = response.data.data.items;
-      setProductOptions(
-        items.map((p) => ({
-          value: p.id,
-          label: `${p.name} (stock: ${p.stock})`,
-        })),
-      );
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setProductsError(
-            apiMessage || "Erreur lors de la recherche des produits",
-          );
-        } else {
-          setProductsError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setProductsError("Erreur lors de la recherche des produits");
-      }
-    } finally {
-      setLoadingProducts(false);
-    }
-  };
 
   // ── Tab navigation ──────────────────────────────────────
   const goToNextTab = useCallback(async () => {
@@ -575,15 +365,12 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
     supplierOptions,
     loadingSuppliers,
     suppliersError,
-    handleSupplierSearch,
     manufacturerOptions,
     loadingManufacturers,
     manufacturersError,
-    handleManufacturerSearch,
     productOptions,
     loadingProducts,
     productsError,
-    handleProductSearch,
     importItems,
     addItem,
     removeItem,

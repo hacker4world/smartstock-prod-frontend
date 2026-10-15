@@ -23,9 +23,17 @@ import {
 } from "lucide-react";
 import { useCategoryStore } from "@/store/categoryStore";
 import { useNavigate } from "react-router-dom";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 
 export function Categories() {
   const navigate = useNavigate();
+
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canCreateCategory = permissionSet.has(PermissionName.CREATE_CATEGORY);
+  const canViewCategory = permissionSet.has(PermissionName.VIEW_CATEGORY);
+  const canDeleteCategory = permissionSet.has(PermissionName.DELETE_CATEGORY);
 
   const {
     categories,
@@ -97,13 +105,15 @@ export function Categories() {
             <Filter className="h-4 w-4" />
             Filtres avancés
           </Button>
-          <Button
-            onClick={() => setShowCreateModal(true)}
-            className="gap-2 h-10 shadow-sm"
-          >
-            <Plus className="h-4 w-4" />
-            Ajouter une catégorie
-          </Button>
+          {canCreateCategory && (
+            <Button
+              onClick={() => setShowCreateModal(true)}
+              className="gap-2 h-10 shadow-sm"
+            >
+              <Plus className="h-4 w-4" />
+              Ajouter une catégorie
+            </Button>
+          )}
         </div>
       </div>
 
@@ -214,31 +224,35 @@ export function Categories() {
                   <td className="px-6 py-4 text-right align-middle">
                     <div className="flex items-center justify-end gap-2">
                       {/* View Button — now navigates to detail page */}
-                      <Button
-                        onClick={() => {
-                          navigate(`/classement/categories/${category.id}`);
-                        }}
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                      >
-                        <span className="sr-only">Voir détails</span>
-                        <Eye className="h-4 w-4" />
-                      </Button>
+                      {canViewCategory && (
+                        <Button
+                          onClick={() => {
+                            navigate(`/classement/categories/${category.id}`);
+                          }}
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                        >
+                          <span className="sr-only">Voir détails</span>
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                      )}
 
                       {/* Delete Button */}
-                      <Button
-                        onClick={() => {
-                          setSelectedCategory(category);
-                          setShowDeleteModal(true);
-                        }}
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                      >
-                        <span className="sr-only">Supprimer</span>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {canDeleteCategory && (
+                        <Button
+                          onClick={() => {
+                            setSelectedCategory(category);
+                            setShowDeleteModal(true);
+                          }}
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        >
+                          <span className="sr-only">Supprimer</span>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>

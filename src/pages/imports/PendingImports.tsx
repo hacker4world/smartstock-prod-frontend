@@ -35,7 +35,7 @@ export function PendingImports() {
   const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
   const canCreateImport = permissionSet.has(PermissionName.CREATE_IMPORT);
   const canViewImport = permissionSet.has(PermissionName.VIEW_IMPORT);
-  const canDeleteImport = permissionSet.has(PermissionName.DELETE_IMPORT);
+  const canDeleteImport = permissionSet.has(PermissionName.DENY_IMPORT);
 
   const {
     imports,

@@ -7,6 +7,12 @@ export interface ManufacturerModel {
   updatedAt: string;
 }
 
+/** Lightweight manufacturer option used to populate select inputs (id + name only) */
+export interface ManufacturerOption {
+  id: number;
+  name: string;
+}
+
 export interface ManufacturerFilters {
   name?: string;
   contact?: string;

@@ -5,6 +5,7 @@ import type {
   UpdateManufacturerRequest,
   ListManufacturerRequest,
   ManufacturerModel,
+  ManufacturerOption,
 } from "../models/Manufacturer.model";
 import { ApiResponse, PaginatedData } from "@/models/global.model";
 
@@ -25,6 +26,16 @@ export async function getAllManufacturers(): Promise<
 > {
   const response =
     await apiClient.get<ApiResponse<ManufacturerModel[]>>("/manufacturers");
+  return response.data;
+}
+
+/** Get all manufacturer options (id + name only), no pagination, no relationships */
+export async function getManufacturerOptions(): Promise<
+  ApiResponse<ManufacturerOption[]>
+> {
+  const response = await apiClient.get<ApiResponse<ManufacturerOption[]>>(
+    "/manufacturers/options",
+  );
   return response.data;
 }
 

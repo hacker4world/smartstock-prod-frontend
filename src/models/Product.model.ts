@@ -20,6 +20,12 @@ export interface Product {
   suppliers: SupplierModel[];
 }
 
+/** Lightweight product option used to populate select inputs (id + name only) */
+export interface ProductOption {
+  id: number;
+  name: string;
+}
+
 // ──────────────────────────────────────────────
 // Filters (matches backend ProductFilters DTO)
 // ──────────────────────────────────────────────
@@ -90,4 +96,3 @@ export interface ListProductRequest {
   pageSize?: number;
   filters?: ProductFilters;
 }
-

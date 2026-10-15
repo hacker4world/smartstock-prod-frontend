@@ -50,6 +50,8 @@ import { productClient } from "@/services/product.service";
 import { useCategoryDetails } from "@/hooks/categories/useCategoryDetails";
 import type { CategoryModel } from "@/models/Category.model";
 import type { Product } from "@/models/Product.model";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 
 type TabValue = "products" | "edit";
 
@@ -57,6 +59,11 @@ export function CategoryDetails() {
   const { id } = useParams<{ id: string }>();
   const categoryId = Number(id);
   const navigate = useNavigate();
+
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canUpdateCategory = permissionSet.has(PermissionName.UPDATE_CATEGORY);
+  const canDeleteCategory = permissionSet.has(PermissionName.DELETE_CATEGORY);
 
   // ── Category data ───────────────────────────────────
   const [category, setCategory] = useState<CategoryModel | null>(null);
@@ -260,20 +267,22 @@ export function CategoryDetails() {
           Retour aux catégories
         </Button>
 
-        <Button
-          variant="destructive"
-          size="sm"
-          onClick={() => setShowDeleteModal(true)}
-          disabled={deleteLoading}
-          className="gap-2"
-        >
-          {deleteLoading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Trash2 className="h-4 w-4" />
-          )}
-          Supprimer
-        </Button>
+        {canDeleteCategory && (
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => setShowDeleteModal(true)}
+            disabled={deleteLoading}
+            className="gap-2"
+          >
+            {deleteLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Trash2 className="h-4 w-4" />
+            )}
+            Supprimer
+          </Button>
+        )}
       </div>
 
       {/* ── Header ────────────────────────────────────── */}
@@ -453,9 +462,9 @@ export function CategoryDetails() {
           )}
         </TabsContent>
 
-        {/* ════════════════════════════════════════════════
+{/* ════════════════════════════════════════════════
             TAB 2 — MODIFIER
-            ════════════════════════════════════════════════ */}
+            ═════════════════════════════════════════════════ */}
         <TabsContent value="edit" className="mt-6 space-y-6">
           <div className="rounded-xl border border-border bg-card shadow-sm p-6">
             <h3 className="text-lg font-semibold text-foreground mb-6 flex items-center gap-2">
@@ -474,91 +483,100 @@ export function CategoryDetails() {
             <Form {...form}>
               <form
                 id="update-category-form"
-                onSubmit={form.handleSubmit(onSubmit)}
+                onSubmit={
+                  canUpdateCategory
+                    ? form.handleSubmit(onSubmit)
+                    : (e) => e.preventDefault()
+                }
                 className="space-y-6"
               >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="name"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="flex items-center gap-2">
-                          <Tag className="h-3.5 w-3.5 text-muted-foreground" />
-                          Nom :
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Nom de la catégorie"
-                            disabled={updateLoading}
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                <fieldset
+                  disabled={updateLoading || !canUpdateCategory}
+                  className="space-y-6"
+                >
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center gap-2">
+                            <Tag className="h-3.5 w-3.5 text-muted-foreground" />
+                            Nom :
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="Nom de la catégorie"
+                              disabled={updateLoading || !canUpdateCategory}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
-                  <FormField
-                    control={form.control}
-                    name="subfamilyId"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="flex items-center gap-2">
-                          <FolderTree className="h-3.5 w-3.5 text-muted-foreground" />
-                          Sous-famille :
-                        </FormLabel>
-                        <FormControl>
-                          <CustomSelect
-                            options={subfamilyOptions}
-                            value={field.value}
-                            onValueChange={field.onChange}
-                            onSearch={handleSubfamilySearch}
-                            placeholder={
-                              loadingSubfamilies
-                                ? "Chargement des sous-familles..."
-                                : "Sélectionner une sous-famille"
-                            }
-                            searchable
-                            disabled={updateLoading || loadingSubfamilies}
-                          />
-                        </FormControl>
-                        {subfamilyError && (
-                          <p className="text-sm font-medium text-destructive mt-1">
-                            {subfamilyError}
-                          </p>
-                        )}
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                    <FormField
+                      control={form.control}
+                      name="subfamilyId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center gap-2">
+                            <FolderTree className="h-3.5 w-3.5 text-muted-foreground" />
+                            Sous-famille :
+                          </FormLabel>
+                          <FormControl>
+                            <CustomSelect
+                              options={subfamilyOptions}
+                              value={field.value}
+                              onValueChange={field.onChange}
+                              onSearch={handleSubfamilySearch}
+                              placeholder={
+                                loadingSubfamilies
+                                  ? "Chargement des sous-familles..."
+                                  : "Sélectionner une sous-famille"
+                              }
+                              searchable
+                              disabled={updateLoading || loadingSubfamilies || !canUpdateCategory}
+                            />
+                          </FormControl>
+                          {subfamilyError && (
+                            <p className="text-sm font-medium text-destructive mt-1">
+                              {subfamilyError}
+                            </p>
+                          )}
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+</div>
 
-                <div className="flex items-center gap-3 pt-2">
-                  <Button
-                    type="submit"
-                    disabled={updateLoading}
-                    className="gap-2"
-                  >
-                    {updateLoading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <UserRoundPen className="h-4 w-4" />
-                    )}
-                    Enregistrer les modifications
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      resetUpdateForm();
-                      setActiveTab("products");
-                    }}
-                    disabled={updateLoading}
-                  >
-                    Annuler
-                  </Button>
-                </div>
+                  <div className="flex items-center gap-3 pt-2">
+                    <Button
+                      type="submit"
+                      disabled={updateLoading || !canUpdateCategory}
+                      className="gap-2"
+                    >
+                      {updateLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <UserRoundPen className="h-4 w-4" />
+                      )}
+                      Enregistrer les modifications
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        resetUpdateForm();
+                        setActiveTab("products");
+                      }}
+                      disabled={updateLoading}
+                    >
+                      Annuler
+                    </Button>
+                  </div>
+                </fieldset>
               </form>
             </Form>
           </div>

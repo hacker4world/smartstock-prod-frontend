@@ -50,6 +50,8 @@ import { productClient } from "@/services/product.service";
 import { useUpdateUnit } from "@/hooks/units/updateUnit.hook";
 import type { UnitModel } from "@/models/Unit.model";
 import type { Product } from "@/models/Product.model";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 
 type OuterTabValue = "informations" | "edit";
 
@@ -57,6 +59,11 @@ export function UnitDetails() {
   const { id } = useParams<{ id: string }>();
   const unitId = Number(id);
   const navigate = useNavigate();
+
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canUpdateUnit = permissionSet.has(PermissionName.UPDATE_UNIT);
+  const canDeleteUnit = permissionSet.has(PermissionName.DELETE_UNIT);
 
   // ── Unit data ──────────────────────────────────────────
   const [unit, setUnit] = useState<UnitModel | null>(null);
@@ -239,20 +246,22 @@ export function UnitDetails() {
           Retour aux unités
         </Button>
 
-        <Button
-          variant="destructive"
-          size="sm"
-          onClick={() => setShowDeleteModal(true)}
-          disabled={deleteLoading}
-          className="gap-2"
-        >
-          {deleteLoading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Trash2 className="h-4 w-4" />
-          )}
-          Supprimer
-        </Button>
+        {canDeleteUnit && (
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => setShowDeleteModal(true)}
+            disabled={deleteLoading}
+            className="gap-2"
+          >
+            {deleteLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Trash2 className="h-4 w-4" />
+            )}
+            Supprimer
+          </Button>
+        )}
       </div>
 
       {/* ── Header ───────────────────────────────────────── */}
@@ -437,7 +446,11 @@ export function UnitDetails() {
             <Form {...form}>
               <form
                 id="update-unit-form"
-                onSubmit={form.handleSubmit(onSubmit)}
+                onSubmit={
+                  canUpdateUnit
+                    ? form.handleSubmit(onSubmit)
+                    : (e) => e.preventDefault()
+                }
                 className="space-y-6"
               >
                 {updateError && (
@@ -448,54 +461,59 @@ export function UnitDetails() {
                   />
                 )}
 
-                <div className="grid grid-cols-1 gap-6">
-                  <FormField
-                    control={form.control}
-                    name="name"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="flex items-center gap-2">
-                          <Ruler className="h-3.5 w-3.5 text-muted-foreground" />
-                          Nom :
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Nom de l'unité"
-                            disabled={updateLoading}
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                <fieldset
+                  disabled={updateLoading || !canUpdateUnit}
+                  className="space-y-6"
+                >
+                  <div className="grid grid-cols-1 gap-6">
+                    <FormField
+                      control={form.control}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center gap-2">
+                            <Ruler className="h-3.5 w-3.5 text-muted-foreground" />
+                            Nom :
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="Nom de l'unité"
+                              disabled={updateLoading || !canUpdateUnit}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
 
-                <div className="flex items-center gap-3 pt-2">
-                  <Button
-                    type="submit"
-                    disabled={updateLoading}
-                    className="gap-2"
-                  >
-                    {updateLoading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <UserRoundPen className="h-4 w-4" />
-                    )}
-                    Enregistrer les modifications
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      resetUpdateForm();
-                      setOuterTab("informations");
-                    }}
-                    disabled={updateLoading}
-                  >
-                    Annuler
-                  </Button>
-                </div>
+                  <div className="flex items-center gap-3 pt-2">
+                    <Button
+                      type="submit"
+                      disabled={updateLoading || !canUpdateUnit}
+                      className="gap-2"
+                    >
+                      {updateLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <UserRoundPen className="h-4 w-4" />
+                      )}
+                      Enregistrer les modifications
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        resetUpdateForm();
+                        setOuterTab("informations");
+                      }}
+                      disabled={updateLoading}
+                    >
+                      Annuler
+                    </Button>
+                  </div>
+                </fieldset>
               </form>
             </Form>
           </div>

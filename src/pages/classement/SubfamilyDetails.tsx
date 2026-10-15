@@ -59,6 +59,8 @@ import {
   mapToCategoryModel,
   type CategoryModel,
 } from "@/models/Category.model";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 
 type TabValue = "categories" | "edit";
 
@@ -66,6 +68,11 @@ export function SubfamilyDetails() {
   const { id } = useParams<{ id: string }>();
   const subfamilyId = Number(id);
   const navigate = useNavigate();
+
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canUpdateSubfamily = permissionSet.has(PermissionName.UPDATE_SUBFAMILY);
+  const canDeleteSubfamily = permissionSet.has(PermissionName.DELETE_SUBFAMILY);
 
   // ── Subfamily data ──────────────────────────────────
   const [subfamily, setSubfamily] = useState<SubfamilyModel | null>(null);
@@ -261,20 +268,22 @@ export function SubfamilyDetails() {
           Retour aux sous-familles
         </Button>
 
-        <Button
-          variant="destructive"
-          size="sm"
-          onClick={() => setShowDeleteModal(true)}
-          disabled={deleteLoading}
-          className="gap-2"
-        >
-          {deleteLoading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Trash2 className="h-4 w-4" />
-          )}
-          Supprimer
-        </Button>
+        {canDeleteSubfamily && (
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => setShowDeleteModal(true)}
+            disabled={deleteLoading}
+            className="gap-2"
+          >
+            {deleteLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Trash2 className="h-4 w-4" />
+            )}
+            Supprimer
+          </Button>
+        )}
       </div>
 
       {/* ── Header ────────────────────────────────────── */}
@@ -414,9 +423,9 @@ export function SubfamilyDetails() {
           )}
         </TabsContent>
 
-        {/* ════════════════════════════════════════════════
+{/* ════════════════════════════════════════════════
             TAB 2 — MODIFIER
-            ════════════════════════════════════════════════ */}
+            ═════════════════════════════════════════════════ */}
         <TabsContent value="edit" className="mt-6 space-y-6">
           <div className="rounded-xl border border-border bg-card shadow-sm p-6">
             <h3 className="text-lg font-semibold text-foreground mb-6 flex items-center gap-2">
@@ -435,89 +444,98 @@ export function SubfamilyDetails() {
             <Form {...form}>
               <form
                 id="update-subfamily-form"
-                onSubmit={form.handleSubmit(onSubmit)}
+                onSubmit={
+                  canUpdateSubfamily
+                    ? form.handleSubmit(onSubmit)
+                    : (e) => e.preventDefault()
+                }
                 className="space-y-6"
               >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="name"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="flex items-center gap-2">
-                          <FolderTree className="h-3.5 w-3.5 text-muted-foreground" />
-                          Nom :
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Nom de la sous-famille"
-                            disabled={updateLoading}
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                <fieldset
+                  disabled={updateLoading || !canUpdateSubfamily}
+                  className="space-y-6"
+                >
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center gap-2">
+                            <FolderTree className="h-3.5 w-3.5 text-muted-foreground" />
+                            Nom :
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="Nom de la sous-famille"
+                              disabled={updateLoading || !canUpdateSubfamily}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
-                  <FormField
-                    control={form.control}
-                    name="familyId"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="flex items-center gap-2">
-                          <Layers className="h-3.5 w-3.5 text-muted-foreground" />
-                          Famille :
-                        </FormLabel>
-                        <FormControl>
-                          <CustomSelect
-                            options={familyOptions}
-                            value={field.value}
-                            onValueChange={field.onChange}
-                            placeholder={
-                              loadingFamilies
-                                ? "Chargement des familles..."
-                                : "Sélectionner une famille"
-                            }
-                            disabled={updateLoading || loadingFamilies}
-                          />
-                        </FormControl>
-                        {familyError && (
-                          <p className="text-sm font-medium text-destructive mt-1">
-                            {familyError}
-                          </p>
-                        )}
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                    <FormField
+                      control={form.control}
+                      name="familyId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center gap-2">
+                            <Layers className="h-3.5 w-3.5 text-muted-foreground" />
+                            Famille :
+                          </FormLabel>
+                          <FormControl>
+                            <CustomSelect
+                              options={familyOptions}
+                              value={field.value}
+                              onValueChange={field.onChange}
+                              placeholder={
+                                loadingFamilies
+                                  ? "Chargement des familles..."
+                                  : "Sélectionner une famille"
+                              }
+                              disabled={updateLoading || loadingFamilies || !canUpdateSubfamily}
+                            />
+                          </FormControl>
+                          {familyError && (
+                            <p className="text-sm font-medium text-destructive mt-1">
+                              {familyError}
+                            </p>
+                          )}
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
 
-                <div className="flex items-center gap-3 pt-2">
-                  <Button
-                    type="submit"
-                    disabled={updateLoading}
-                    className="gap-2"
-                  >
-                    {updateLoading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <UserRoundPen className="h-4 w-4" />
-                    )}
-                    Enregistrer les modifications
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      resetUpdateForm();
-                      setActiveTab("categories");
-                    }}
-                    disabled={updateLoading}
-                  >
-                    Annuler
-                  </Button>
-                </div>
+                  <div className="flex items-center gap-3 pt-2">
+                    <Button
+                      type="submit"
+                      disabled={updateLoading || !canUpdateSubfamily}
+                      className="gap-2"
+                    >
+                      {updateLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <UserRoundPen className="h-4 w-4" />
+                      )}
+                      Enregistrer les modifications
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        resetUpdateForm();
+                        setActiveTab("categories");
+                      }}
+                      disabled={updateLoading}
+                    >
+                      Annuler
+                    </Button>
+                  </div>
+                </fieldset>
               </form>
             </Form>
           </div>

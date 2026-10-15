@@ -8,8 +8,16 @@ import { Input } from "@/components/ui/input";
 import { useFamilies } from "@/hooks/families/useFamilies";
 import { Eye, FolderTree, Loader2, Plus, Search, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 
 export function Families() {
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canCreateFamily = permissionSet.has(PermissionName.CREATE_FAMILY);
+  const canViewFamily = permissionSet.has(PermissionName.VIEW_FAMILY);
+  const canDeleteFamily = permissionSet.has(PermissionName.DELETE_FAMILY);
+
   const {
     families,
     total,
@@ -69,13 +77,15 @@ export function Families() {
           )}
         </div>
         <div className="flex gap-2">
-          <Button
-            onClick={() => setShowCreateModal(true)}
-            className="gap-2 h-10 shadow-sm"
-          >
-            <Plus className="h-4 w-4" />
-            Ajouter une famille
-          </Button>
+          {canCreateFamily && (
+            <Button
+              onClick={() => setShowCreateModal(true)}
+              className="gap-2 h-10 shadow-sm"
+            >
+              <Plus className="h-4 w-4" />
+              Ajouter une famille
+            </Button>
+          )}
         </div>
       </div>
 
@@ -172,31 +182,35 @@ export function Families() {
                   <td className="px-6 py-4 text-right align-middle">
                     <div className="flex items-center justify-end gap-2">
                       {/* View Button */}
-                      <Button
-                        onClick={() => {
-                          navigate(`/classement/families/${family.id}`);
-                        }}
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                      >
-                        <span className="sr-only">Voir détails</span>
-                        <Eye className="h-4 w-4" />
-                      </Button>
+                      {canViewFamily && (
+                        <Button
+                          onClick={() => {
+                            navigate(`/classement/families/${family.id}`);
+                          }}
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                        >
+                          <span className="sr-only">Voir détails</span>
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                      )}
 
                       {/* Delete Button */}
-                      <Button
-                        onClick={() => {
-                          setSelectedFamily(family);
-                          setShowDeleteModal(true);
-                        }}
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                      >
-                        <span className="sr-only">Supprimer</span>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {canDeleteFamily && (
+                        <Button
+                          onClick={() => {
+                            setSelectedFamily(family);
+                            setShowDeleteModal(true);
+                          }}
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        >
+                          <span className="sr-only">Supprimer</span>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>

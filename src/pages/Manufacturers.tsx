@@ -22,8 +22,21 @@ import {
   Trash2,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 
 export function Manufacturers() {
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canCreateManufacturer = permissionSet.has(
+    PermissionName.CREATE_MANUFACTURER,
+  );
+  const canViewManufacturer = permissionSet.has(
+    PermissionName.VIEW_MANUFACTURER,
+  );
+  const canDeleteManufacturer = permissionSet.has(
+    PermissionName.DELETE_MANUFACTURER,
+  );
   const {
     manufacturers,
     total,
@@ -98,13 +111,15 @@ export function Manufacturers() {
             <Filter className="h-4 w-4" />
             Filtres avancés
           </Button>
-          <Button
-            onClick={() => setShowCreateModal(true)}
-            className="gap-2 h-10 shadow-sm"
-          >
-            <Plus className="h-4 w-4" />
-            Ajouter un fabricant
-          </Button>
+          {canCreateManufacturer && (
+            <Button
+              onClick={() => setShowCreateModal(true)}
+              className="gap-2 h-10 shadow-sm"
+            >
+              <Plus className="h-4 w-4" />
+              Ajouter un fabricant
+            </Button>
+          )}
         </div>
       </div>
 
@@ -229,31 +244,35 @@ export function Manufacturers() {
                   <td className="px-6 py-4 text-right align-middle">
                     <div className="flex items-center justify-end gap-2">
                       {/* View Button */}
-                      <Button
-                        onClick={() => {
-                          navigate(`/manufacturers/${manufacturer.id}`);
-                        }}
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                      >
-                        <span className="sr-only">Voir détails</span>
-                        <Eye className="h-4 w-4" />
-                      </Button>
+                      {canViewManufacturer && (
+                        <Button
+                          onClick={() => {
+                            navigate(`/manufacturers/${manufacturer.id}`);
+                          }}
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                        >
+                          <span className="sr-only">Voir détails</span>
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                      )}
 
                       {/* Delete Button */}
-                      <Button
-                        onClick={() => {
-                          setSelectedManufacturer(manufacturer);
-                          setShowDeleteModal(true);
-                        }}
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                      >
-                        <span className="sr-only">Supprimer</span>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {canDeleteManufacturer && (
+                        <Button
+                          onClick={() => {
+                            setSelectedManufacturer(manufacturer);
+                            setShowDeleteModal(true);
+                          }}
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        >
+                          <span className="sr-only">Supprimer</span>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>

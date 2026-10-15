@@ -60,6 +60,8 @@ import {
 import { productClient } from "@/services/product.service";
 import { findFilteredImports } from "@/services/import-export.service";
 import { useUpdateSupplier } from "@/hooks/suppliers/updateSupplier.hook";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 import type { SupplierModel } from "@/models/Supplier.model";
 import type { Product } from "@/models/Product.model";
 import type { ImportResponse } from "@/models/import-export.dtos";
@@ -71,6 +73,11 @@ export function SupplierDetails() {
   const { id } = useParams<{ id: string }>();
   const supplierId = Number(id);
   const navigate = useNavigate();
+
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canUpdateSupplier = permissionSet.has(PermissionName.UPDATE_SUPPLIER);
+  const canDeleteSupplier = permissionSet.has(PermissionName.DELETE_SUPPLIER);
 
   // ── Supplier data ─────────────────────────────────────
   const [supplier, setSupplier] = useState<SupplierModel | null>(null);
@@ -336,20 +343,22 @@ export function SupplierDetails() {
         </Button>
 
         {/* Delete button — visible in both tabs */}
-        <Button
-          variant="destructive"
-          size="sm"
-          onClick={() => setShowDeleteModal(true)}
-          disabled={deleteLoading}
-          className="gap-2"
-        >
-          {deleteLoading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Trash2 className="h-4 w-4" />
-          )}
-          Supprimer
-        </Button>
+        {canDeleteSupplier && (
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => setShowDeleteModal(true)}
+            disabled={deleteLoading}
+            className="gap-2"
+          >
+            {deleteLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Trash2 className="h-4 w-4" />
+            )}
+            Supprimer
+          </Button>
+        )}
       </div>
 
       {/* ── Header ───────────────────────────────────────── */}
@@ -720,7 +729,11 @@ export function SupplierDetails() {
             <Form {...form}>
               <form
                 id="update-supplier-form"
-                onSubmit={form.handleSubmit(onSubmit)}
+                onSubmit={
+                  canUpdateSupplier
+                    ? form.handleSubmit(onSubmit)
+                    : (e) => e.preventDefault()
+                }
                 className="space-y-6"
               >
                 {updateError && (
@@ -731,74 +744,79 @@ export function SupplierDetails() {
                   />
                 )}
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <FormField
-                    control={form.control}
-                    name="name"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="flex items-center gap-2">
-                          <User className="h-3.5 w-3.5 text-muted-foreground" />
-                          Nom :
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Nom du fournisseur"
-                            disabled={updateLoading}
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="contact"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="flex items-center gap-2">
-                          <Phone className="h-3.5 w-3.5 text-muted-foreground" />
-                          Contact :
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Contact du fournisseur"
-                            disabled={updateLoading}
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                <fieldset
+                  disabled={updateLoading || !canUpdateSupplier}
+                  className="space-y-6"
+                >
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <FormField
+                      control={form.control}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center gap-2">
+                            <User className="h-3.5 w-3.5 text-muted-foreground" />
+                            Nom :
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="Nom du fournisseur"
+                              disabled={updateLoading || !canUpdateSupplier}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="contact"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center gap-2">
+                            <Phone className="h-3.5 w-3.5 text-muted-foreground" />
+                            Contact :
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="Contact du fournisseur"
+                              disabled={updateLoading || !canUpdateSupplier}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
 
-                <div className="flex items-center gap-3 pt-2">
-                  <Button
-                    type="submit"
-                    disabled={updateLoading}
-                    className="gap-2"
-                  >
-                    {updateLoading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <UserRoundPen className="h-4 w-4" />
-                    )}
-                    Enregistrer les modifications
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      resetUpdateForm();
-                      setOuterTab("informations");
-                    }}
-                    disabled={updateLoading}
-                  >
-                    Annuler
-                  </Button>
-                </div>
+                  <div className="flex items-center gap-3 pt-2">
+                    <Button
+                      type="submit"
+                      disabled={updateLoading || !canUpdateSupplier}
+                      className="gap-2"
+                    >
+                      {updateLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <UserRoundPen className="h-4 w-4" />
+                      )}
+                      Enregistrer les modifications
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        resetUpdateForm();
+                        setOuterTab("informations");
+                      }}
+                      disabled={updateLoading}
+                    >
+                      Annuler
+                    </Button>
+                  </div>
+                </fieldset>
               </form>
             </Form>
           </div>

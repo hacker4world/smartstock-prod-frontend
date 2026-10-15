@@ -2,6 +2,7 @@ import { ApiResponse, PaginatedData } from "@/models/global.model";
 import { apiClient } from "./axios.client";
 import {
   Product,
+  ProductOption,
   CreateProductRequest,
   UpdateProductRequest,
   ListProductRequest,
@@ -47,3 +48,13 @@ export const productClient = {
     return apiClient.delete(`${BASE_PATH}/${id}`);
   },
 };
+
+/** GET /products/options — Retrieve every product's id and name only, no pagination, no relations */
+export async function getProductOptions(): Promise<
+  ApiResponse<ProductOption[]>
+> {
+  const response = await apiClient.get<ApiResponse<ProductOption[]>>(
+    `${BASE_PATH}/options`,
+  );
+  return response.data;
+}

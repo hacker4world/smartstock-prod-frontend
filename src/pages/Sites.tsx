@@ -25,8 +25,19 @@ import {
   X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 
 export function Sites() {
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canCreateSite = permissionSet.has(
+    PermissionName.CREATE_CONSTRUCTION_SITE,
+  );
+  const canViewSite = permissionSet.has(PermissionName.VIEW_CONSTRUCTION_SITE);
+  const canDeleteSite = permissionSet.has(
+    PermissionName.DELETE_CONSTRUCTION_SITE,
+  );
   const {
     sites,
     total,
@@ -97,13 +108,15 @@ export function Sites() {
             <Filter className="h-4 w-4" />
             Filtres avancés
           </Button>
-          <Button
-            onClick={() => setShowCreateModal(true)}
-            className="gap-2 h-10 shadow-sm"
-          >
-            <Plus className="h-4 w-4" />
-            Ajouter un chantier
-          </Button>
+          {canCreateSite && (
+            <Button
+              onClick={() => setShowCreateModal(true)}
+              className="gap-2 h-10 shadow-sm"
+            >
+              <Plus className="h-4 w-4" />
+              Ajouter un chantier
+            </Button>
+          )}
         </div>
       </div>
 
@@ -227,41 +240,47 @@ export function Sites() {
                   </td>
                   <td className="px-6 py-4 text-right align-middle">
                     <div className="flex items-center justify-end gap-2">
-                      <Link to={`/construction-site/${site.id}`}>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                        >
-                          <span className="sr-only">Historique</span>
-                          <ListCheckIcon className="h-4 w-4" />
-                        </Button>
-                      </Link>
-                      {/* View Button */}
-                      <Link to={`/construction-site/${site.id}?tab=informations`}>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                        >
-                          <span className="sr-only">Voir détails</span>
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                      </Link>
+                      {canViewSite && (
+                        <>
+                          <Link to={`/construction-site/${site.id}`}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                            >
+                              <span className="sr-only">Historique</span>
+                              <ListCheckIcon className="h-4 w-4" />
+                            </Button>
+                          </Link>
+                          {/* View Button */}
+                          <Link to={`/construction-site/${site.id}?tab=informations`}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                            >
+                              <span className="sr-only">Voir détails</span>
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </Link>
+                        </>
+                      )}
 
                       {/* Delete Button */}
-                      <Button
-                        onClick={() => {
-                          setSelectedSite(site);
-                          setShowDeleteModal(true);
-                        }}
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                      >
-                        <span className="sr-only">Supprimer</span>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {canDeleteSite && (
+                        <Button
+                          onClick={() => {
+                            setSelectedSite(site);
+                            setShowDeleteModal(true);
+                          }}
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        >
+                          <span className="sr-only">Supprimer</span>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>

@@ -6,6 +6,12 @@ export interface SupplierModel {
   updatedAt: string;
 }
 
+/** Lightweight supplier option used to populate select inputs (id + name only) */
+export interface SupplierOption {
+  id: number;
+  name: string;
+}
+
 export interface SupplierFilters {
   name?: string;
   contact?: string;

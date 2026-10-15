@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { createManufacturer } from "@/services/manufacturer.service";
 import { useManufacturerStore } from "@/store/manufacturerStore";
+import { useManufacturerOptionsStore } from "@/store/manufacturerOptionsStore";
 import { toast } from "sonner";
 import { CreateManufacturerRequest } from "@/models/Manufacturer.model";
 import {
@@ -43,6 +44,10 @@ export function useCreateManufacturer(
         data as CreateManufacturerRequest,
       );
       useManufacturerStore.getState().addManufacturer(response.data);
+      useManufacturerOptionsStore.getState().addManufacturerOption({
+        id: response.data.id,
+        name: response.data.name,
+      });
       toast("Fabricant ajouté avec succès");
       form.reset();
       onSuccess();

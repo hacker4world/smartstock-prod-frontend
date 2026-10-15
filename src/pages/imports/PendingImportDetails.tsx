@@ -49,7 +49,7 @@ export function PendingImportDetails() {
     (p) => p.name === PermissionName.CONFIRM_IMPORT,
   );
   const canDeleteImport = permissions?.some(
-    (p) => p.name === PermissionName.DELETE_IMPORT,
+    (p) => p.name === PermissionName.DENY_IMPORT,
   );
 
   // 1. State for data fetching

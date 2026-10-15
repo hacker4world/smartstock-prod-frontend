@@ -14,6 +14,8 @@ import { StatusBanner } from "@/components/reusables/status-banner";
 import { CustomSelect } from "@/components/reusables/CustomSelect";
 import { SiteModel } from "@/models/Site.model";
 import { useSiteDetails } from "@/hooks/sites/useSiteDetails";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import {
@@ -42,6 +44,12 @@ export function SiteInformationsTab({
   site,
   onSuccess,
 }: SiteInformationsTabProps) {
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canUpdateSite = permissionSet.has(
+    PermissionName.UPDATE_CONSTRUCTION_SITE,
+  );
+
   const [isEditMode, setIsEditMode] = useState(false);
 
   // Fallback default so the hook is always called (rules of hooks)
@@ -88,6 +96,7 @@ export function SiteInformationsTab({
 
   // Toggle edit mode: reset form to site's current data when entering edit
   const handleEditModeChange = (editMode: boolean) => {
+    if (!canUpdateSite && editMode) return;
     setIsEditMode(editMode);
     if (editMode && site) {
       form.reset({
@@ -130,11 +139,15 @@ export function SiteInformationsTab({
               id="edit-mode"
               checked={isEditMode}
               onCheckedChange={handleEditModeChange}
+              disabled={!canUpdateSite}
               className="data-[state=checked]:bg-primary"
             />
             <Label
               htmlFor="edit-mode"
-              className="text-sm font-medium cursor-pointer"
+              className={cn(
+                "text-sm font-medium",
+                canUpdateSite ? "cursor-pointer" : "cursor-not-allowed opacity-70",
+              )}
             >
               Mode édition
             </Label>
@@ -147,7 +160,11 @@ export function SiteInformationsTab({
                 : "bg-secondary text-secondary-foreground",
             )}
           >
-            {isEditMode ? "Modification activée" : "Lecture seule"}
+            {!canUpdateSite
+              ? "Modification non autorisée"
+              : isEditMode
+                ? "Modification activée"
+                : "Lecture seule"}
           </span>
         </div>
 
@@ -155,7 +172,11 @@ export function SiteInformationsTab({
           <Form {...form}>
             <form
               id="update-site-form"
-              onSubmit={form.handleSubmit(onSubmit)}
+              onSubmit={
+                canUpdateSite
+                  ? form.handleSubmit(onSubmit)
+                  : (e) => e.preventDefault()
+              }
               className="space-y-4"
             >
               {error && (
@@ -166,84 +187,91 @@ export function SiteInformationsTab({
                 />
               )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center gap-2">
-                        <HardHat className="h-3.5 w-3.5 text-muted-foreground" />
-                        Nom :
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="Nom du chantier"
-                          disabled={isLoading}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="address"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center gap-2">
-                        <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
-                        Adresse :
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="Adresse du chantier"
-                          disabled={isLoading}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+              <fieldset
+                disabled={isLoading || !canUpdateSite}
+                className="space-y-4"
+              >
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="flex items-center gap-2">
+                          <HardHat className="h-3.5 w-3.5 text-muted-foreground" />
+                          Nom :
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="Nom du chantier"
+                            disabled={isLoading || !canUpdateSite}
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="address"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="flex items-center gap-2">
+                          <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                          Adresse :
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="Adresse du chantier"
+                            disabled={isLoading || !canUpdateSite}
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
 
-              <div className="grid grid-cols-1 gap-4">
-                <FormField
-                  control={form.control}
-                  name="managerId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center gap-2">
-                        <User className="h-3.5 w-3.5 text-muted-foreground" />
-                        Responsable :
-                      </FormLabel>
-                      <FormControl>
-                        <CustomSelect
-                          options={managerOptions}
-                          value={field.value}
-                          onValueChange={field.onChange}
-                          onSearch={handleManagerSearch}
-                          placeholder={
-                            loadingManagers
-                              ? "Chargement des responsables..."
-                              : "Sélectionner un responsable"
-                          }
-                          searchable
-                          disabled={isLoading || loadingManagers}
-                        />
-                      </FormControl>
-                      {managerError && (
-                        <p className="text-sm font-medium text-destructive mt-1">
-                          {managerError}
-                        </p>
-                      )}
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+                <div className="grid grid-cols-1 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="managerId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="flex items-center gap-2">
+                          <User className="h-3.5 w-3.5 text-muted-foreground" />
+                          Responsable :
+                        </FormLabel>
+                        <FormControl>
+                          <CustomSelect
+                            options={managerOptions}
+                            value={field.value}
+                            onValueChange={field.onChange}
+                            onSearch={handleManagerSearch}
+                            placeholder={
+                              loadingManagers
+                                ? "Chargement des responsables..."
+                                : "Sélectionner un responsable"
+                            }
+                            searchable
+                            disabled={
+                              isLoading || loadingManagers || !canUpdateSite
+                            }
+                          />
+                        </FormControl>
+                        {managerError && (
+                          <p className="text-sm font-medium text-destructive mt-1">
+                            {managerError}
+                          </p>
+                        )}
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </fieldset>
             </form>
           </Form>
         ) : (
@@ -287,7 +315,7 @@ export function SiteInformationsTab({
             <Button
               type="submit"
               form="update-site-form"
-              disabled={isLoading}
+              disabled={isLoading || !canUpdateSite}
               className="gap-2"
             >
               {isLoading ? (
@@ -301,6 +329,7 @@ export function SiteInformationsTab({
             <Button
               variant="default"
               onClick={() => handleEditModeChange(true)}
+              disabled={!canUpdateSite}
               className="gap-2"
             >
               <UserRoundPen className="h-4 w-4" />

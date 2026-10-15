@@ -12,6 +12,7 @@ import {
   CreateProductRequest,
 } from "@/models/Product.model";
 import { useProductStore } from "@/store/productStore";
+import { useProductOptionsStore } from "@/store/productOptionsStore";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -228,6 +229,10 @@ export function useCreateProduct(
       useProductStore
         .getState()
         .addArticle(productToArticleModel(createdProduct));
+
+      useProductOptionsStore
+        .getState()
+        .addProductOption({ id: createdProduct.id, name: createdProduct.name });
 
       toast("Produit ajouté avec succès");
       form.reset();
