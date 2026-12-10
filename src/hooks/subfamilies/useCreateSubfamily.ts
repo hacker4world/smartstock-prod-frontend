@@ -1,9 +1,9 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { createSubfamily } from "@/services/subfamily.service";
-import { useFamilyStore } from "@/store/familyStore";
 import { useSubfamilyStore } from "@/store/subfamilyStore";
+import { useRemoteFamilyOptions } from "@/hooks/families/useRemoteFamilyOptions";
 import { toast } from "sonner";
 import {
   CreateSubfamilyDto,
@@ -27,6 +27,11 @@ interface UseCreateSubfamilyReturn {
   familyOptions: IconSelectOption[];
   loadingFamilies: boolean;
   familyError: string | null;
+  hasMoreFamilies: boolean;
+  loadingMoreFamilies: boolean;
+  handleFamilyOpen: () => void;
+  handleFamilySearch: (query: string) => Promise<void>;
+  handleFamilyLoadMore: () => void;
   onSubmit: (data: CreateSubfamilyFormData) => Promise<void>;
   reset: () => void;
 }
@@ -36,9 +41,19 @@ export function useCreateSubfamily(
 ): UseCreateSubfamilyReturn {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [familyOptions, setFamilyOptions] = useState<IconSelectOption[]>([]);
-  const [loadingFamilies, setLoadingFamilies] = useState(false);
-  const [familyError, setFamilyError] = useState<string | null>(null);
+
+  // ── Family state (fetched from the API on open / search, never cached) ──
+  const {
+    options: familyOptions,
+    isLoading: loadingFamilies,
+    isLoadingMore: loadingMoreFamilies,
+    hasMore: hasMoreFamilies,
+    error: familyError,
+    handleOpen: handleFamilyOpen,
+    handleSearch: handleFamilySearch,
+    loadMore: handleFamilyLoadMore,
+    reset: resetFamilyOptions,
+  } = useRemoteFamilyOptions();
 
   const form = useForm<CreateSubfamilyFormData>({
     resolver: zodResolver(createSubfamilySchema),
@@ -47,40 +62,6 @@ export function useCreateSubfamily(
       familyId: "",
     },
   });
-
-  // Load family options on mount: store first, then API if store is empty
-  useEffect(() => {
-    const store = useFamilyStore.getState();
-
-    if (store.families.length > 0) {
-      setFamilyOptions(
-        store.families.map((f) => ({ value: f.id, label: f.name })),
-      );
-      return;
-    }
-
-    loadFamiliesFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const loadFamiliesFromApi = async () => {
-    setLoadingFamilies(true);
-    setFamilyError(null);
-
-    await useFamilyStore.getState().fetchFamilies();
-
-    const store = useFamilyStore.getState();
-    if (store.error) {
-      setFamilyError(store.error);
-      useFamilyStore.getState().clearError();
-    } else {
-      setFamilyOptions(
-        store.families.map((f) => ({ value: f.id, label: f.name })),
-      );
-    }
-
-    setLoadingFamilies(false);
-  };
 
   const onSubmit = async (data: CreateSubfamilyFormData) => {
     setIsLoading(true);
@@ -124,6 +105,7 @@ export function useCreateSubfamily(
   const resetForm = () => {
     form.reset();
     setError(null);
+    resetFamilyOptions();
   };
 
   return {
@@ -133,6 +115,11 @@ export function useCreateSubfamily(
     familyOptions,
     loadingFamilies,
     familyError,
+    hasMoreFamilies,
+    loadingMoreFamilies,
+    handleFamilyOpen,
+    handleFamilySearch,
+    handleFamilyLoadMore,
     onSubmit,
     reset: resetForm,
   };

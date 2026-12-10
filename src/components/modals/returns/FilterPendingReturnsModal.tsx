@@ -47,14 +47,27 @@ export function FilterPendingReturnsModal({
     constructionSiteOptions,
     loadingConstructionSites,
     constructionSitesError,
+    hasMoreConstructionSites,
+    loadingMoreConstructionSites,
+    handleConstructionSiteOpen,
+    handleConstructionSiteSearch,
+    handleConstructionSiteLoadMore,
     productOptions,
     loadingProducts,
     productsError,
+    hasMoreProducts,
+    loadingMoreProducts,
+    handleProductOpen,
     handleProductSearch,
+    handleProductLoadMore,
     accountOptions,
     loadingAccounts,
     accountsError,
+    hasMoreAccounts,
+    loadingMoreAccounts,
+    handleAccountOpen,
     handleAccountSearch,
+    handleAccountLoadMore,
     isLoading,
     error,
     handleApply,
@@ -104,6 +117,11 @@ export function FilterPendingReturnsModal({
                   setConstructionSiteInput(String(val));
                   if (error) clearError();
                 }}
+                onOpen={handleConstructionSiteOpen}
+                onSearch={handleConstructionSiteSearch}
+                hasMore={hasMoreConstructionSites}
+                isLoadingMore={loadingMoreConstructionSites}
+                onLoadMore={handleConstructionSiteLoadMore}
                 placeholder={
                   loadingConstructionSites
                     ? "Chargement..."
@@ -168,7 +186,11 @@ export function FilterPendingReturnsModal({
                   setProductInput(String(val));
                   if (error) clearError();
                 }}
+                onOpen={handleProductOpen}
                 onSearch={handleProductSearch}
+                hasMore={hasMoreProducts}
+                isLoadingMore={loadingMoreProducts}
+                onLoadMore={handleProductLoadMore}
                 placeholder={
                   loadingProducts ? "Chargement..." : "Filtrer par produit"
                 }
@@ -193,7 +215,11 @@ export function FilterPendingReturnsModal({
                   setAccountInput(String(val));
                   if (error) clearError();
                 }}
+                onOpen={handleAccountOpen}
                 onSearch={handleAccountSearch}
+                hasMore={hasMoreAccounts}
+                isLoadingMore={loadingMoreAccounts}
+                onLoadMore={handleAccountLoadMore}
                 placeholder={
                   loadingAccounts ? "Chargement..." : "Filtrer par demandeur"
                 }

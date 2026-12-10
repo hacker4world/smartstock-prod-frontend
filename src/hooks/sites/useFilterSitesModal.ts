@@ -1,8 +1,6 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import { useConstructionSiteStore } from "@/store/constructionSiteStore";
-import { useVerifiedAccountStore } from "@/store/verifiedAccountStore";
-import { listAccounts } from "@/services/account.service";
-import { AccountRole, AccountFilters } from "@/models/Account.model";
+import { useRemoteManagerOptions } from "@/hooks/sites/useRemoteManagerOptions";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
 import axios from "axios";
 import { toast } from "sonner";
@@ -22,8 +20,16 @@ interface UseFilterSitesModalReturn {
   loadingManagers: boolean;
   /** Manager loading error message */
   managerError: string | null;
+  /** Whether another page of managers can be loaded */
+  hasMoreManagers: boolean;
+  /** Whether more managers are currently loading */
+  loadingMoreManagers: boolean;
+  /** Refreshes the manager options when the dropdown opens */
+  handleManagerOpen: () => void;
   /** Callback when user searches for a manager */
   handleManagerSearch: (query: string) => Promise<void>;
+  /** Appends the next page of managers */
+  handleManagerLoadMore: () => void;
   /** Whether the filter operation is loading */
   isLoading: boolean;
   /** Error message to display in the modal (or null) */
@@ -48,78 +54,20 @@ export function useFilterSitesModal(
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Manager select state
-  const [managerOptions, setManagerOptions] = useState<IconSelectOption[]>([]);
-  const [loadingManagers, setLoadingManagers] = useState(false);
-  const [managerError, setManagerError] = useState<string | null>(null);
-
-  // Load manager options on mount: check verifiedAccountStore first, then API
-  useEffect(() => {
-    const store = useVerifiedAccountStore.getState();
-    const managers = store.accounts;
-
-    if (managers.length > 0) {
-      setManagerOptions(
-        managers.map((m) => ({
-          value: m.id,
-          label: `${m.firstname} ${m.lastname}`,
-        })),
-      );
-      return;
-    }
-
-    loadManagersFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const loadManagersFromApi = async (searchQuery?: string) => {
-    setLoadingManagers(true);
-    setManagerError(null);
-
-    try {
-      const filters: AccountFilters = {
-        confirmed: true,
-      };
-      if (searchQuery?.trim()) {
-        filters.lastname = searchQuery.trim();
-      }
-
-      const response = await listAccounts({
-        page: 1,
-        pageSize: 50,
-        filters,
-      });
-
-      setManagerOptions(
-        response.data.items.map((m) => ({
-          value: m.id,
-          label: `${m.firstname} ${m.lastname}`,
-        })),
-      );
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setManagerError(
-            apiMessage || "Erreur lors du chargement des responsables",
-          );
-        } else {
-          setManagerError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setManagerError("Erreur lors du chargement des responsables");
-      }
-    } finally {
-      setLoadingManagers(false);
-    }
-  };
-
-  const handleManagerSearch = async (query: string) => {
-    await loadManagersFromApi(query);
-  };
+  // ── Manager state (fetched from the API on open / search, never cached) ──
+  const {
+    options: managerOptions,
+    isLoading: loadingManagers,
+    isLoadingMore: loadingMoreManagers,
+    hasMore: hasMoreManagers,
+    error: managerError,
+    handleOpen: handleManagerOpen,
+    handleSearch: handleManagerSearch,
+    loadMore: handleManagerLoadMore,
+    reset: resetManagerOptions,
+  } = useRemoteManagerOptions({
+    selectedId: managerIdInput ?? null,
+  });
 
   const handleApply = useCallback(async () => {
     setIsLoading(true);
@@ -156,6 +104,7 @@ export function useFilterSitesModal(
     setError(null);
     setAddressInput("");
     setManagerIdInput(undefined);
+    resetManagerOptions();
 
     try {
       const store = useConstructionSiteStore.getState();
@@ -179,7 +128,7 @@ export function useFilterSitesModal(
     } finally {
       setIsLoading(false);
     }
-  }, [onClose]);
+  }, [onClose, resetManagerOptions]);
 
   const clearError = useCallback(() => {
     setError(null);
@@ -193,7 +142,11 @@ export function useFilterSitesModal(
     managerOptions,
     loadingManagers,
     managerError,
+    hasMoreManagers,
+    loadingMoreManagers,
+    handleManagerOpen,
     handleManagerSearch,
+    handleManagerLoadMore,
     isLoading,
     error,
     clearError,

@@ -3,11 +3,9 @@ import { IconSelectOption } from "@/components/reusables/CustomSelect";
 import { useConfirmedExportStore } from "@/store/confirmedExportsStore";
 import { ExportFilters, ExportType } from "@/models/export.model";
 import { getAllWarehouses } from "@/services/warehouse.service";
-import { getAllConstructionSites } from "@/services/construction-site.service";
-import { productClient } from "@/services/product.service";
-import { productToArticleModel } from "@/models/Product.model";
-import { listAccounts } from "@/services/account.service";
-import { AccountRole } from "@/models/Account.model";
+import { useRemoteSiteOptions } from "@/hooks/sites/useRemoteSiteOptions";
+import { useRemoteProductOptions } from "@/hooks/articles/useRemoteProductOptions";
+import { useRemoteAccountOptions } from "@/hooks/accounts/useRemoteAccountOptions";
 import axios from "axios";
 import { toast } from "sonner";
 
@@ -37,18 +35,31 @@ interface UseFilterConfirmedExportsModalReturn {
   constructionSiteOptions: IconSelectOption[];
   loadingConstructionSites: boolean;
   constructionSitesError: string | null;
+  hasMoreConstructionSites: boolean;
+  loadingMoreConstructionSites: boolean;
+  handleConstructionSiteOpen: () => void;
+  handleConstructionSiteSearch: (query: string) => Promise<void>;
+  handleConstructionSiteLoadMore: () => void;
 
   // Product options
   productOptions: IconSelectOption[];
   loadingProducts: boolean;
   productsError: string | null;
+  hasMoreProducts: boolean;
+  loadingMoreProducts: boolean;
+  handleProductOpen: () => void;
   handleProductSearch: (query: string) => Promise<void>;
+  handleProductLoadMore: () => void;
 
   // Account options
   accountOptions: IconSelectOption[];
   loadingAccounts: boolean;
   accountsError: string | null;
+  hasMoreAccounts: boolean;
+  loadingMoreAccounts: boolean;
+  handleAccountOpen: () => void;
   handleAccountSearch: (query: string) => Promise<void>;
+  handleAccountLoadMore: () => void;
 
   // Actions
   isLoading: boolean;
@@ -102,47 +113,49 @@ export function useFilterConfirmedExportsModal(
   const [loadingWarehouses, setLoadingWarehouses] = useState(false);
   const [warehousesError, setWarehousesError] = useState<string | null>(null);
 
-  // ── Construction site state ─────────────────────
-  const [constructionSiteOptions, setConstructionSiteOptions] = useState<
-    IconSelectOption[]
-  >([]);
-  const [loadingConstructionSites, setLoadingConstructionSites] =
-    useState(false);
-  const [constructionSitesError, setConstructionSitesError] = useState<
-    string | null
-  >(null);
+  // ── Construction site / product / account options (API on open / search) ──
+  const {
+    options: constructionSiteOptions,
+    isLoading: loadingConstructionSites,
+    isLoadingMore: loadingMoreConstructionSites,
+    hasMore: hasMoreConstructionSites,
+    error: constructionSitesError,
+    handleOpen: handleConstructionSiteOpen,
+    handleSearch: handleConstructionSiteSearch,
+    loadMore: handleConstructionSiteLoadMore,
+  } = useRemoteSiteOptions({
+    selectedId: constructionSiteInput ? Number(constructionSiteInput) : null,
+  });
 
-  // ── Product state ───────────────────────────────
-  const [productOptions, setProductOptions] = useState<IconSelectOption[]>([]);
-  const [loadingProducts, setLoadingProducts] = useState(false);
-  const [productsError, setProductsError] = useState<string | null>(null);
+  const {
+    options: productOptions,
+    isLoading: loadingProducts,
+    isLoadingMore: loadingMoreProducts,
+    hasMore: hasMoreProducts,
+    error: productsError,
+    handleOpen: handleProductOpen,
+    handleSearch: handleProductSearch,
+    loadMore: handleProductLoadMore,
+  } = useRemoteProductOptions({
+    selectedId: productInput ? Number(productInput) : null,
+  });
 
-  // ── Account state ───────────────────────────────
-  const [accountOptions, setAccountOptions] = useState<IconSelectOption[]>([]);
-  const [loadingAccounts, setLoadingAccounts] = useState(false);
-  const [accountsError, setAccountsError] = useState<string | null>(null);
+  const {
+    options: accountOptions,
+    isLoading: loadingAccounts,
+    isLoadingMore: loadingMoreAccounts,
+    hasMore: hasMoreAccounts,
+    error: accountsError,
+    handleOpen: handleAccountOpen,
+    handleSearch: handleAccountSearch,
+    loadMore: handleAccountLoadMore,
+  } = useRemoteAccountOptions({
+    selectedId: accountInput ? Number(accountInput) : null,
+  });
 
-  // ── Load warehouses on mount ────────────────────
+  // ── Load warehouses on mount (not paginated) ────
   useEffect(() => {
     loadWarehousesFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── Load construction sites on mount ────────────
-  useEffect(() => {
-    loadConstructionSitesFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── Load products on mount ──────────────────────
-  useEffect(() => {
-    loadProductsFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── Load accounts on mount ──────────────────────
-  useEffect(() => {
-    loadAccountsFromApi();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -175,149 +188,6 @@ export function useFilterConfirmedExportsModal(
     } finally {
       setLoadingWarehouses(false);
     }
-  };
-
-  const loadConstructionSitesFromApi = async () => {
-    setLoadingConstructionSites(true);
-    setConstructionSitesError(null);
-
-    try {
-      const response = await getAllConstructionSites();
-      const items = response.data;
-      setConstructionSiteOptions(
-        items.map((s) => ({ value: s.id, label: s.name })),
-      );
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setConstructionSitesError(
-            apiMessage || "Erreur lors du chargement des chantiers",
-          );
-        } else {
-          setConstructionSitesError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setConstructionSitesError("Erreur lors du chargement des chantiers");
-      }
-    } finally {
-      setLoadingConstructionSites(false);
-    }
-  };
-
-  const loadProductsFromApi = async () => {
-    setLoadingProducts(true);
-    setProductsError(null);
-
-    try {
-      const response = await productClient.getFiltered({
-        page: 1,
-        pageSize: 50,
-      });
-      const items = response.data.data.items.map(productToArticleModel);
-      setProductOptions(items.map((p) => ({ value: p.id, label: p.name })));
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setProductsError(
-            apiMessage || "Erreur lors du chargement des produits",
-          );
-        } else {
-          setProductsError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setProductsError("Erreur lors du chargement des produits");
-      }
-    } finally {
-      setLoadingProducts(false);
-    }
-  };
-
-  // ── Product search (triggered on Enter key) ────
-  const handleProductSearch = async (query: string) => {
-    setLoadingProducts(true);
-    setProductsError(null);
-
-    try {
-      const response = await productClient.getFiltered({
-        page: 1,
-        pageSize: 50,
-        filters: query.trim() ? { name: query.trim() } : undefined,
-      });
-      const items = response.data.data.items.map(productToArticleModel);
-      setProductOptions(items.map((p) => ({ value: p.id, label: p.name })));
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setProductsError(
-            apiMessage || "Erreur lors de la recherche des produits",
-          );
-        } else {
-          setProductsError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setProductsError("Erreur lors de la recherche des produits");
-      }
-    } finally {
-      setLoadingProducts(false);
-    }
-  };
-
-  // ── Account loader (only product_keepers) ───────
-  const loadAccountsFromApi = async (searchQuery?: string) => {
-    setLoadingAccounts(true);
-    setAccountsError(null);
-
-    try {
-      const response = await listAccounts({
-        page: 1,
-        pageSize: 50,
-        filters: {
-          ...(searchQuery?.trim() ? { username: searchQuery.trim() } : {}),
-        },
-      });
-      const items = response.data.items;
-      setAccountOptions(
-        items.map((a) => ({
-          value: a.id,
-          label: `${a.firstname} ${a.lastname} (${a.username})`,
-        })),
-      );
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setAccountsError(
-            apiMessage || "Erreur lors du chargement des comptes",
-          );
-        } else {
-          setAccountsError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setAccountsError("Erreur lors du chargement des comptes");
-      }
-    } finally {
-      setLoadingAccounts(false);
-    }
-  };
-
-  // ── Account search (triggered on Enter key) ─────
-  const handleAccountSearch = async (query: string) => {
-    await loadAccountsFromApi(query);
   };
 
   // ── Build filters from local inputs ─────────────
@@ -453,18 +323,31 @@ export function useFilterConfirmedExportsModal(
     constructionSiteOptions,
     loadingConstructionSites,
     constructionSitesError,
+    hasMoreConstructionSites,
+    loadingMoreConstructionSites,
+    handleConstructionSiteOpen,
+    handleConstructionSiteSearch,
+    handleConstructionSiteLoadMore,
 
     // Product
     productOptions,
     loadingProducts,
     productsError,
+    hasMoreProducts,
+    loadingMoreProducts,
+    handleProductOpen,
     handleProductSearch,
+    handleProductLoadMore,
 
     // Account
     accountOptions,
     loadingAccounts,
     accountsError,
+    hasMoreAccounts,
+    loadingMoreAccounts,
+    handleAccountOpen,
     handleAccountSearch,
+    handleAccountLoadMore,
 
     // Actions
     isLoading,

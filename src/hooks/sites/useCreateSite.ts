@@ -1,10 +1,9 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { createConstructionSite } from "@/services/construction-site.service";
-import { listAccounts } from "@/services/account.service";
 import { useConstructionSiteStore } from "@/store/constructionSiteStore";
-import { useVerifiedAccountStore } from "@/store/verifiedAccountStore";
+import { useRemoteManagerOptions } from "@/hooks/sites/useRemoteManagerOptions";
 import { toast } from "sonner";
 import { CreateConstructionSiteRequest } from "@/models/ConstructionSite.model";
 import { mapToSiteModel } from "@/models/Site.model";
@@ -13,7 +12,6 @@ import {
   CreateSiteFormData,
 } from "@/models/form-validations/construction-site.schema";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
-import { AccountRole, AccountFilters } from "@/models/Account.model";
 import axios from "axios";
 
 interface UseCreateSiteReturn {
@@ -23,7 +21,11 @@ interface UseCreateSiteReturn {
   managerOptions: IconSelectOption[];
   loadingManagers: boolean;
   managerError: string | null;
+  hasMoreManagers: boolean;
+  loadingMoreManagers: boolean;
+  handleManagerOpen: () => void;
   handleManagerSearch: (query: string) => Promise<void>;
+  handleManagerLoadMore: () => void;
   onSubmit: (data: CreateSiteFormData) => Promise<void>;
   reset: () => void;
 }
@@ -31,9 +33,19 @@ interface UseCreateSiteReturn {
 export function useCreateSite(onSuccess: () => void): UseCreateSiteReturn {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [managerOptions, setManagerOptions] = useState<IconSelectOption[]>([]);
-  const [loadingManagers, setLoadingManagers] = useState(false);
-  const [managerError, setManagerError] = useState<string | null>(null);
+
+  // ── Manager state (fetched from the API on open / search, never cached) ──
+  const {
+    options: managerOptions,
+    isLoading: loadingManagers,
+    isLoadingMore: loadingMoreManagers,
+    hasMore: hasMoreManagers,
+    error: managerError,
+    handleOpen: handleManagerOpen,
+    handleSearch: handleManagerSearch,
+    loadMore: handleManagerLoadMore,
+    reset: resetManagerOptions,
+  } = useRemoteManagerOptions();
 
   const form = useForm<CreateSiteFormData>({
     resolver: zodResolver(createSiteSchema),
@@ -43,75 +55,6 @@ export function useCreateSite(onSuccess: () => void): UseCreateSiteReturn {
       managerId: undefined,
     },
   });
-
-  // Load manager options on mount: check verifiedAccountStore first, then API
-  useEffect(() => {
-    const store = useVerifiedAccountStore.getState();
-    const managers = store.accounts;
-
-    if (managers.length > 0) {
-      setManagerOptions(
-        managers.map((m) => ({
-          value: m.id,
-          label: `${m.firstname} ${m.lastname}`,
-        })),
-      );
-      return;
-    }
-
-    loadManagersFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const loadManagersFromApi = async (searchQuery?: string) => {
-    setLoadingManagers(true);
-    setManagerError(null);
-
-    try {
-      const filters: AccountFilters = {
-        confirmed: true,
-      };
-      if (searchQuery?.trim()) {
-        filters.lastname = searchQuery.trim();
-      }
-
-      const response = await listAccounts({
-        page: 1,
-        pageSize: 50,
-        filters,
-      });
-
-      setManagerOptions(
-        response.data.items.map((m) => ({
-          value: m.id,
-          label: `${m.firstname} ${m.lastname}`,
-        })),
-      );
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setManagerError(
-            apiMessage || "Erreur lors du chargement des utilisateurs",
-          );
-        } else {
-          setManagerError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setManagerError("Erreur lors du chargement des utilisateurs");
-      }
-    } finally {
-      setLoadingManagers(false);
-    }
-  };
-
-  // Called when user presses Enter in the manager search field
-  const handleManagerSearch = async (query: string) => {
-    await loadManagersFromApi(query);
-  };
 
   const onSubmit = async (data: CreateSiteFormData) => {
     setIsLoading(true);
@@ -153,6 +96,7 @@ export function useCreateSite(onSuccess: () => void): UseCreateSiteReturn {
   const resetForm = () => {
     form.reset();
     setError(null);
+    resetManagerOptions();
   };
 
   return {
@@ -162,7 +106,11 @@ export function useCreateSite(onSuccess: () => void): UseCreateSiteReturn {
     managerOptions,
     loadingManagers,
     managerError,
+    hasMoreManagers,
+    loadingMoreManagers,
+    handleManagerOpen,
     handleManagerSearch,
+    handleManagerLoadMore,
     onSubmit,
     reset: resetForm,
   };

@@ -34,7 +34,7 @@ export function FilterCategoriesModal({
 }: FilterCategoriesModalProps) {
   const {
     selectedFamilyId,
-    setSelectedFamilyId,
+    handleFamilyChange,
     selectedSubfamilyId,
     setSelectedSubfamilyId,
     isLoading,
@@ -42,9 +42,19 @@ export function FilterCategoriesModal({
     familyOptions,
     loadingFamilies,
     familyError,
+    hasMoreFamilies,
+    loadingMoreFamilies,
+    handleFamilyOpen,
+    handleFamilySearch,
+    handleFamilyLoadMore,
     subfamilyOptions,
     loadingSubfamilies,
     subfamilyError,
+    hasMoreSubfamilies,
+    loadingMoreSubfamilies,
+    handleSubfamilyOpen,
+    handleSubfamilySearch,
+    handleSubfamilyLoadMore,
     handleApply,
     handleReset,
     clearError,
@@ -79,11 +89,16 @@ export function FilterCategoriesModal({
             </Label>
             <CustomSelect
               options={familyOptions}
-              value={selectedFamilyId}
+              value={selectedFamilyId ? Number(selectedFamilyId) : ""}
               onValueChange={(value) => {
-                setSelectedFamilyId(String(value));
+                handleFamilyChange(String(value));
                 if (error) clearError();
               }}
+              onOpen={handleFamilyOpen}
+              onSearch={handleFamilySearch}
+              hasMore={hasMoreFamilies}
+              isLoadingMore={loadingMoreFamilies}
+              onLoadMore={handleFamilyLoadMore}
               placeholder={
                 loadingFamilies
                   ? "Chargement des familles..."
@@ -105,11 +120,16 @@ export function FilterCategoriesModal({
             </Label>
             <CustomSelect
               options={subfamilyOptions}
-              value={selectedSubfamilyId}
+              value={selectedSubfamilyId ? Number(selectedSubfamilyId) : ""}
               onValueChange={(value) => {
                 setSelectedSubfamilyId(String(value));
                 if (error) clearError();
               }}
+              onOpen={handleSubfamilyOpen}
+              onSearch={handleSubfamilySearch}
+              hasMore={hasMoreSubfamilies}
+              isLoadingMore={loadingMoreSubfamilies}
+              onLoadMore={handleSubfamilyLoadMore}
               placeholder={
                 loadingSubfamilies
                   ? "Chargement des sous-familles..."

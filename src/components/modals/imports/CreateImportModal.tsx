@@ -59,12 +59,27 @@ export function CreateImportModal({
     supplierOptions,
     loadingSuppliers,
     suppliersError,
+    hasMoreSuppliers,
+    loadingMoreSuppliers,
+    handleSupplierOpen,
+    handleSupplierSearch,
+    handleSupplierLoadMore,
     manufacturerOptions,
     loadingManufacturers,
     manufacturersError,
+    hasMoreManufacturers,
+    loadingMoreManufacturers,
+    handleManufacturerOpen,
+    handleManufacturerSearch,
+    handleManufacturerLoadMore,
     productOptions,
     loadingProducts,
     productsError,
+    hasMoreProducts,
+    loadingMoreProducts,
+    handleProductOpen,
+    handleProductSearch,
+    handleProductLoadMore,
     importItems,
     addItem,
     removeItem,
@@ -160,32 +175,31 @@ export function CreateImportModal({
                         Fournisseur
                       </FormLabel>
                       <FormControl>
-                        {loadingSuppliers ? (
-                          <div className="flex items-center gap-2 h-10 px-3 border rounded-md">
-                            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-                            <span className="text-sm text-muted-foreground">
-                              Chargement des fournisseurs...
-                            </span>
-                          </div>
-                        ) : suppliersError ? (
-                          <StatusBanner
-                            variant="danger"
-                            title="Erreur"
-                            description={suppliersError}
-                          />
-                        ) : (
-                          <CustomSelect
-                            options={supplierOptions}
-                            value={field.value}
-                            onValueChange={(value) =>
-                              field.onChange(Number(value))
-                            }
-                            placeholder="Sélectionner un fournisseur"
-                            searchable
-                            disabled={isLoading}
-                          />
-                        )}
+                        <CustomSelect
+                          options={supplierOptions}
+                          value={field.value || ""}
+                          onValueChange={(value) =>
+                            field.onChange(Number(value))
+                          }
+                          onOpen={handleSupplierOpen}
+                          onSearch={handleSupplierSearch}
+                          hasMore={hasMoreSuppliers}
+                          isLoadingMore={loadingMoreSuppliers}
+                          onLoadMore={handleSupplierLoadMore}
+                          placeholder={
+                            loadingSuppliers
+                              ? "Chargement des fournisseurs..."
+                              : "Sélectionner un fournisseur"
+                          }
+                          searchable
+                          disabled={isLoading}
+                        />
                       </FormControl>
+                      {suppliersError && (
+                        <p className="text-sm text-destructive">
+                          {suppliersError}
+                        </p>
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}
@@ -201,32 +215,31 @@ export function CreateImportModal({
                         Fabricant
                       </FormLabel>
                       <FormControl>
-                        {loadingManufacturers ? (
-                          <div className="flex items-center gap-2 h-10 px-3 border rounded-md">
-                            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-                            <span className="text-sm text-muted-foreground">
-                              Chargement des fabricants...
-                            </span>
-                          </div>
-                        ) : manufacturersError ? (
-                          <StatusBanner
-                            variant="danger"
-                            title="Erreur"
-                            description={manufacturersError}
-                          />
-                        ) : (
-                          <CustomSelect
-                            options={manufacturerOptions}
-                            value={field.value}
-                            onValueChange={(value) =>
-                              field.onChange(Number(value))
-                            }
-                            placeholder="Sélectionner un fabricant"
-                            searchable
-                            disabled={isLoading}
-                          />
-                        )}
+                        <CustomSelect
+                          options={manufacturerOptions}
+                          value={field.value || ""}
+                          onValueChange={(value) =>
+                            field.onChange(Number(value))
+                          }
+                          onOpen={handleManufacturerOpen}
+                          onSearch={handleManufacturerSearch}
+                          hasMore={hasMoreManufacturers}
+                          isLoadingMore={loadingMoreManufacturers}
+                          onLoadMore={handleManufacturerLoadMore}
+                          placeholder={
+                            loadingManufacturers
+                              ? "Chargement des fabricants..."
+                              : "Sélectionner un fabricant"
+                          }
+                          searchable
+                          disabled={isLoading}
+                        />
                       </FormControl>
+                      {manufacturersError && (
+                        <p className="text-sm text-destructive">
+                          {manufacturersError}
+                        </p>
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}
@@ -299,25 +312,25 @@ export function CreateImportModal({
                           <Package className="h-3 w-3 inline mr-1 text-muted-foreground" />
                           Produit
                         </FormLabel>
-                        {loadingProducts ? (
-                          <div className="flex items-center gap-2 h-10 px-3 border rounded-md mt-1">
-                            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-                            <span className="text-sm text-muted-foreground">
-                              Chargement des produits...
-                            </span>
-                          </div>
-                        ) : (
-                          <CustomSelect
-                            options={productOptions}
-                            value={item.productId}
-                            onValueChange={(value) =>
-                              updateItem(index, "productId", Number(value))
-                            }
-                            placeholder="Sélectionner un produit"
-                            searchable
-                            disabled={isLoading}
-                          />
-                        )}
+                        <CustomSelect
+                          options={productOptions}
+                          value={item.productId || ""}
+                          onValueChange={(value) =>
+                            updateItem(index, "productId", Number(value))
+                          }
+                          onOpen={handleProductOpen}
+                          onSearch={handleProductSearch}
+                          hasMore={hasMoreProducts}
+                          isLoadingMore={loadingMoreProducts}
+                          onLoadMore={handleProductLoadMore}
+                          placeholder={
+                            loadingProducts
+                              ? "Chargement des produits..."
+                              : "Sélectionner un produit"
+                          }
+                          searchable
+                          disabled={isLoading}
+                        />
                       </div>
 
                       {productsValidationErrors[index]?.productId && (

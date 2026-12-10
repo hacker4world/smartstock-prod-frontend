@@ -14,9 +14,9 @@ import z from "zod";
 import { CreateImportItemDto } from "@/models/import-export.dtos";
 import { createImport } from "@/services/import-export.service";
 import { usePendingImportStore } from "@/store/pendingImportStore";
-import { useSupplierOptionsStore } from "@/store/supplierOptionsStore";
-import { useManufacturerOptionsStore } from "@/store/manufacturerOptionsStore";
-import { useProductOptionsStore } from "@/store/productOptionsStore";
+import { useRemoteSupplierOptions } from "@/hooks/suppliers/useRemoteSupplierOptions";
+import { useRemoteManufacturerOptions } from "@/hooks/manufacturers/useRemoteManufacturerOptions";
+import { useRemoteProductOptions } from "@/hooks/articles/useRemoteProductOptions";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/authStore";
 
@@ -43,16 +43,31 @@ interface UseCreateImportReturn {
   supplierOptions: IconSelectOption[];
   loadingSuppliers: boolean;
   suppliersError: string | null;
+  hasMoreSuppliers: boolean;
+  loadingMoreSuppliers: boolean;
+  handleSupplierOpen: () => void;
+  handleSupplierSearch: (query: string) => Promise<void>;
+  handleSupplierLoadMore: () => void;
 
   // Manufacturer
   manufacturerOptions: IconSelectOption[];
   loadingManufacturers: boolean;
   manufacturersError: string | null;
+  hasMoreManufacturers: boolean;
+  loadingMoreManufacturers: boolean;
+  handleManufacturerOpen: () => void;
+  handleManufacturerSearch: (query: string) => Promise<void>;
+  handleManufacturerLoadMore: () => void;
 
   // Product options (for product items)
   productOptions: IconSelectOption[];
   loadingProducts: boolean;
   productsError: string | null;
+  hasMoreProducts: boolean;
+  loadingMoreProducts: boolean;
+  handleProductOpen: () => void;
+  handleProductSearch: (query: string) => Promise<void>;
+  handleProductLoadMore: () => void;
 
   // Product items management
   importItems: ImportItemFormData[];
@@ -84,66 +99,75 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // ── Select options (dedicated options stores, independent from the
-  //    supplier / manufacturer / product table stores) ──
-  const loadSupplierOptions = useSupplierOptionsStore(
-    (state) => state.loadSupplierOptions,
-  );
-  const cachedSupplierOptions = useSupplierOptionsStore(
-    (state) => state.supplierOptions,
-  );
-  const suppliersError = useSupplierOptionsStore((state) => state.error);
-  const loadingSuppliers = useSupplierOptionsStore((state) => state.isLoading);
+  // ── Select options (fetched from the API on open / search, never cached) ──
+  const {
+    options: supplierOptions,
+    isLoading: loadingSuppliers,
+    isLoadingMore: loadingMoreSuppliers,
+    hasMore: hasMoreSuppliers,
+    error: suppliersError,
+    handleOpen: handleSupplierOpen,
+    handleSearch: handleSupplierSearch,
+    loadMore: handleSupplierLoadMore,
+    reset: resetSupplierOptions,
+  } = useRemoteSupplierOptions();
 
-  const loadManufacturerOptions = useManufacturerOptionsStore(
-    (state) => state.loadManufacturerOptions,
-  );
-  const cachedManufacturerOptions = useManufacturerOptionsStore(
-    (state) => state.manufacturerOptions,
-  );
-  const manufacturersError = useManufacturerOptionsStore(
-    (state) => state.error,
-  );
-  const loadingManufacturers = useManufacturerOptionsStore(
-    (state) => state.isLoading,
-  );
+  const {
+    options: manufacturerOptions,
+    isLoading: loadingManufacturers,
+    isLoadingMore: loadingMoreManufacturers,
+    hasMore: hasMoreManufacturers,
+    error: manufacturersError,
+    handleOpen: handleManufacturerOpen,
+    handleSearch: handleManufacturerSearch,
+    loadMore: handleManufacturerLoadMore,
+    reset: resetManufacturerOptions,
+  } = useRemoteManufacturerOptions();
 
-  const loadProductOptions = useProductOptionsStore(
-    (state) => state.loadProductOptions,
-  );
-  const cachedProductOptions = useProductOptionsStore(
-    (state) => state.productOptions,
-  );
-  const productsError = useProductOptionsStore((state) => state.error);
-  const loadingProducts = useProductOptionsStore((state) => state.isLoading);
-
-  // Each store fetches its own list once, then serves every consumer from cache.
-  useEffect(() => {
-    loadSupplierOptions();
-    loadManufacturerOptions();
-    loadProductOptions();
-  }, [loadSupplierOptions, loadManufacturerOptions, loadProductOptions]);
-
-  const supplierOptions: IconSelectOption[] = useMemo(
-    () => cachedSupplierOptions.map((s) => ({ value: s.id, label: s.name })),
-    [cachedSupplierOptions],
+  // Product rows keep the option they selected even while another search runs.
+  const [selectedProducts, setSelectedProducts] = useState<IconSelectOption[]>(
+    [],
   );
 
-  const manufacturerOptions: IconSelectOption[] = useMemo(
-    () =>
-      cachedManufacturerOptions.map((m) => ({ value: m.id, label: m.name })),
-    [cachedManufacturerOptions],
-  );
+  const {
+    options: remoteProductOptions,
+    isLoading: loadingProducts,
+    isLoadingMore: loadingMoreProducts,
+    hasMore: hasMoreProducts,
+    error: productsError,
+    handleOpen: handleProductOpen,
+    handleSearch: handleProductSearch,
+    loadMore: handleProductLoadMore,
+    reset: resetProductOptions,
+  } = useRemoteProductOptions({ selectedOptions: selectedProducts });
 
-  const productOptions: IconSelectOption[] = useMemo(
-    () => cachedProductOptions.map((p) => ({ value: p.id, label: p.name })),
-    [cachedProductOptions],
-  );
+  const productOptions = useMemo(() => {
+    const map = new Map<string, IconSelectOption>();
+    for (const option of selectedProducts) {
+      map.set(String(option.value), option);
+    }
+    // Remote results win so labels stay fresh.
+    for (const option of remoteProductOptions) {
+      map.set(String(option.value), option);
+    }
+    return Array.from(map.values());
+  }, [selectedProducts, remoteProductOptions]);
 
   // ── Product items local state ───────────────────────────
   const [importItems, setImportItems] = useState<ImportItemFormData[]>([
     { ...EMPTY_ITEM },
   ]);
+
+  // Drop remembered labels for products that are no longer selected.
+  useEffect(() => {
+    const usedIds = new Set(
+      importItems.map((item) => item.productId).filter(Boolean),
+    );
+    setSelectedProducts((prev) => {
+      const kept = prev.filter((option) => usedIds.has(Number(option.value)));
+      return kept.length === prev.length ? prev : kept;
+    });
+  }, [importItems]);
 
   // ── Files state ─────────────────────────────────────────
   const [bonDeCommandeFile, setBonDeCommandeFile] = useState<File | null>(null);
@@ -259,6 +283,22 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
         ),
       );
 
+      if (field === "productId") {
+        const selectedId = Number(value);
+        const option = remoteProductOptions.find(
+          (item) => Number(item.value) === selectedId,
+        );
+        if (option) {
+          setSelectedProducts((prev) =>
+            prev.some((item) => Number(item.value) === selectedId)
+              ? prev.map((item) =>
+                  Number(item.value) === selectedId ? option : item,
+                )
+              : [...prev, option],
+          );
+        }
+      }
+
       setProductsValidationErrors((prev) => {
         if (!prev[index]) return prev;
         const { [field]: _, ...rest } = prev[index];
@@ -270,7 +310,7 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
         return { ...prev, [index]: rest };
       });
     },
-    [],
+    [remoteProductOptions],
   );
 
   // ── Form submission (placeholder) ───────────────────────
@@ -346,6 +386,7 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
   const reset = () => {
     form.reset();
     setImportItems([{ ...EMPTY_ITEM }]);
+    setSelectedProducts([]);
     setBonDeCommandeFile(null);
     setBonDeLivraisonFile(null);
     setActiveTab("basic");
@@ -354,6 +395,9 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
 
     setProductsValidationErrors({});
     setDocumentsError(null);
+    resetSupplierOptions();
+    resetManufacturerOptions();
+    resetProductOptions();
   };
 
   return {
@@ -365,12 +409,27 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
     supplierOptions,
     loadingSuppliers,
     suppliersError,
+    hasMoreSuppliers,
+    loadingMoreSuppliers,
+    handleSupplierOpen,
+    handleSupplierSearch,
+    handleSupplierLoadMore,
     manufacturerOptions,
     loadingManufacturers,
     manufacturersError,
+    hasMoreManufacturers,
+    loadingMoreManufacturers,
+    handleManufacturerOpen,
+    handleManufacturerSearch,
+    handleManufacturerLoadMore,
     productOptions,
     loadingProducts,
     productsError,
+    hasMoreProducts,
+    loadingMoreProducts,
+    handleProductOpen,
+    handleProductSearch,
+    handleProductLoadMore,
     importItems,
     addItem,
     removeItem,

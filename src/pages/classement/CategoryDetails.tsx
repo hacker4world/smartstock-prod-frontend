@@ -99,7 +99,11 @@ export function CategoryDetails() {
     subfamilyOptions,
     loadingSubfamilies,
     subfamilyError,
+    hasMoreSubfamilies,
+    loadingMoreSubfamilies,
+    handleSubfamilyOpen,
     handleSubfamilySearch,
+    handleSubfamilyLoadMore,
     onSubmit,
     reset: resetUpdateForm,
     setError: setUpdateError,
@@ -528,9 +532,15 @@ export function CategoryDetails() {
                           <FormControl>
                             <CustomSelect
                               options={subfamilyOptions}
-                              value={field.value}
-                              onValueChange={field.onChange}
+                              value={field.value ? Number(field.value) : ""}
+                              onValueChange={(val) =>
+                                field.onChange(String(val))
+                              }
+                              onOpen={handleSubfamilyOpen}
                               onSearch={handleSubfamilySearch}
+                              hasMore={hasMoreSubfamilies}
+                              isLoadingMore={loadingMoreSubfamilies}
+                              onLoadMore={handleSubfamilyLoadMore}
                               placeholder={
                                 loadingSubfamilies
                                   ? "Chargement des sous-familles..."

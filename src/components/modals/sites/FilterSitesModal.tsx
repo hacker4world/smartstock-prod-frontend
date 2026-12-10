@@ -41,7 +41,11 @@ export function FilterSitesModal({
     managerOptions,
     loadingManagers,
     managerError,
+    hasMoreManagers,
+    loadingMoreManagers,
+    handleManagerOpen,
     handleManagerSearch,
+    handleManagerLoadMore,
     isLoading,
     error,
     clearError,
@@ -97,12 +101,16 @@ export function FilterSitesModal({
             </Label>
             <CustomSelect
               options={managerOptions}
-              value={managerIdInput}
+              value={managerIdInput ?? ""}
               onValueChange={(value) => {
-                setManagerIdInput(value as number | undefined);
+                setManagerIdInput(Number(value));
                 if (error) clearError();
               }}
+              onOpen={handleManagerOpen}
               onSearch={handleManagerSearch}
+              hasMore={hasMoreManagers}
+              isLoadingMore={loadingMoreManagers}
+              onLoadMore={handleManagerLoadMore}
               placeholder={
                 loadingManagers
                   ? "Chargement des responsables..."

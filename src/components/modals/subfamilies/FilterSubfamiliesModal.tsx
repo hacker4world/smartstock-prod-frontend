@@ -39,6 +39,11 @@ export function FilterSubfamiliesModal({
     familyOptions,
     loadingFamilies,
     familyError,
+    hasMoreFamilies,
+    loadingMoreFamilies,
+    handleFamilyOpen,
+    handleFamilySearch,
+    handleFamilyLoadMore,
     handleApply,
     handleReset,
     clearError,
@@ -72,11 +77,16 @@ export function FilterSubfamiliesModal({
           </Label>
           <CustomSelect
             options={familyOptions}
-            value={selectedFamilyId}
+            value={selectedFamilyId ? Number(selectedFamilyId) : ""}
             onValueChange={(value) => {
               setSelectedFamilyId(String(value));
               if (error) clearError();
             }}
+            onOpen={handleFamilyOpen}
+            onSearch={handleFamilySearch}
+            hasMore={hasMoreFamilies}
+            isLoadingMore={loadingMoreFamilies}
+            onLoadMore={handleFamilyLoadMore}
             placeholder={
               loadingFamilies
                 ? "Chargement des familles..."

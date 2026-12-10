@@ -36,7 +36,11 @@ export function CreateCategoryModal({
     subfamilyOptions,
     loadingSubfamilies,
     subfamilyError,
+    hasMoreSubfamilies,
+    loadingMoreSubfamilies,
+    handleSubfamilyOpen,
     handleSubfamilySearch,
+    handleSubfamilyLoadMore,
     onSubmit,
     reset,
   } = useCreateCategory(() => onOpenChange(false));
@@ -101,9 +105,15 @@ export function CreateCategoryModal({
                     <FormControl>
                       <CustomSelect
                         options={subfamilyOptions}
-                        value={field.value}
-                        onValueChange={field.onChange}
+                        value={
+                          field.value !== undefined ? Number(field.value) : ""
+                        }
+                        onValueChange={(val) => field.onChange(Number(val))}
+                        onOpen={handleSubfamilyOpen}
                         onSearch={handleSubfamilySearch}
+                        hasMore={hasMoreSubfamilies}
+                        isLoadingMore={loadingMoreSubfamilies}
+                        onLoadMore={handleSubfamilyLoadMore}
                         placeholder={
                           loadingSubfamilies
                             ? "Chargement des sous-familles..."

@@ -2,12 +2,10 @@ import { useState, useEffect, useCallback } from "react";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
 import { usePendingImportStore } from "@/store/pendingImportStore";
 import { ImportFilters } from "@/models/import-export.dtos";
-import { getAllSuppliers } from "@/services/supplier.service";
-import { getAllManufacturers } from "@/services/manufacturer.service";
-import { productClient } from "@/services/product.service";
-import { productToArticleModel } from "@/models/Product.model";
-import { listAccounts } from "@/services/account.service";
-import { AccountRole } from "@/models/Account.model";
+import { useRemoteSupplierOptions } from "@/hooks/suppliers/useRemoteSupplierOptions";
+import { useRemoteManufacturerOptions } from "@/hooks/manufacturers/useRemoteManufacturerOptions";
+import { useRemoteProductOptions } from "@/hooks/articles/useRemoteProductOptions";
+import { useRemoteAccountOptions } from "@/hooks/accounts/useRemoteAccountOptions";
 import axios from "axios";
 import { toast } from "sonner";
 
@@ -38,23 +36,41 @@ interface UseFilterPendingImportsModalReturn {
   supplierOptions: IconSelectOption[];
   loadingSuppliers: boolean;
   suppliersError: string | null;
+  hasMoreSuppliers: boolean;
+  loadingMoreSuppliers: boolean;
+  handleSupplierOpen: () => void;
+  handleSupplierSearch: (query: string) => Promise<void>;
+  handleSupplierLoadMore: () => void;
 
   // Manufacturer options
   manufacturerOptions: IconSelectOption[];
   loadingManufacturers: boolean;
   manufacturersError: string | null;
+  hasMoreManufacturers: boolean;
+  loadingMoreManufacturers: boolean;
+  handleManufacturerOpen: () => void;
+  handleManufacturerSearch: (query: string) => Promise<void>;
+  handleManufacturerLoadMore: () => void;
 
   // Product options
   productOptions: IconSelectOption[];
   loadingProducts: boolean;
   productsError: string | null;
+  hasMoreProducts: boolean;
+  loadingMoreProducts: boolean;
+  handleProductOpen: () => void;
   handleProductSearch: (query: string) => Promise<void>;
+  handleProductLoadMore: () => void;
 
   // Account options
   accountOptions: IconSelectOption[];
   loadingAccounts: boolean;
   accountsError: string | null;
+  hasMoreAccounts: boolean;
+  loadingMoreAccounts: boolean;
+  handleAccountOpen: () => void;
   handleAccountSearch: (query: string) => Promise<void>;
+  handleAccountLoadMore: () => void;
 
   // Actions
   isLoading: boolean;
@@ -110,229 +126,59 @@ export function useFilterPendingImportsModal(
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // ── Supplier state ──────────────────────────────
-  const [supplierOptions, setSupplierOptions] = useState<IconSelectOption[]>(
-    [],
-  );
-  const [loadingSuppliers, setLoadingSuppliers] = useState(false);
-  const [suppliersError, setSuppliersError] = useState<string | null>(null);
+  // ── Relationship options (fetched from the API on open / search, never cached) ──
+  const {
+    options: supplierOptions,
+    isLoading: loadingSuppliers,
+    isLoadingMore: loadingMoreSuppliers,
+    hasMore: hasMoreSuppliers,
+    error: suppliersError,
+    handleOpen: handleSupplierOpen,
+    handleSearch: handleSupplierSearch,
+    loadMore: handleSupplierLoadMore,
+  } = useRemoteSupplierOptions({
+    selectedId: supplierInput ? Number(supplierInput) : null,
+  });
 
-  // ── Manufacturer state ──────────────────────────
-  const [manufacturerOptions, setManufacturerOptions] = useState<
-    IconSelectOption[]
-  >([]);
-  const [loadingManufacturers, setLoadingManufacturers] = useState(false);
-  const [manufacturersError, setManufacturersError] = useState<string | null>(
-    null,
-  );
+  const {
+    options: manufacturerOptions,
+    isLoading: loadingManufacturers,
+    isLoadingMore: loadingMoreManufacturers,
+    hasMore: hasMoreManufacturers,
+    error: manufacturersError,
+    handleOpen: handleManufacturerOpen,
+    handleSearch: handleManufacturerSearch,
+    loadMore: handleManufacturerLoadMore,
+  } = useRemoteManufacturerOptions({
+    selectedId: manufacturerInput ? Number(manufacturerInput) : null,
+  });
 
-  // ── Product state ───────────────────────────────
-  const [productOptions, setProductOptions] = useState<IconSelectOption[]>([]);
-  const [loadingProducts, setLoadingProducts] = useState(false);
-  const [productsError, setProductsError] = useState<string | null>(null);
+  const {
+    options: productOptions,
+    isLoading: loadingProducts,
+    isLoadingMore: loadingMoreProducts,
+    hasMore: hasMoreProducts,
+    error: productsError,
+    handleOpen: handleProductOpen,
+    handleSearch: handleProductSearch,
+    loadMore: handleProductLoadMore,
+  } = useRemoteProductOptions({
+    selectedId: productInput ? Number(productInput) : null,
+  });
 
-  // ── Account state ───────────────────────────────
-  const [accountOptions, setAccountOptions] = useState<IconSelectOption[]>([]);
-  const [loadingAccounts, setLoadingAccounts] = useState(false);
-  const [accountsError, setAccountsError] = useState<string | null>(null);
-
-  // ── Load suppliers on mount ─────────────────────
-  useEffect(() => {
-    loadSuppliersFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── Load manufacturers on mount ─────────────────
-  useEffect(() => {
-    loadManufacturersFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── Load products on mount ──────────────────────
-  useEffect(() => {
-    loadProductsFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── Load accounts on mount ──────────────────────
-  useEffect(() => {
-    loadAccountsFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── API loaders ─────────────────────────────────
-
-  const loadSuppliersFromApi = async () => {
-    setLoadingSuppliers(true);
-    setSuppliersError(null);
-
-    try {
-      const response = await getAllSuppliers();
-      const items = response.data;
-      setSupplierOptions(items.map((s) => ({ value: s.id, label: s.name })));
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setSuppliersError(
-            apiMessage || "Erreur lors du chargement des fournisseurs",
-          );
-        } else {
-          setSuppliersError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setSuppliersError("Erreur lors du chargement des fournisseurs");
-      }
-    } finally {
-      setLoadingSuppliers(false);
-    }
-  };
-
-  const loadManufacturersFromApi = async () => {
-    setLoadingManufacturers(true);
-    setManufacturersError(null);
-
-    try {
-      const response = await getAllManufacturers();
-      const items = response.data;
-      setManufacturerOptions(
-        items.map((m) => ({ value: m.id, label: m.name })),
-      );
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setManufacturersError(
-            apiMessage || "Erreur lors du chargement des fabricants",
-          );
-        } else {
-          setManufacturersError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setManufacturersError("Erreur lors du chargement des fabricants");
-      }
-    } finally {
-      setLoadingManufacturers(false);
-    }
-  };
-
-  const loadProductsFromApi = async () => {
-    setLoadingProducts(true);
-    setProductsError(null);
-
-    try {
-      const response = await productClient.getFiltered({
-        page: 1,
-        pageSize: 50,
-      });
-      const items = response.data.data.items.map(productToArticleModel);
-      setProductOptions(items.map((p) => ({ value: p.id, label: p.name })));
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setProductsError(
-            apiMessage || "Erreur lors du chargement des produits",
-          );
-        } else {
-          setProductsError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setProductsError("Erreur lors du chargement des produits");
-      }
-    } finally {
-      setLoadingProducts(false);
-    }
-  };
-
-  // ── Product search (triggered on Enter key) ────
-  const handleProductSearch = async (query: string) => {
-    setLoadingProducts(true);
-    setProductsError(null);
-
-    try {
-      const response = await productClient.getFiltered({
-        page: 1,
-        pageSize: 50,
-        filters: query.trim() ? { name: query.trim() } : undefined,
-      });
-      const items = response.data.data.items.map(productToArticleModel);
-      setProductOptions(items.map((p) => ({ value: p.id, label: p.name })));
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setProductsError(
-            apiMessage || "Erreur lors de la recherche des produits",
-          );
-        } else {
-          setProductsError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setProductsError("Erreur lors de la recherche des produits");
-      }
-    } finally {
-      setLoadingProducts(false);
-    }
-  };
-
-  // ── Account loader (only product_keepers) ───────
-  const loadAccountsFromApi = async (searchQuery?: string) => {
-    setLoadingAccounts(true);
-    setAccountsError(null);
-
-    try {
-      const response = await listAccounts({
-        page: 1,
-        pageSize: 50,
-        filters: {
-          ...(searchQuery?.trim() ? { username: searchQuery.trim() } : {}),
-        },
-      });
-      const items = response.data.items;
-      setAccountOptions(
-        items.map((a) => ({
-          value: a.id,
-          label: `${a.firstname} ${a.lastname} (${a.username})`,
-        })),
-      );
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setAccountsError(
-            apiMessage || "Erreur lors du chargement des comptes",
-          );
-        } else {
-          setAccountsError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setAccountsError("Erreur lors du chargement des comptes");
-      }
-    } finally {
-      setLoadingAccounts(false);
-    }
-  };
-
-  // ── Account search (triggered on Enter key) ─────
-  const handleAccountSearch = async (query: string) => {
-    await loadAccountsFromApi(query);
-  };
+  // ── Account options (fetched from the API on open / search, never cached) ──
+  const {
+    options: accountOptions,
+    isLoading: loadingAccounts,
+    isLoadingMore: loadingMoreAccounts,
+    hasMore: hasMoreAccounts,
+    error: accountsError,
+    handleOpen: handleAccountOpen,
+    handleSearch: handleAccountSearch,
+    loadMore: handleAccountLoadMore,
+  } = useRemoteAccountOptions({
+    selectedId: accountInput ? Number(accountInput) : null,
+  });
 
   // ── Build filters from local inputs ─────────────
   const buildFilterFromInputs = useCallback((): ImportFilters => {
@@ -483,23 +329,41 @@ export function useFilterPendingImportsModal(
     supplierOptions,
     loadingSuppliers,
     suppliersError,
+    hasMoreSuppliers,
+    loadingMoreSuppliers,
+    handleSupplierOpen,
+    handleSupplierSearch,
+    handleSupplierLoadMore,
 
     // Manufacturer
     manufacturerOptions,
     loadingManufacturers,
     manufacturersError,
+    hasMoreManufacturers,
+    loadingMoreManufacturers,
+    handleManufacturerOpen,
+    handleManufacturerSearch,
+    handleManufacturerLoadMore,
 
     // Product
     productOptions,
     loadingProducts,
     productsError,
+    hasMoreProducts,
+    loadingMoreProducts,
+    handleProductOpen,
     handleProductSearch,
+    handleProductLoadMore,
 
     // Account
     accountOptions,
     loadingAccounts,
     accountsError,
+    hasMoreAccounts,
+    loadingMoreAccounts,
+    handleAccountOpen,
     handleAccountSearch,
+    handleAccountLoadMore,
 
     // Actions
     isLoading,

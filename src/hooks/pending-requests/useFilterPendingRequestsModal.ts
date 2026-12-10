@@ -3,11 +3,9 @@ import { useState, useEffect, useCallback } from "react";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
 import { usePendingRequestStore } from "@/store/pendingRequestsStore";
 import { ProductRequestFilters } from "@/models/request.model";
-import { getAllConstructionSites } from "@/services/construction-site.service";
-import { productClient } from "@/services/product.service";
-import { productToArticleModel } from "@/models/Product.model";
-import { listAccounts } from "@/services/account.service";
-import { AccountRole } from "@/models/Account.model";
+import { useRemoteSiteOptions } from "@/hooks/sites/useRemoteSiteOptions";
+import { useRemoteProductOptions } from "@/hooks/articles/useRemoteProductOptions";
+import { useRemoteAccountOptions } from "@/hooks/accounts/useRemoteAccountOptions";
 import axios from "axios";
 import { toast } from "sonner";
 
@@ -27,18 +25,31 @@ interface UseFilterPendingRequestsModalReturn {
   constructionSiteOptions: IconSelectOption[];
   loadingConstructionSites: boolean;
   constructionSitesError: string | null;
+  hasMoreConstructionSites: boolean;
+  loadingMoreConstructionSites: boolean;
+  handleConstructionSiteOpen: () => void;
+  handleConstructionSiteSearch: (query: string) => Promise<void>;
+  handleConstructionSiteLoadMore: () => void;
 
   // Product options
   productOptions: IconSelectOption[];
   loadingProducts: boolean;
   productsError: string | null;
+  hasMoreProducts: boolean;
+  loadingMoreProducts: boolean;
+  handleProductOpen: () => void;
   handleProductSearch: (query: string) => Promise<void>;
+  handleProductLoadMore: () => void;
 
   // Account options
   accountOptions: IconSelectOption[];
   loadingAccounts: boolean;
   accountsError: string | null;
+  hasMoreAccounts: boolean;
+  loadingMoreAccounts: boolean;
+  handleAccountOpen: () => void;
   handleAccountSearch: (query: string) => Promise<void>;
+  handleAccountLoadMore: () => void;
 
   isLoading: boolean;
   error: string | null;
@@ -76,130 +87,45 @@ export function useFilterPendingRequestsModal(
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Construction site state
-  const [constructionSiteOptions, setConstructionSiteOptions] = useState<
-    IconSelectOption[]
-  >([]);
-  const [loadingConstructionSites, setLoadingConstructionSites] =
-    useState(false);
-  const [constructionSitesError, setConstructionSitesError] = useState<
-    string | null
-  >(null);
+  // ── Construction site / product / account options (API on open / search) ──
+  const {
+    options: constructionSiteOptions,
+    isLoading: loadingConstructionSites,
+    isLoadingMore: loadingMoreConstructionSites,
+    hasMore: hasMoreConstructionSites,
+    error: constructionSitesError,
+    handleOpen: handleConstructionSiteOpen,
+    handleSearch: handleConstructionSiteSearch,
+    loadMore: handleConstructionSiteLoadMore,
+  } = useRemoteSiteOptions({
+    selectedId: constructionSiteInput ? Number(constructionSiteInput) : null,
+  });
 
-  // Product state
-  const [productOptions, setProductOptions] = useState<IconSelectOption[]>([]);
-  const [loadingProducts, setLoadingProducts] = useState(false);
-  const [productsError, setProductsError] = useState<string | null>(null);
+  const {
+    options: productOptions,
+    isLoading: loadingProducts,
+    isLoadingMore: loadingMoreProducts,
+    hasMore: hasMoreProducts,
+    error: productsError,
+    handleOpen: handleProductOpen,
+    handleSearch: handleProductSearch,
+    loadMore: handleProductLoadMore,
+  } = useRemoteProductOptions({
+    selectedId: productInput ? Number(productInput) : null,
+  });
 
-  // Account state
-  const [accountOptions, setAccountOptions] = useState<IconSelectOption[]>([]);
-  const [loadingAccounts, setLoadingAccounts] = useState(false);
-  const [accountsError, setAccountsError] = useState<string | null>(null);
-
-  // Load construction sites
-  useEffect(() => {
-    loadConstructionSitesFromApi();
-  }, []);
-
-  // Load products
-  useEffect(() => {
-    loadProductsFromApi();
-  }, []);
-
-  // Load accounts (demandeurs)
-  useEffect(() => {
-    loadAccountsFromApi();
-  }, []);
-
-  const loadConstructionSitesFromApi = async () => {
-    setLoadingConstructionSites(true);
-    setConstructionSitesError(null);
-    try {
-      const response = await getAllConstructionSites();
-      setConstructionSiteOptions(
-        response.data.map((s) => ({ value: s.id, label: s.name })),
-      );
-    } catch (err) {
-      const msg = axios.isAxiosError(err)
-        ? err.response?.data?.message || err.message
-        : "Erreur de chargement des chantiers";
-      setConstructionSitesError(msg);
-    } finally {
-      setLoadingConstructionSites(false);
-    }
-  };
-
-  const loadProductsFromApi = async () => {
-    setLoadingProducts(true);
-    setProductsError(null);
-    try {
-      const response = await productClient.getFiltered({
-        page: 1,
-        pageSize: 50,
-      });
-      const items = response.data.data.items.map(productToArticleModel);
-      setProductOptions(items.map((p) => ({ value: p.id, label: p.name })));
-    } catch (err) {
-      const msg = axios.isAxiosError(err)
-        ? err.response?.data?.message || err.message
-        : "Erreur de chargement des produits";
-      setProductsError(msg);
-    } finally {
-      setLoadingProducts(false);
-    }
-  };
-
-  const handleProductSearch = async (query: string) => {
-    setLoadingProducts(true);
-    setProductsError(null);
-    try {
-      const response = await productClient.getFiltered({
-        page: 1,
-        pageSize: 50,
-        filters: query.trim() ? { name: query.trim() } : undefined,
-      });
-      const items = response.data.data.items.map(productToArticleModel);
-      setProductOptions(items.map((p) => ({ value: p.id, label: p.name })));
-    } catch (err) {
-      const msg = axios.isAxiosError(err)
-        ? err.response?.data?.message || err.message
-        : "Erreur de recherche de produits";
-      setProductsError(msg);
-    } finally {
-      setLoadingProducts(false);
-    }
-  };
-
-  const loadAccountsFromApi = async (searchQuery?: string) => {
-    setLoadingAccounts(true);
-    setAccountsError(null);
-    try {
-      const response = await listAccounts({
-        page: 1,
-        pageSize: 50,
-        filters: {
-          ...(searchQuery?.trim() ? { username: searchQuery.trim() } : {}),
-        },
-      });
-      setAccountOptions(
-        response.data.items.map((a) => ({
-          value: a.id,
-          label: `${a.firstname} ${a.lastname} (${a.username})`,
-        })),
-      );
-    } catch (err) {
-      const msg = axios.isAxiosError(err)
-        ? err.response?.data?.message || err.message
-        : "Erreur de chargement des comptes";
-      setAccountsError(msg);
-    } finally {
-      setLoadingAccounts(false);
-    }
-  };
-
-  const handleAccountSearch = async (query: string) => {
-    await loadAccountsFromApi(query);
-  };
+  const {
+    options: accountOptions,
+    isLoading: loadingAccounts,
+    isLoadingMore: loadingMoreAccounts,
+    hasMore: hasMoreAccounts,
+    error: accountsError,
+    handleOpen: handleAccountOpen,
+    handleSearch: handleAccountSearch,
+    loadMore: handleAccountLoadMore,
+  } = useRemoteAccountOptions({
+    selectedId: accountInput ? Number(accountInput) : null,
+  });
 
   const buildFilterFromInputs = useCallback((): ProductRequestFilters => {
     const filters: ProductRequestFilters = {};
@@ -275,14 +201,27 @@ export function useFilterPendingRequestsModal(
     constructionSiteOptions,
     loadingConstructionSites,
     constructionSitesError,
+    hasMoreConstructionSites,
+    loadingMoreConstructionSites,
+    handleConstructionSiteOpen,
+    handleConstructionSiteSearch,
+    handleConstructionSiteLoadMore,
     productOptions,
     loadingProducts,
     productsError,
+    hasMoreProducts,
+    loadingMoreProducts,
+    handleProductOpen,
     handleProductSearch,
+    handleProductLoadMore,
     accountOptions,
     loadingAccounts,
     accountsError,
+    hasMoreAccounts,
+    loadingMoreAccounts,
+    handleAccountOpen,
     handleAccountSearch,
+    handleAccountLoadMore,
     isLoading,
     error,
     handleApply,

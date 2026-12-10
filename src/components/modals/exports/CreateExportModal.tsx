@@ -73,11 +73,19 @@ export function CreateExportModal({
     siteOptions,
     loadingSites,
     sitesError,
+    hasMoreSites,
+    loadingMoreSites,
+    handleSiteOpen,
     handleSiteSearch,
+    handleSiteLoadMore,
     productOptions,
     loadingProducts,
     productsError,
+    hasMoreProducts,
+    loadingMoreProducts,
+    handleProductOpen,
     handleProductSearch,
+    handleProductLoadMore,
     exportItems,
     addItem,
     removeItem,
@@ -238,33 +246,31 @@ export function CreateExportModal({
                           Chantier
                         </FormLabel>
                         <FormControl>
-                          {loadingSites ? (
-                            <div className="flex items-center gap-2 h-10 px-3 border rounded-md">
-                              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-                              <span className="text-sm text-muted-foreground">
-                                Chargement des chantiers...
-                              </span>
-                            </div>
-                          ) : sitesError ? (
-                            <StatusBanner
-                              variant="danger"
-                              title="Erreur"
-                              description={sitesError}
-                            />
-                          ) : (
-                            <CustomSelect
-                              options={siteOptions}
-                              value={field.value}
-                              onValueChange={(value) =>
-                                field.onChange(Number(value))
-                              }
-                              onSearch={handleSiteSearch}
-                              placeholder="Sélectionner un chantier"
-                              searchable
-                              disabled={isLoading}
-                            />
-                          )}
+                          <CustomSelect
+                            options={siteOptions}
+                            value={field.value || ""}
+                            onValueChange={(value) =>
+                              field.onChange(Number(value))
+                            }
+                            onOpen={handleSiteOpen}
+                            onSearch={handleSiteSearch}
+                            hasMore={hasMoreSites}
+                            isLoadingMore={loadingMoreSites}
+                            onLoadMore={handleSiteLoadMore}
+                            placeholder={
+                              loadingSites
+                                ? "Chargement des chantiers..."
+                                : "Sélectionner un chantier"
+                            }
+                            searchable
+                            disabled={isLoading}
+                          />
                         </FormControl>
+                        {sitesError && (
+                          <p className="text-sm text-destructive">
+                            {sitesError}
+                          </p>
+                        )}
                         <FormMessage />
                       </FormItem>
                     )}
@@ -543,26 +549,25 @@ export function CreateExportModal({
                           <Package className="h-3 w-3 inline mr-1 text-muted-foreground" />
                           Produit
                         </FormLabel>
-                        {loadingProducts ? (
-                          <div className="flex items-center gap-2 h-10 px-3 border rounded-md mt-1">
-                            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-                            <span className="text-sm text-muted-foreground">
-                              Chargement des produits...
-                            </span>
-                          </div>
-                        ) : (
-                          <CustomSelect
-                            options={productOptions}
-                            value={item.productId}
-                            onValueChange={(value) =>
-                              updateItem(index, "productId", Number(value))
-                            }
-                            onSearch={handleProductSearch}
-                            placeholder="Sélectionner un produit"
-                            searchable
-                            disabled={isLoading}
-                          />
-                        )}
+                        <CustomSelect
+                          options={productOptions}
+                          value={item.productId || ""}
+                          onValueChange={(value) =>
+                            updateItem(index, "productId", Number(value))
+                          }
+                          onOpen={handleProductOpen}
+                          onSearch={handleProductSearch}
+                          hasMore={hasMoreProducts}
+                          isLoadingMore={loadingMoreProducts}
+                          onLoadMore={handleProductLoadMore}
+                          placeholder={
+                            loadingProducts
+                              ? "Chargement des produits..."
+                              : "Sélectionner un produit"
+                          }
+                          searchable
+                          disabled={isLoading}
+                        />
                       </div>
 
                       {productsValidationErrors[index]?.productId && (

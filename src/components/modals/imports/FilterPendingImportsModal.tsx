@@ -57,13 +57,27 @@ export function FilterPendingImportsModal({
     supplierOptions,
     loadingSuppliers,
     suppliersError,
+    hasMoreSuppliers,
+    loadingMoreSuppliers,
+    handleSupplierOpen,
+    handleSupplierSearch,
+    handleSupplierLoadMore,
     manufacturerOptions,
     loadingManufacturers,
     manufacturersError,
+    hasMoreManufacturers,
+    loadingMoreManufacturers,
+    handleManufacturerOpen,
+    handleManufacturerSearch,
+    handleManufacturerLoadMore,
     productOptions,
     loadingProducts,
     productsError,
+    hasMoreProducts,
+    loadingMoreProducts,
+    handleProductOpen,
     handleProductSearch,
+    handleProductLoadMore,
     isLoading,
     error,
     handleApply,
@@ -74,7 +88,11 @@ export function FilterPendingImportsModal({
     accountOptions,
     loadingAccounts,
     accountsError,
+    hasMoreAccounts,
+    loadingMoreAccounts,
+    handleAccountOpen,
     handleAccountSearch,
+    handleAccountLoadMore,
   } = useFilterPendingImportsModal(() => onOpenChange(false));
 
   return (
@@ -112,6 +130,11 @@ export function FilterPendingImportsModal({
                 options={supplierOptions}
                 value={supplierInput ? Number(supplierInput) : ""}
                 onValueChange={(val) => setSupplierInput(String(val))}
+                onOpen={handleSupplierOpen}
+                onSearch={handleSupplierSearch}
+                hasMore={hasMoreSuppliers}
+                isLoadingMore={loadingMoreSuppliers}
+                onLoadMore={handleSupplierLoadMore}
                 placeholder={
                   loadingSuppliers
                     ? "Chargement des fournisseurs..."
@@ -135,6 +158,11 @@ export function FilterPendingImportsModal({
                 options={manufacturerOptions}
                 value={manufacturerInput ? Number(manufacturerInput) : ""}
                 onValueChange={(val) => setManufacturerInput(String(val))}
+                onOpen={handleManufacturerOpen}
+                onSearch={handleManufacturerSearch}
+                hasMore={hasMoreManufacturers}
+                isLoadingMore={loadingMoreManufacturers}
+                onLoadMore={handleManufacturerLoadMore}
                 placeholder={
                   loadingManufacturers
                     ? "Chargement des fabricants..."
@@ -194,7 +222,11 @@ export function FilterPendingImportsModal({
                 options={productOptions}
                 value={productInput ? Number(productInput) : ""}
                 onValueChange={(val) => setProductInput(String(val))}
+                onOpen={handleProductOpen}
                 onSearch={handleProductSearch}
+                hasMore={hasMoreProducts}
+                isLoadingMore={loadingMoreProducts}
+                onLoadMore={handleProductLoadMore}
                 placeholder={
                   loadingProducts
                     ? "Chargement des produits..."
@@ -216,7 +248,11 @@ export function FilterPendingImportsModal({
                 options={accountOptions}
                 value={accountInput ? Number(accountInput) : ""}
                 onValueChange={(val) => setAccountInput(String(val))}
+                onOpen={handleAccountOpen}
                 onSearch={handleAccountSearch}
+                hasMore={hasMoreAccounts}
+                isLoadingMore={loadingMoreAccounts}
+                onLoadMore={handleAccountLoadMore}
                 placeholder={
                   loadingAccounts
                     ? "Chargement des comptes..."

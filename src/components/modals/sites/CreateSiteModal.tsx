@@ -33,7 +33,11 @@ export function CreateSiteModal({ open, onOpenChange }: CreateSiteModalProps) {
     managerOptions,
     loadingManagers,
     managerError,
+    hasMoreManagers,
+    loadingMoreManagers,
+    handleManagerOpen,
     handleManagerSearch,
+    handleManagerLoadMore,
     onSubmit,
     reset,
   } = useCreateSite(() => onOpenChange(false));
@@ -119,9 +123,13 @@ export function CreateSiteModal({ open, onOpenChange }: CreateSiteModalProps) {
                     <FormControl>
                       <CustomSelect
                         options={managerOptions}
-                        value={field.value}
-                        onValueChange={field.onChange}
+                        value={field.value ?? ""}
+                        onValueChange={(val) => field.onChange(Number(val))}
+                        onOpen={handleManagerOpen}
                         onSearch={handleManagerSearch}
+                        hasMore={hasMoreManagers}
+                        isLoadingMore={loadingMoreManagers}
+                        onLoadMore={handleManagerLoadMore}
                         placeholder={
                           loadingManagers
                             ? "Chargement des responsables..."

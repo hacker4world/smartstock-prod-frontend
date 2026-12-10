@@ -71,14 +71,27 @@ export function FilterPendingExportsModal({
     constructionSiteOptions,
     loadingConstructionSites,
     constructionSitesError,
+    hasMoreConstructionSites,
+    loadingMoreConstructionSites,
+    handleConstructionSiteOpen,
+    handleConstructionSiteSearch,
+    handleConstructionSiteLoadMore,
     productOptions,
     loadingProducts,
     productsError,
+    hasMoreProducts,
+    loadingMoreProducts,
+    handleProductOpen,
     handleProductSearch,
+    handleProductLoadMore,
     accountOptions,
     loadingAccounts,
     accountsError,
+    hasMoreAccounts,
+    loadingMoreAccounts,
+    handleAccountOpen,
     handleAccountSearch,
+    handleAccountLoadMore,
     isLoading,
     error,
     handleApply,
@@ -178,6 +191,11 @@ export function FilterPendingExportsModal({
                     constructionSiteInput ? Number(constructionSiteInput) : ""
                   }
                   onValueChange={(val) => setConstructionSiteInput(String(val))}
+                  onOpen={handleConstructionSiteOpen}
+                  onSearch={handleConstructionSiteSearch}
+                  hasMore={hasMoreConstructionSites}
+                  isLoadingMore={loadingMoreConstructionSites}
+                  onLoadMore={handleConstructionSiteLoadMore}
                   placeholder={
                     loadingConstructionSites
                       ? "Chargement des chantiers..."
@@ -240,7 +258,11 @@ export function FilterPendingExportsModal({
                 options={productOptions}
                 value={productInput ? Number(productInput) : ""}
                 onValueChange={(val) => setProductInput(String(val))}
+                onOpen={handleProductOpen}
                 onSearch={handleProductSearch}
+                hasMore={hasMoreProducts}
+                isLoadingMore={loadingMoreProducts}
+                onLoadMore={handleProductLoadMore}
                 placeholder={
                   loadingProducts
                     ? "Chargement des produits..."
@@ -264,7 +286,11 @@ export function FilterPendingExportsModal({
                 options={accountOptions}
                 value={accountInput ? Number(accountInput) : ""}
                 onValueChange={(val) => setAccountInput(String(val))}
+                onOpen={handleAccountOpen}
                 onSearch={handleAccountSearch}
+                hasMore={hasMoreAccounts}
+                isLoadingMore={loadingMoreAccounts}
+                onLoadMore={handleAccountLoadMore}
                 placeholder={
                   loadingAccounts
                     ? "Chargement des comptes..."

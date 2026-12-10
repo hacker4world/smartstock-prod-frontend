@@ -70,7 +70,11 @@ export function SiteInformationsTab({
     managerOptions,
     loadingManagers,
     managerError,
+    hasMoreManagers,
+    loadingMoreManagers,
+    handleManagerOpen,
     handleManagerSearch,
+    handleManagerLoadMore,
     onSubmit,
     reset: resetForm,
     setError,
@@ -247,9 +251,15 @@ export function SiteInformationsTab({
                         <FormControl>
                           <CustomSelect
                             options={managerOptions}
-                            value={field.value}
-                            onValueChange={field.onChange}
+                            value={field.value ?? ""}
+                            onValueChange={(val) =>
+                              field.onChange(Number(val))
+                            }
+                            onOpen={handleManagerOpen}
                             onSearch={handleManagerSearch}
+                            hasMore={hasMoreManagers}
+                            isLoadingMore={loadingMoreManagers}
+                            onLoadMore={handleManagerLoadMore}
                             placeholder={
                               loadingManagers
                                 ? "Chargement des responsables..."

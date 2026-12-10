@@ -1,11 +1,12 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
 import { getAllWarehouses } from "@/services/warehouse.service";
-import { getFilteredConstructionSites } from "@/services/construction-site.service";
-import { productClient } from "@/services/product.service";
 import { useWarehouseStore } from "@/store/warehouseStore";
+import { useRemoteSiteOptions } from "@/hooks/sites/useRemoteSiteOptions";
+import { useRemoteProductOptions } from "@/hooks/articles/useRemoteProductOptions";
+import type { Product } from "@/models/Product.model";
 import {
   createExportSchema,
   CreateExportFormData,
@@ -31,6 +32,11 @@ const EMPTY_ITEM: ExportItemFormData = {
 
 type ProductFieldErrors = Record<number, Record<string, string>>;
 
+/** Products keep their stock hint in the export select, as before. */
+function toExportProductLabel(product: Product): string {
+  return `${product.name} (stock: ${product.stock})`;
+}
+
 interface UseCreateExportReturn {
   form: ReturnType<typeof useForm<CreateExportFormData>>;
 
@@ -44,7 +50,7 @@ interface UseCreateExportReturn {
   selectedExportType: ExportType | undefined;
   isInternalType: boolean;
 
-  // Warehouse / Depot
+  // Warehouse / Depot (not paginated — left as a full local list)
   warehouseOptions: IconSelectOption[];
   loadingWarehouses: boolean;
   warehousesError: string | null;
@@ -54,13 +60,21 @@ interface UseCreateExportReturn {
   siteOptions: IconSelectOption[];
   loadingSites: boolean;
   sitesError: string | null;
+  hasMoreSites: boolean;
+  loadingMoreSites: boolean;
+  handleSiteOpen: () => void;
   handleSiteSearch: (query: string) => Promise<void>;
+  handleSiteLoadMore: () => void;
 
   // Product options (for product items)
   productOptions: IconSelectOption[];
   loadingProducts: boolean;
   productsError: string | null;
+  hasMoreProducts: boolean;
+  loadingMoreProducts: boolean;
+  handleProductOpen: () => void;
   handleProductSearch: (query: string) => Promise<void>;
+  handleProductLoadMore: () => void;
 
   // Product items management
   exportItems: ExportItemFormData[];
@@ -87,27 +101,74 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // ── Warehouse state ────────────────────────────────────
+  // ── Warehouse state (full list, not paginated) ─────────
   const [warehouseOptions, setWarehouseOptions] = useState<IconSelectOption[]>(
     [],
   );
   const [loadingWarehouses, setLoadingWarehouses] = useState(false);
   const [warehousesError, setWarehousesError] = useState<string | null>(null);
 
-  // ── Construction site state ────────────────────────────
-  const [siteOptions, setSiteOptions] = useState<IconSelectOption[]>([]);
-  const [loadingSites, setLoadingSites] = useState(false);
-  const [sitesError, setSitesError] = useState<string | null>(null);
+  // ── Construction site options (fetched from the API on open / search) ──
+  const {
+    options: siteOptions,
+    isLoading: loadingSites,
+    isLoadingMore: loadingMoreSites,
+    hasMore: hasMoreSites,
+    error: sitesError,
+    handleOpen: handleSiteOpen,
+    handleSearch: handleSiteSearch,
+    loadMore: handleSiteLoadMore,
+    reset: resetSiteOptions,
+  } = useRemoteSiteOptions();
 
-  // ── Product options state ──────────────────────────────
-  const [productOptions, setProductOptions] = useState<IconSelectOption[]>([]);
-  const [loadingProducts, setLoadingProducts] = useState(false);
-  const [productsError, setProductsError] = useState<string | null>(null);
+  // Product rows keep the option they selected even while another search runs.
+  const [selectedProducts, setSelectedProducts] = useState<IconSelectOption[]>(
+    [],
+  );
+
+  // ── Product options (fetched from the API on open / search) ──
+  const {
+    options: remoteProductOptions,
+    isLoading: loadingProducts,
+    isLoadingMore: loadingMoreProducts,
+    hasMore: hasMoreProducts,
+    error: productsError,
+    handleOpen: handleProductOpen,
+    handleSearch: handleProductSearch,
+    loadMore: handleProductLoadMore,
+    reset: resetProductOptions,
+  } = useRemoteProductOptions({
+    getLabel: toExportProductLabel,
+    selectedOptions: selectedProducts,
+  });
+
+  const productOptions = useMemo(() => {
+    const map = new Map<string, IconSelectOption>();
+    for (const option of selectedProducts) {
+      map.set(String(option.value), option);
+    }
+    // Remote results win so labels stay fresh.
+    for (const option of remoteProductOptions) {
+      map.set(String(option.value), option);
+    }
+    return Array.from(map.values());
+  }, [selectedProducts, remoteProductOptions]);
 
   // ── Product items local state ──────────────────────────
   const [exportItems, setExportItems] = useState<ExportItemFormData[]>([
     { ...EMPTY_ITEM },
   ]);
+
+  // Drop remembered labels for products that are no longer selected.
+  useEffect(() => {
+    const usedIds = new Set(
+      exportItems.map((item) => item.productId).filter(Boolean),
+    );
+    setSelectedProducts((prev) => {
+      const kept = prev.filter((option) => usedIds.has(Number(option.value)));
+      return kept.length === prev.length ? prev : kept;
+    });
+  }, [exportItems]);
 
   // ── Product validation errors ──────────────────────────
   const [productsValidationErrors, setProductsValidationErrors] =
@@ -182,7 +243,7 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
     }
   }, [selectedExportType, form, isInternalType, isExternalType]);
 
-  // ── Load warehouses on mount ────────────────────────────
+  // ── Load warehouses on mount (not paginated) ────────────
   useEffect(() => {
     const store = useWarehouseStore.getState();
     if (store.warehouses.length > 0) {
@@ -194,20 +255,6 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
     loadWarehousesFromApi();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // ── Load construction sites on mount ────────────────────
-  useEffect(() => {
-    loadAllSites();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── Load ALL products on mount ──────────────────────────
-  useEffect(() => {
-    loadAllProducts();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── API loaders ────────────────────────────────────────
 
   const loadWarehousesFromApi = async () => {
     setLoadingWarehouses(true);
@@ -237,80 +284,6 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
       setLoadingWarehouses(false);
     }
   };
-
-  const loadAllSites = async () => {
-    setLoadingSites(true);
-    setSitesError(null);
-    try {
-      const response = await getFilteredConstructionSites({
-        page: 1,
-        pageSize: 200,
-      });
-      const items = response.data.items;
-      setSiteOptions(
-        items.map((s) => ({
-          value: s.id,
-          label: `${s.name} (${s.address})`,
-        })),
-      );
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setSitesError(
-            apiMessage || "Erreur lors du chargement des chantiers",
-          );
-        } else {
-          setSitesError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setSitesError("Erreur lors du chargement des chantiers");
-      }
-    } finally {
-      setLoadingSites(false);
-    }
-  };
-
-  const loadAllProducts = async () => {
-    setLoadingProducts(true);
-    setProductsError(null);
-    try {
-      const response = await productClient.getFiltered({
-        page: 1,
-        pageSize: 200,
-      });
-      const items = response.data.data.items;
-      setProductOptions(
-        items.map((p) => ({
-          value: p.id,
-          label: `${p.name} (stock: ${p.stock})`,
-        })),
-      );
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setProductsError(
-            apiMessage || "Erreur lors du chargement des produits",
-          );
-        } else {
-          setProductsError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setProductsError("Erreur lors du chargement des produits");
-      }
-    } finally {
-      setLoadingProducts(false);
-    }
-  };
-
-  // ── Search handlers ────────────────────────────────────
 
   const handleWarehouseSearch = async (query: string) => {
     setLoadingWarehouses(true);
@@ -344,80 +317,6 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
       }
     } finally {
       setLoadingWarehouses(false);
-    }
-  };
-
-  const handleSiteSearch = async (query: string) => {
-    setLoadingSites(true);
-    setSitesError(null);
-    try {
-      const response = await getFilteredConstructionSites({
-        page: 1,
-        pageSize: 50,
-        filters: query.trim() ? { name: query.trim() } : undefined,
-      });
-      const items = response.data.items;
-      setSiteOptions(
-        items.map((s) => ({
-          value: s.id,
-          label: `${s.name} (${s.address})`,
-        })),
-      );
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setSitesError(
-            apiMessage || "Erreur lors de la recherche des chantiers",
-          );
-        } else {
-          setSitesError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setSitesError("Erreur lors de la recherche des chantiers");
-      }
-    } finally {
-      setLoadingSites(false);
-    }
-  };
-
-  const handleProductSearch = async (query: string) => {
-    setLoadingProducts(true);
-    setProductsError(null);
-    try {
-      const response = await productClient.getFiltered({
-        page: 1,
-        pageSize: 50,
-        filters: query.trim() ? { name: query.trim() } : undefined,
-      });
-      const items = response.data.data.items;
-      setProductOptions(
-        items.map((p) => ({
-          value: p.id,
-          label: `${p.name} (stock: ${p.stock})`,
-        })),
-      );
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setProductsError(
-            apiMessage || "Erreur lors de la recherche des produits",
-          );
-        } else {
-          setProductsError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setProductsError("Erreur lors de la recherche des produits");
-      }
-    } finally {
-      setLoadingProducts(false);
     }
   };
 
@@ -510,6 +409,22 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
         ),
       );
 
+      if (field === "productId") {
+        const selectedId = Number(value);
+        const option = remoteProductOptions.find(
+          (item) => Number(item.value) === selectedId,
+        );
+        if (option) {
+          setSelectedProducts((prev) =>
+            prev.some((item) => Number(item.value) === selectedId)
+              ? prev.map((item) =>
+                  Number(item.value) === selectedId ? option : item,
+                )
+              : [...prev, option],
+          );
+        }
+      }
+
       setProductsValidationErrors((prev) => {
         if (!prev[index]) return prev;
         const { [field]: _, ...rest } = prev[index];
@@ -521,7 +436,7 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
         return { ...prev, [index]: rest };
       });
     },
-    [],
+    [remoteProductOptions],
   );
 
   // ── Form submission ────────────────────────────────────
@@ -601,9 +516,12 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
   const reset = () => {
     form.reset();
     setExportItems([{ ...EMPTY_ITEM }]);
+    setSelectedProducts([]);
     setActiveTab("basic");
     setError(null);
     setProductsValidationErrors({});
+    resetSiteOptions();
+    resetProductOptions();
   };
 
   return {
@@ -621,11 +539,19 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
     siteOptions,
     loadingSites,
     sitesError,
+    hasMoreSites,
+    loadingMoreSites,
+    handleSiteOpen,
     handleSiteSearch,
+    handleSiteLoadMore,
     productOptions,
     loadingProducts,
     productsError,
+    hasMoreProducts,
+    loadingMoreProducts,
+    handleProductOpen,
     handleProductSearch,
+    handleProductLoadMore,
     exportItems,
     addItem,
     removeItem,

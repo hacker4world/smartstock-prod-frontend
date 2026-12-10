@@ -1,8 +1,8 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import { useCategoryStore } from "@/store/categoryStore";
-import { useFamilyStore } from "@/store/familyStore";
+import { useRemoteFamilyOptions } from "@/hooks/families/useRemoteFamilyOptions";
+import { useRemoteSubfamilyOptions } from "@/hooks/subfamilies/useRemoteSubfamilyOptions";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
-import { getAllSubfamilies } from "@/services/subfamily.service";
 import axios from "axios";
 import { toast } from "sonner";
 
@@ -11,6 +11,8 @@ interface UseFilterCategoriesModalReturn {
   selectedFamilyId: string;
   /** Setter for the local family ID input */
   setSelectedFamilyId: (value: string) => void;
+  /** Updates the family and clears the subfamily when the family changes */
+  handleFamilyChange: (value: string) => void;
   /** Local state for the selected subfamily ID */
   selectedSubfamilyId: string;
   /** Setter for the local subfamily ID input */
@@ -25,12 +27,32 @@ interface UseFilterCategoriesModalReturn {
   loadingFamilies: boolean;
   /** Error loading families (shown below the select) */
   familyError: string | null;
+  /** Whether another page of families can be loaded */
+  hasMoreFamilies: boolean;
+  /** Whether more families are currently loading */
+  loadingMoreFamilies: boolean;
+  /** Refreshes the family options when the dropdown opens */
+  handleFamilyOpen: () => void;
+  /** Searches families by name */
+  handleFamilySearch: (query: string) => Promise<void>;
+  /** Appends the next page of families */
+  handleFamilyLoadMore: () => void;
   /** Subfamily options for the CustomSelect (filtered by selected family) */
   subfamilyOptions: IconSelectOption[];
   /** Whether subfamilies are still loading */
   loadingSubfamilies: boolean;
   /** Error loading subfamilies (shown below the select) */
   subfamilyError: string | null;
+  /** Whether another page of subfamilies can be loaded */
+  hasMoreSubfamilies: boolean;
+  /** Whether more subfamilies are currently loading */
+  loadingMoreSubfamilies: boolean;
+  /** Refreshes the subfamily options when the dropdown opens */
+  handleSubfamilyOpen: () => void;
+  /** Searches subfamilies by name */
+  handleSubfamilySearch: (query: string) => Promise<void>;
+  /** Appends the next page of subfamilies */
+  handleSubfamilyLoadMore: () => void;
   /** Applies the filters and closes the modal */
   handleApply: () => Promise<void>;
   /** Resets the filters and closes the modal */
@@ -50,114 +72,51 @@ export function useFilterCategoriesModal(
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Family state
-  const [familyOptions, setFamilyOptions] = useState<IconSelectOption[]>([]);
-  const [loadingFamilies, setLoadingFamilies] = useState(false);
-  const [familyError, setFamilyError] = useState<string | null>(null);
+  const selectedFamilyNumericId = selectedFamilyId
+    ? Number(selectedFamilyId)
+    : null;
+  const selectedSubfamilyNumericId = selectedSubfamilyId
+    ? Number(selectedSubfamilyId)
+    : null;
 
-  // Subfamily state — we keep the full list and a filtered view
-  const [allSubfamilyOptions, setAllSubfamilyOptions] = useState<
-    { option: IconSelectOption; familyId: number | undefined }[]
-  >([]);
-  const [subfamilyOptions, setSubfamilyOptions] = useState<IconSelectOption[]>(
-    [],
-  );
-  const [loadingSubfamilies, setLoadingSubfamilies] = useState(false);
-  const [subfamilyError, setSubfamilyError] = useState<string | null>(null);
+  // ── Family state (fetched from the API on open / search, never cached) ──
+  const {
+    options: familyOptions,
+    isLoading: loadingFamilies,
+    isLoadingMore: loadingMoreFamilies,
+    hasMore: hasMoreFamilies,
+    error: familyError,
+    handleOpen: handleFamilyOpen,
+    handleSearch: handleFamilySearch,
+    loadMore: handleFamilyLoadMore,
+    reset: resetFamilyOptions,
+  } = useRemoteFamilyOptions();
 
-  // Load families on mount: zustand first, then API if store is empty
-  useEffect(() => {
-    const store = useFamilyStore.getState();
-    if (store.families.length > 0) {
-      setFamilyOptions(
-        store.families.map((f) => ({ value: String(f.id), label: f.name })),
-      );
-      return;
-    }
-    loadFamiliesFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // ── Subfamily state (fetched from the API, scoped to the selected family) ──
+  const {
+    options: subfamilyOptions,
+    isLoading: loadingSubfamilies,
+    isLoadingMore: loadingMoreSubfamilies,
+    hasMore: hasMoreSubfamilies,
+    error: subfamilyError,
+    handleOpen: handleSubfamilyOpen,
+    handleSearch: handleSubfamilySearch,
+    loadMore: handleSubfamilyLoadMore,
+    reset: resetSubfamilyOptions,
+  } = useRemoteSubfamilyOptions({
+    selectedId: selectedSubfamilyNumericId,
+    familyId: selectedFamilyNumericId,
+  });
 
-  const loadFamiliesFromApi = async () => {
-    setLoadingFamilies(true);
-    setFamilyError(null);
-
-    await useFamilyStore.getState().fetchFamilies();
-
-    const store = useFamilyStore.getState();
-    if (store.error) {
-      setFamilyError(store.error);
-      useFamilyStore.getState().clearError();
-    } else {
-      setFamilyOptions(
-        store.families.map((f) => ({ value: String(f.id), label: f.name })),
-      );
-    }
-
-    setLoadingFamilies(false);
-  };
-
-  // Load all subfamilies on mount from API
-  useEffect(() => {
-    loadSubfamiliesFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const loadSubfamiliesFromApi = async () => {
-    setLoadingSubfamilies(true);
-    setSubfamilyError(null);
-
-    try {
-      const response = await getAllSubfamilies();
-      const items = response.data;
-      const mapped = items.map((s) => ({
-        option: { value: String(s.id), label: s.name },
-        familyId: s.familyId ?? s.family?.id,
-      }));
-      setAllSubfamilyOptions(mapped);
-      // Initially show all subfamilies
-      setSubfamilyOptions(mapped.map((m) => m.option));
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response?.data?.message) {
-          setSubfamilyError(err.response.data.message);
-        } else if (!err.response) {
-          setSubfamilyError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        } else {
-          setSubfamilyError("Erreur lors du chargement des sous-familles");
-        }
-      } else {
-        setSubfamilyError("Erreur lors du chargement des sous-familles");
-      }
-    } finally {
-      setLoadingSubfamilies(false);
-    }
-  };
-
-  // Filter subfamily options when the selected family changes
-  useEffect(() => {
-    if (selectedFamilyId) {
-      const filtered = allSubfamilyOptions.filter(
-        (s) => s.familyId === Number(selectedFamilyId),
-      );
-      setSubfamilyOptions(filtered.map((m) => m.option));
-
-      // If the currently selected subfamily doesn't belong to the selected family, clear it
-      const stillBelongs = allSubfamilyOptions.some(
-        (s) =>
-          s.option.value === selectedSubfamilyId &&
-          s.familyId === Number(selectedFamilyId),
-      );
-      if (selectedSubfamilyId && !stillBelongs) {
+  const handleFamilyChange = useCallback(
+    (value: string) => {
+      setSelectedFamilyId(value);
+      if (value !== selectedFamilyId) {
         setSelectedSubfamilyId("");
       }
-    } else {
-      setSubfamilyOptions(allSubfamilyOptions.map((m) => m.option));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedFamilyId]);
+    },
+    [selectedFamilyId],
+  );
 
   const handleApply = useCallback(async () => {
     setIsLoading(true);
@@ -204,6 +163,8 @@ export function useFilterCategoriesModal(
     setError(null);
     setSelectedFamilyId("");
     setSelectedSubfamilyId("");
+    resetFamilyOptions();
+    resetSubfamilyOptions();
 
     try {
       await clearFilters();
@@ -235,7 +196,7 @@ export function useFilterCategoriesModal(
     } finally {
       setIsLoading(false);
     }
-  }, [onClose, clearFilters]);
+  }, [onClose, clearFilters, resetFamilyOptions, resetSubfamilyOptions]);
 
   const clearError = useCallback(() => {
     setError(null);
@@ -244,6 +205,7 @@ export function useFilterCategoriesModal(
   return {
     selectedFamilyId,
     setSelectedFamilyId,
+    handleFamilyChange,
     selectedSubfamilyId,
     setSelectedSubfamilyId,
     isLoading,
@@ -251,9 +213,19 @@ export function useFilterCategoriesModal(
     familyOptions,
     loadingFamilies,
     familyError,
+    hasMoreFamilies,
+    loadingMoreFamilies,
+    handleFamilyOpen,
+    handleFamilySearch,
+    handleFamilyLoadMore,
     subfamilyOptions,
     loadingSubfamilies,
     subfamilyError,
+    hasMoreSubfamilies,
+    loadingMoreSubfamilies,
+    handleSubfamilyOpen,
+    handleSubfamilySearch,
+    handleSubfamilyLoadMore,
     handleApply,
     handleReset,
     clearError,

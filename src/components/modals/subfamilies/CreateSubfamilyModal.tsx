@@ -36,6 +36,11 @@ export function CreateSubfamilyModal({
     familyOptions,
     loadingFamilies,
     familyError,
+    hasMoreFamilies,
+    loadingMoreFamilies,
+    handleFamilyOpen,
+    handleFamilySearch,
+    handleFamilyLoadMore,
     onSubmit,
     reset,
   } = useCreateSubfamily(() => onOpenChange(false));
@@ -100,13 +105,19 @@ export function CreateSubfamilyModal({
                     <FormControl>
                       <CustomSelect
                         options={familyOptions}
-                        value={field.value}
-                        onValueChange={field.onChange}
+                        value={field.value ? Number(field.value) : ""}
+                        onValueChange={(val) => field.onChange(String(val))}
+                        onOpen={handleFamilyOpen}
+                        onSearch={handleFamilySearch}
+                        hasMore={hasMoreFamilies}
+                        isLoadingMore={loadingMoreFamilies}
+                        onLoadMore={handleFamilyLoadMore}
                         placeholder={
                           loadingFamilies
                             ? "Chargement des familles..."
                             : "Sélectionner une famille"
                         }
+                        searchable
                         disabled={isLoading || loadingFamilies}
                       />
                     </FormControl>

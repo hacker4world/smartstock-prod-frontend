@@ -1,6 +1,6 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import { useSubfamilyStore } from "@/store/subfamilyStore";
-import { useFamilyStore } from "@/store/familyStore";
+import { useRemoteFamilyOptions } from "@/hooks/families/useRemoteFamilyOptions";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
 import axios from "axios";
 import { toast } from "sonner";
@@ -20,6 +20,16 @@ interface UseFilterSubfamiliesModalReturn {
   loadingFamilies: boolean;
   /** Error loading families (shown below the select) */
   familyError: string | null;
+  /** Whether another page of families can be loaded */
+  hasMoreFamilies: boolean;
+  /** Whether more families are currently loading */
+  loadingMoreFamilies: boolean;
+  /** Refreshes the family options when the dropdown opens */
+  handleFamilyOpen: () => void;
+  /** Searches families by name */
+  handleFamilySearch: (query: string) => Promise<void>;
+  /** Appends the next page of families */
+  handleFamilyLoadMore: () => void;
   /** Applies the filters and closes the modal */
   handleApply: () => Promise<void>;
   /** Resets the filters and closes the modal */
@@ -36,43 +46,19 @@ export function useFilterSubfamiliesModal(
   const [selectedFamilyId, setSelectedFamilyId] = useState(familyFilter);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [familyOptions, setFamilyOptions] = useState<IconSelectOption[]>([]);
-  const [loadingFamilies, setLoadingFamilies] = useState(false);
-  const [familyError, setFamilyError] = useState<string | null>(null);
 
-  // Load family options on mount: store first, then API if store is empty
-  useEffect(() => {
-    const store = useFamilyStore.getState();
-
-    if (store.families.length > 0) {
-      setFamilyOptions(
-        store.families.map((f) => ({ value: String(f.id), label: f.name })),
-      );
-      return;
-    }
-
-    loadFamiliesFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const loadFamiliesFromApi = async () => {
-    setLoadingFamilies(true);
-    setFamilyError(null);
-
-    await useFamilyStore.getState().fetchFamilies();
-
-    const store = useFamilyStore.getState();
-    if (store.error) {
-      setFamilyError(store.error);
-      useFamilyStore.getState().clearError();
-    } else {
-      setFamilyOptions(
-        store.families.map((f) => ({ value: String(f.id), label: f.name })),
-      );
-    }
-
-    setLoadingFamilies(false);
-  };
+  // ── Family state (fetched from the API on open / search, never cached) ──
+  const {
+    options: familyOptions,
+    isLoading: loadingFamilies,
+    isLoadingMore: loadingMoreFamilies,
+    hasMore: hasMoreFamilies,
+    error: familyError,
+    handleOpen: handleFamilyOpen,
+    handleSearch: handleFamilySearch,
+    loadMore: handleFamilyLoadMore,
+    reset: resetFamilyOptions,
+  } = useRemoteFamilyOptions();
 
   const handleApply = useCallback(async () => {
     setIsLoading(true);
@@ -118,6 +104,7 @@ export function useFilterSubfamiliesModal(
     setIsLoading(true);
     setError(null);
     setSelectedFamilyId("");
+    resetFamilyOptions();
 
     try {
       await clearFilters();
@@ -149,7 +136,7 @@ export function useFilterSubfamiliesModal(
     } finally {
       setIsLoading(false);
     }
-  }, [onClose, clearFilters]);
+  }, [onClose, clearFilters, resetFamilyOptions]);
 
   const clearError = useCallback(() => {
     setError(null);
@@ -163,6 +150,11 @@ export function useFilterSubfamiliesModal(
     familyOptions,
     loadingFamilies,
     familyError,
+    hasMoreFamilies,
+    loadingMoreFamilies,
+    handleFamilyOpen,
+    handleFamilySearch,
+    handleFamilyLoadMore,
     handleApply,
     handleReset,
     clearError,
