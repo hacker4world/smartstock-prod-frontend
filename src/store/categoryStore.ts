@@ -27,7 +27,10 @@ interface CategoryState {
 
   // Actions
   fetchCategories: (reset?: boolean) => Promise<void>;
+  goToPage: (targetPage: number) => Promise<void>;
   loadNextPage: () => Promise<void>;
+  loadPreviousPage: () => Promise<void>;
+  refreshCategories: () => Promise<void>;
   setSearchQuery: (query: string) => void;
   searchCategories: () => Promise<void>;
   clearSearch: () => Promise<void>;
@@ -80,18 +83,14 @@ function buildFilters(
 export const useCategoryStore = create<CategoryState>()((set, get) => ({
   ...initialState,
 
-  fetchCategories: async (reset = false) => {
+  goToPage: async (targetPage: number) => {
     const state = get();
-    const currentPage = reset ? 1 : state.page;
+    if (targetPage < 1 || state.isLoading) return;
 
     set({ isLoading: true, error: null });
 
-    if (reset) {
-      set({ categories: [], page: 1 });
-    }
-
     const params: ListCategoryRequest = {
-      page: currentPage,
+      page: targetPage,
       pageSize: state.pageSize,
       filters: buildFilters(state.searchQuery, state.subfamilyFilter),
     };
@@ -101,14 +100,14 @@ export const useCategoryStore = create<CategoryState>()((set, get) => ({
       const { items, total, page, pageSize, lastPage } = response.data;
       const mappedItems = items.map(mapToCategoryModel);
 
-      set((prev) => ({
-        categories: reset ? mappedItems : [...prev.categories, ...mappedItems],
+      set({
+        categories: mappedItems,
         total,
         page,
         pageSize,
         lastPage,
         isLoading: false,
-      }));
+      });
     } catch (err: unknown) {
       const message = extractErrorMessage(
         err,
@@ -118,12 +117,30 @@ export const useCategoryStore = create<CategoryState>()((set, get) => ({
     }
   },
 
+  fetchCategories: async (reset = false) => {
+    const targetPage = reset ? 1 : get().page;
+    await get().goToPage(targetPage);
+  },
+
   loadNextPage: async () => {
     const state = get();
     if (state.lastPage || state.isLoading) return;
 
-    set({ page: state.page + 1 });
-    await get().fetchCategories(false);
+    await get().goToPage(state.page + 1);
+  },
+
+  loadPreviousPage: async () => {
+    const state = get();
+    if (state.page <= 1 || state.isLoading) return;
+
+    await get().goToPage(state.page - 1);
+  },
+
+  refreshCategories: async () => {
+    const state = get();
+    if (state.isLoading) return;
+
+    await get().goToPage(1);
   },
 
   setSearchQuery: (query: string) => {

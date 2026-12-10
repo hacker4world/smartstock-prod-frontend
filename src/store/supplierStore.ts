@@ -23,7 +23,10 @@ interface SupplierState {
 
   // Actions
   fetchSuppliers: (reset?: boolean) => Promise<void>;
+  goToPage: (targetPage: number) => Promise<void>;
   loadNextPage: () => Promise<void>;
+  loadPreviousPage: () => Promise<void>;
+  refreshSuppliers: () => Promise<void>;
   setSearchQuery: (query: string) => void;
   searchSuppliers: () => Promise<void>;
   clearSearch: () => Promise<void>;
@@ -88,19 +91,14 @@ function buildFilters(
 export const useSupplierStore = create<SupplierState>()((set, get) => ({
   ...initialState,
 
-  fetchSuppliers: async (reset = false) => {
+  goToPage: async (targetPage: number) => {
     const state = get();
-    const currentPage = reset ? 1 : state.page;
+    if (targetPage < 1 || state.isLoading) return;
 
     set({ isLoading: true, error: null });
 
-    // If reset is true, clear the list and start from page 1
-    if (reset) {
-      set({ suppliers: [], page: 1 });
-    }
-
     const params: ListSupplierRequest = {
-      page: currentPage,
+      page: targetPage,
       pageSize: state.pageSize,
       filters: buildFilters(state.searchQuery, state.contactFilter),
     };
@@ -109,14 +107,14 @@ export const useSupplierStore = create<SupplierState>()((set, get) => ({
       const response = await getFilteredSuppliers(params);
       const { items, total, page, pageSize, lastPage } = response.data;
 
-      set((prev) => ({
-        suppliers: reset ? items : [...prev.suppliers, ...items],
+      set({
+        suppliers: items,
         total,
         page,
         pageSize,
         lastPage,
         isLoading: false,
-      }));
+      });
     } catch (err: unknown) {
       const message = extractErrorMessage(
         err,
@@ -126,12 +124,30 @@ export const useSupplierStore = create<SupplierState>()((set, get) => ({
     }
   },
 
+  fetchSuppliers: async (reset = false) => {
+    const targetPage = reset ? 1 : get().page;
+    await get().goToPage(targetPage);
+  },
+
   loadNextPage: async () => {
     const state = get();
     if (state.lastPage || state.isLoading) return;
 
-    set({ page: state.page + 1 });
-    await get().fetchSuppliers(false);
+    await get().goToPage(state.page + 1);
+  },
+
+  loadPreviousPage: async () => {
+    const state = get();
+    if (state.page <= 1 || state.isLoading) return;
+
+    await get().goToPage(state.page - 1);
+  },
+
+  refreshSuppliers: async () => {
+    const state = get();
+    if (state.isLoading) return;
+
+    await get().goToPage(1);
   },
 
   setSearchQuery: (query: string) => {

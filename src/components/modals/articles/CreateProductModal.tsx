@@ -42,7 +42,11 @@ export function CreateProductModal({
     unitsError,
     warehousesError,
     categoriesError,
+    hasMoreCategories,
+    loadingMoreCategories,
+    handleCategoryOpen,
     handleCategorySearch,
+    handleCategoryLoadMore,
     onSubmit,
     reset,
   } = useCreateProduct(() => {
@@ -167,7 +171,11 @@ export function CreateProductModal({
                           options={categoryOptions}
                           value={field.value ? Number(field.value) : ""}
                           onValueChange={(val) => field.onChange(String(val))}
+                          onOpen={handleCategoryOpen}
                           onSearch={handleCategorySearch}
+                          hasMore={hasMoreCategories}
+                          isLoadingMore={loadingMoreCategories}
+                          onLoadMore={handleCategoryLoadMore}
                           placeholder={
                             loadingCategories
                               ? "Chargement des catégories..."

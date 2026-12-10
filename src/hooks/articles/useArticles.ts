@@ -18,12 +18,16 @@ export function useArticles() {
     page,
     pageSize,
     lastPage,
+    stats,
     searchQuery,
     isFiltered,
     isLoading,
     error,
     fetchArticles,
+    fetchStats,
     loadNextPage,
+    loadPreviousPage,
+    refreshArticles,
     setSearchQuery,
     searchArticles,
     clearSearch,
@@ -38,6 +42,14 @@ export function useArticles() {
   useEffect(() => {
     if (articles.length === 0 && !isLoading) {
       fetchArticles(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Load dashboard stats once on mount
+  useEffect(() => {
+    if (!stats) {
+      fetchStats();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -77,6 +89,20 @@ export function useArticles() {
     }
   };
 
+  // Handle previous page
+  const handleLoadPreviousPage = () => {
+    if (page > 1 && !isLoading) {
+      loadPreviousPage();
+    }
+  };
+
+  // Refresh list back to page 1 preserving search/filters
+  const handleRefreshArticles = () => {
+    if (!isLoading) {
+      refreshArticles();
+    }
+  };
+
   // Clear error
   const handleClearError = () => {
     clearError();
@@ -89,6 +115,7 @@ export function useArticles() {
     page,
     pageSize,
     lastPage,
+    stats,
     isLoading,
     error,
     isFiltered,
@@ -115,6 +142,8 @@ export function useArticles() {
     // Actions
     handleConfirmDeleteArticle,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshArticles,
     handleClearError,
   };
 }

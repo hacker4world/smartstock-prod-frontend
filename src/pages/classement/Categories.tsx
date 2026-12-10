@@ -16,12 +16,12 @@ import {
   Layers,
   Loader2,
   Plus,
+  RefreshCw,
   Search,
   Tag,
   Trash2,
   X,
 } from "lucide-react";
-import { useCategoryStore } from "@/store/categoryStore";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/store/authStore";
 import { PermissionName } from "@/models/permissions.enum";
@@ -57,6 +57,8 @@ export function Categories() {
     setFilterModal,
     handleConfirmDeleteCategory,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshCategories,
     handleClearError,
     handleSearchSubmit,
   } = useCategories();
@@ -98,8 +100,18 @@ export function Categories() {
         </div>
         <div className="flex gap-2">
           <Button
+            onClick={handleRefreshCategories}
+            variant="outline"
+            disabled={isLoading}
+            className="gap-2 border-border h-10 shadow-sm"
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
+          <Button
             onClick={() => setFilterModal(true)}
             variant="outline"
+            disabled={isLoading}
             className="gap-2 border-border h-10 shadow-sm"
           >
             <Filter className="h-4 w-4" />
@@ -274,9 +286,7 @@ export function Categories() {
               variant="outline"
               size="sm"
               disabled={page <= 1 || isLoading}
-              onClick={() => {
-                useCategoryStore.getState().fetchCategories(true);
-              }}
+              onClick={handleLoadPreviousPage}
               className="gap-1"
             >
               <ChevronLeft className="h-4 w-4" />

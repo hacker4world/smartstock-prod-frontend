@@ -294,6 +294,10 @@ function EditableSelectField<T extends FieldValues>({
   placeholderDefault,
   searchable,
   onSearch,
+  onOpen,
+  hasMore,
+  isLoadingMore,
+  onLoadMore,
 }: {
   control: Control<T>;
   name: FieldPath<T>;
@@ -309,6 +313,10 @@ function EditableSelectField<T extends FieldValues>({
   placeholderDefault: string;
   searchable: boolean;
   onSearch?: (query: string) => Promise<void>;
+  onOpen?: () => void;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onLoadMore?: () => void;
 }) {
   return (
     <FormField
@@ -327,7 +335,11 @@ function EditableSelectField<T extends FieldValues>({
                   options={options}
                   value={field.value ? Number(field.value) : ""}
                   onValueChange={(val) => field.onChange(String(val))}
+                  onOpen={onOpen}
                   onSearch={onSearch}
+                  hasMore={hasMore}
+                  isLoadingMore={isLoadingMore}
+                  onLoadMore={onLoadMore}
                   placeholder={
                     loadingOptions ? placeholderLoading : placeholderDefault
                   }
@@ -1226,7 +1238,11 @@ function ProductDetailsTab({
     unitsError,
     warehousesError,
     categoriesError,
+    hasMoreCategories,
+    loadingMoreCategories,
+    handleCategoryOpen,
     handleCategorySearch,
+    handleCategoryLoadMore,
     onSubmit,
   } = hook;
 
@@ -1293,7 +1309,11 @@ function ProductDetailsTab({
                 placeholderLoading="Chargement des catégories..."
                 placeholderDefault="Sélectionner une catégorie"
                 searchable
+                onOpen={handleCategoryOpen}
                 onSearch={handleCategorySearch}
+                hasMore={hasMoreCategories}
+                isLoadingMore={loadingMoreCategories}
+                onLoadMore={handleCategoryLoadMore}
               />
 
               <EditableSelectField

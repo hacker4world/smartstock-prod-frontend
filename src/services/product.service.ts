@@ -3,6 +3,7 @@ import { apiClient } from "./axios.client";
 import {
   Product,
   ProductOption,
+  ProductStats,
   CreateProductRequest,
   UpdateProductRequest,
   ListProductRequest,
@@ -31,6 +32,11 @@ export const productClient = {
       `${BASE_PATH}/list`,
       data,
     );
+  },
+
+  /** GET /products/stats — Aggregated counts for the dashboard cards */
+  getStats() {
+    return apiClient.get<ApiResponse<ProductStats>>(`${BASE_PATH}/stats`);
   },
 
   /** GET /products/:id — Retrieve a single product by ID */

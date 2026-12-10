@@ -26,6 +26,8 @@ export function useManufacturers() {
     error,
     fetchManufacturers,
     loadNextPage,
+    loadPreviousPage,
+    refreshManufacturers,
     setSearchQuery,
     searchManufacturers,
     clearSearch,
@@ -79,6 +81,20 @@ export function useManufacturers() {
     }
   };
 
+  // Handle previous page
+  const handleLoadPreviousPage = () => {
+    if (page > 1 && !isLoading) {
+      loadPreviousPage();
+    }
+  };
+
+  // Refresh list back to page 1 preserving search/filters
+  const handleRefreshManufacturers = () => {
+    if (!isLoading) {
+      refreshManufacturers();
+    }
+  };
+
   // Clear error
   const handleClearError = () => {
     clearError();
@@ -119,6 +135,8 @@ export function useManufacturers() {
     // Actions
     handleConfirmDeleteManufacturer,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshManufacturers,
     handleClearError,
   };
 }

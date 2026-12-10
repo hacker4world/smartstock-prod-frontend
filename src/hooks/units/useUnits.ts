@@ -21,6 +21,7 @@ export function useUnits() {
     isLoading,
     error,
     fetchUnits,
+    refreshUnits,
     setSearchQuery,
     searchUnits,
     clearSearch,
@@ -110,6 +111,7 @@ export function useUnits() {
     setShowDetailsModal,
 
     // Actions
+    refreshUnits,
     handleConfirmDeleteUnit,
     handleClearError,
   };

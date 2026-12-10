@@ -27,7 +27,10 @@ interface ManufacturerState {
 
   // Actions
   fetchManufacturers: (reset?: boolean) => Promise<void>;
+  goToPage: (targetPage: number) => Promise<void>;
   loadNextPage: () => Promise<void>;
+  loadPreviousPage: () => Promise<void>;
+  refreshManufacturers: () => Promise<void>;
   setSearchQuery: (query: string) => void;
   searchManufacturers: () => Promise<void>;
   clearSearch: () => Promise<void>;
@@ -94,18 +97,14 @@ function buildFilters(
 export const useManufacturerStore = create<ManufacturerState>()((set, get) => ({
   ...initialState,
 
-  fetchManufacturers: async (reset = false) => {
+  goToPage: async (targetPage: number) => {
     const state = get();
-    const currentPage = reset ? 1 : state.page;
+    if (targetPage < 1 || state.isLoading) return;
 
     set({ isLoading: true, error: null });
 
-    if (reset) {
-      set({ manufacturers: [], page: 1 });
-    }
-
     const params: ListManufacturerRequest = {
-      page: currentPage,
+      page: targetPage,
       pageSize: state.pageSize,
       filters: buildFilters(
         state.searchQuery,
@@ -118,17 +117,14 @@ export const useManufacturerStore = create<ManufacturerState>()((set, get) => ({
       const response = await getFilteredManufacturers(params);
       const { items, total, page, pageSize, lastPage } = response.data;
 
-      console.log(items.length);
-      
-
-      set((prev) => ({
-        manufacturers: reset ? items : [...prev.manufacturers, ...items],
+      set({
+        manufacturers: items,
         total,
         page,
         pageSize,
         lastPage,
         isLoading: false,
-      }));
+      });
     } catch (err: unknown) {
       const message = extractErrorMessage(
         err,
@@ -138,12 +134,30 @@ export const useManufacturerStore = create<ManufacturerState>()((set, get) => ({
     }
   },
 
+  fetchManufacturers: async (reset = false) => {
+    const targetPage = reset ? 1 : get().page;
+    await get().goToPage(targetPage);
+  },
+
   loadNextPage: async () => {
     const state = get();
     if (state.lastPage || state.isLoading) return;
 
-    set({ page: state.page + 1 });
-    await get().fetchManufacturers(false);
+    await get().goToPage(state.page + 1);
+  },
+
+  loadPreviousPage: async () => {
+    const state = get();
+    if (state.page <= 1 || state.isLoading) return;
+
+    await get().goToPage(state.page - 1);
+  },
+
+  refreshManufacturers: async () => {
+    const state = get();
+    if (state.isLoading) return;
+
+    await get().goToPage(1);
   },
 
   setSearchQuery: (query: string) => {

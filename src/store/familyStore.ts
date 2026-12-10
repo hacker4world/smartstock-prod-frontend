@@ -18,6 +18,7 @@ interface FamilyState {
 
   // Actions
   fetchFamilies: () => Promise<void>;
+  refreshFamilies: () => Promise<void>;
   setSearchQuery: (query: string) => void;
   searchFamilies: () => Promise<void>;
   clearSearch: () => Promise<void>;
@@ -70,6 +71,17 @@ export const useFamilyStore = create<FamilyState>()((set, get) => ({
         "Erreur lors du chargement des familles",
       );
       set({ error: message, isLoading: false });
+    }
+  },
+
+  refreshFamilies: async () => {
+    const state = get();
+    if (state.isLoading) return;
+
+    if (state.isFiltered || state.searchQuery.trim() !== "") {
+      await state.searchFamilies();
+    } else {
+      await state.fetchFamilies();
     }
   },
 
@@ -131,6 +143,17 @@ export const useFamilyStore = create<FamilyState>()((set, get) => ({
         "Erreur lors du chargement des familles",
       );
       set({ error: message, isLoading: false });
+    }
+  },
+
+  refreshFamilies: async () => {
+    const state = get();
+    if (state.isLoading) return;
+
+    if (state.isFiltered || state.searchQuery.trim() !== "") {
+      await state.searchFamilies();
+    } else {
+      await state.fetchFamilies();
     }
   },
 

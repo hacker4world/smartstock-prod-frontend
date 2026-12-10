@@ -1,9 +1,8 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { useUnitStore } from "@/store/unitStore";
 import { useWarehouseStore } from "@/store/warehouseStore";
-import { useCategoryOptionsStore } from "@/store/categoryOptionsStore";
 import { getAllUnits } from "@/services/unit.service";
 import { getAllWarehouses } from "@/services/warehouse.service";
 import { productClient } from "@/services/product.service";
@@ -13,6 +12,7 @@ import {
 } from "@/models/Product.model";
 import { useProductStore } from "@/store/productStore";
 import { useProductOptionsStore } from "@/store/productOptionsStore";
+import { useRemoteCategoryOptions } from "@/hooks/categories/useRemoteCategoryOptions";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -47,7 +47,11 @@ interface UseCreateProductReturn {
   categoryOptions: IconSelectOption[];
   loadingCategories: boolean;
   categoriesError: string | null;
+  hasMoreCategories: boolean;
+  loadingMoreCategories: boolean;
+  handleCategoryOpen: () => void;
   handleCategorySearch: (query: string) => Promise<void>;
+  handleCategoryLoadMore: () => void;
 
   // Actions
   onSubmit: (data: CreateProductFormData) => Promise<void>;
@@ -72,10 +76,18 @@ export function useCreateProduct(
   const [loadingWarehouses, setLoadingWarehouses] = useState(false);
   const [warehousesError, setWarehousesError] = useState<string | null>(null);
 
-  // ── Category state ──────────────────────────────────────
-  // Options come from the dedicated "category options" store (see below), so
-  // only the search state still lives here.
-  const [categorySearchQuery, setCategorySearchQuery] = useState("");
+  // ── Category state (fetched from the API on open / search, never cached) ──
+  const {
+    options: categoryOptions,
+    isLoading: loadingCategories,
+    isLoadingMore: loadingMoreCategories,
+    hasMore: hasMoreCategories,
+    error: categoriesError,
+    handleOpen: handleCategoryOpen,
+    handleSearch: handleCategorySearch,
+    loadMore: handleCategoryLoadMore,
+    reset: resetCategoryOptions,
+  } = useRemoteCategoryOptions();
 
   const form = useForm<CreateProductFormData>({
     resolver: zodResolver(createProductSchema),
@@ -115,42 +127,6 @@ export function useCreateProduct(
     loadWarehousesFromApi();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // ── Load categories on mount ────────────────────────────
-  // Uses the dedicated "category options" store, which fetches all categories
-  // (id + name) once from the API and caches them.
-  const loadCategoryOptions = useCategoryOptionsStore(
-    (state) => state.loadCategoryOptions,
-  );
-  const cachedCategoryOptions = useCategoryOptionsStore(
-    (state) => state.categoryOptions,
-  );
-  const categoryOptionsError = useCategoryOptionsStore((state) => state.error);
-  const loadingCategoryOptions = useCategoryOptionsStore(
-    (state) => state.isLoading,
-  );
-
-  useEffect(() => {
-    loadCategoryOptions();
-  }, [loadCategoryOptions]);
-
-  const categoryOptions: IconSelectOption[] = useMemo(() => {
-    const query = categorySearchQuery.trim().toLowerCase();
-    const matches = query
-      ? cachedCategoryOptions.filter((c) =>
-          c.name.toLowerCase().includes(query),
-        )
-      : cachedCategoryOptions;
-    return matches.map((c) => ({ value: c.id, label: c.name }));
-  }, [cachedCategoryOptions, categorySearchQuery]);
-
-  const loadingCategories = loadingCategoryOptions;
-  const categoriesError = categoryOptionsError;
-
-  // ── Category search (filters the cached options client-side) ────
-  const handleCategorySearch = async (query: string) => {
-    setCategorySearchQuery(query);
-  };
 
   // ── API loaders ─────────────────────────────────────────
 
@@ -259,7 +235,7 @@ export function useCreateProduct(
   const resetForm = () => {
     form.reset();
     setError(null);
-    setCategorySearchQuery("");
+    resetCategoryOptions();
   };
 
   return {
@@ -281,7 +257,11 @@ export function useCreateProduct(
     categoryOptions,
     loadingCategories,
     categoriesError,
+    hasMoreCategories,
+    loadingMoreCategories,
+    handleCategoryOpen,
     handleCategorySearch,
+    handleCategoryLoadMore,
 
     // Actions
     onSubmit,

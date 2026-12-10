@@ -25,6 +25,8 @@ export function useSuppliers() {
     error,
     fetchSuppliers,
     loadNextPage,
+    loadPreviousPage,
+    refreshSuppliers,
     setSearchQuery,
     searchSuppliers,
     clearSearch,
@@ -78,6 +80,20 @@ export function useSuppliers() {
     }
   };
 
+  // Handle previous page
+  const handleLoadPreviousPage = () => {
+    if (page > 1 && !isLoading) {
+      loadPreviousPage();
+    }
+  };
+
+  // Refresh list back to page 1 preserving search/filters
+  const handleRefreshSuppliers = () => {
+    if (!isLoading) {
+      refreshSuppliers();
+    }
+  };
+
   // Clear error
   const handleClearError = () => {
     clearError();
@@ -118,6 +134,8 @@ export function useSuppliers() {
     // Actions
     handleConfirmDeleteSupplier,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshSuppliers,
     handleClearError,
   };
 }

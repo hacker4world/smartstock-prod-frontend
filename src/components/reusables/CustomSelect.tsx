@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown, Loader2, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   Popover,
@@ -28,10 +28,22 @@ interface IconSelectProps {
   value?: string | number;
   onValueChange?: (value: string | number) => void;
   onSearch?: (query: string) => void;
+  /** Called whenever the dropdown is opened (used to fetch a fresh page). */
+  onOpen?: () => void;
   placeholder?: string;
   searchable?: boolean;
   disabled?: boolean;
   className?: string;
+  /** Delay before `onSearch` is called while typing, in ms. Defaults to 300. */
+  searchDebounceMs?: number;
+  /** Whether another page of options can be loaded. */
+  hasMore?: boolean;
+  /** Whether a "load more" request is currently in flight. */
+  isLoadingMore?: boolean;
+  /** Called when the user asks for the next page of options. */
+  onLoadMore?: () => void;
+  /** Label for the load-more action. Defaults to "Charger plus". */
+  loadMoreLabel?: string;
 }
 
 export function CustomSelect({
@@ -39,13 +51,22 @@ export function CustomSelect({
   value,
   onValueChange,
   onSearch,
+  onOpen,
   placeholder = "Sélectionner...",
   searchable = false,
   disabled = false,
   className,
+  searchDebounceMs = 300,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
+  loadMoreLabel = "Charger plus",
 }: IconSelectProps) {
   const [open, setOpen] = React.useState(false);
   const [internalSearchQuery, setInternalSearchQuery] = React.useState("");
+  const searchTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
 
   const selectedOption = options.find((option) => option.value === value);
 
@@ -60,6 +81,15 @@ export function CustomSelect({
         )
       : options;
 
+  const clearSearchTimeout = React.useCallback(() => {
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+      searchTimeoutRef.current = null;
+    }
+  }, []);
+
+  React.useEffect(() => clearSearchTimeout, [clearSearchTimeout]);
+
   const handleSelect = (selectedValue: string | number) => {
     onValueChange?.(selectedValue);
     setOpen(false);
@@ -67,23 +97,27 @@ export function CustomSelect({
 
   const handleOpenChange = (isOpen: boolean) => {
     setOpen(isOpen);
-    if (!isOpen) {
-      setInternalSearchQuery(""); // Clean up search when dropdown closes
+    setInternalSearchQuery(""); // Reset search whenever the dropdown opens/closes
+    clearSearchTimeout();
+
+    if (isOpen) {
+      // Let the parent fetch a fresh first page, bypassing any cache.
+      onOpen?.();
     }
   };
 
-  // Only updates the visual input, does NOT trigger parent search
+  // Updates the visual input and, for remote searches, notifies the parent
+  // after a debounce while the user types (no Enter required).
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setInternalSearchQuery(e.target.value);
-  };
+    const value = e.target.value;
+    setInternalSearchQuery(value);
 
-  // Triggers the parent search ONLY when Enter is pressed
-  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && onSearch) {
-      e.preventDefault();
-      e.stopPropagation(); // <-- Prevents Command from handling Enter and closing the dropdown
-      onSearch(internalSearchQuery);
-    }
+    if (!onSearch) return;
+
+    clearSearchTimeout();
+    searchTimeoutRef.current = setTimeout(() => {
+      onSearch(value);
+    }, searchDebounceMs);
   };
 
   return (
@@ -122,43 +156,61 @@ export function CustomSelect({
       >
         {searchable ? (
           <Command shouldFilter={false}>
-            <div className="flex items-center border-b px-3">
-              <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
-              <input
-                type="text"
-                placeholder="Rechercher... (Appuyez sur Entrée)"
-                value={internalSearchQuery}
-                onChange={handleSearchChange}
-                onKeyDown={handleSearchKeyDown} // <-- Added KeyDown listener
-                className="flex h-10 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
-              />
+            <div className="max-h-[340px] overflow-y-auto">
+              <div className="sticky top-0 z-10 flex items-center border-b bg-popover px-3">
+                <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
+                <input
+                  type="text"
+                  placeholder="Rechercher..."
+                  value={internalSearchQuery}
+                  onChange={handleSearchChange}
+                  className="flex h-10 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+                />
+              </div>
+              <CommandList className="max-h-none overflow-visible">
+                <CommandEmpty>Aucun résultat trouvé.</CommandEmpty>
+                <CommandGroup>
+                  {filteredOptions.map((option) => {
+                    const IconComponent = option.icon;
+                    return (
+                      <CommandItem
+                        key={String(option.value)}
+                        value={String(option.value)}
+                        onSelect={() => handleSelect(option.value)}
+                        className="flex items-center gap-2 cursor-pointer"
+                      >
+                        {IconComponent && (
+                          <IconComponent
+                            className={cn("h-4 w-4", option.iconColor)}
+                          />
+                        )}
+                        <span>{option.label}</span>
+                        {option.value === value && (
+                          <Check className="ml-auto h-4 w-4" />
+                        )}
+                      </CommandItem>
+                    );
+                  })}
+                </CommandGroup>
+              </CommandList>
+              {hasMore && onLoadMore && (
+                <div className="border-t border-border p-1">
+                  <button
+                    type="button"
+                    onClick={onLoadMore}
+                    disabled={isLoadingMore}
+                    className="flex w-full items-center justify-center gap-2 rounded-sm px-2 py-2 text-sm text-muted-foreground hover:bg-neutral-100 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isLoadingMore ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
+                    {loadMoreLabel}
+                  </button>
+                </div>
+              )}
             </div>
-            <CommandList>
-              <CommandEmpty>Aucun résultat trouvé.</CommandEmpty>
-              <CommandGroup>
-                {filteredOptions.map((option) => {
-                  const IconComponent = option.icon;
-                  return (
-                    <CommandItem
-                      key={String(option.value)}
-                      value={String(option.value)}
-                      onSelect={() => handleSelect(option.value)}
-                      className="flex items-center gap-2 cursor-pointer"
-                    >
-                      {IconComponent && (
-                        <IconComponent
-                          className={cn("h-4 w-4", option.iconColor)}
-                        />
-                      )}
-                      <span>{option.label}</span>
-                      {option.value === value && (
-                        <Check className="ml-auto h-4 w-4" />
-                      )}
-                    </CommandItem>
-                  );
-                })}
-              </CommandGroup>
-            </CommandList>
           </Command>
         ) : (
           <div className="max-h-[300px] overflow-y-auto">
@@ -194,6 +246,21 @@ export function CustomSelect({
                   </div>
                 );
               })
+            )}
+            {hasMore && onLoadMore && (
+              <button
+                type="button"
+                onClick={onLoadMore}
+                disabled={isLoadingMore}
+                className="flex w-full items-center justify-center gap-2 border-t border-border px-2 py-2 text-sm text-muted-foreground hover:bg-neutral-100 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isLoadingMore ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ChevronDown className="h-4 w-4" />
+                )}
+                {loadMoreLabel}
+              </button>
             )}
           </div>
         )}

@@ -6,7 +6,15 @@ import { StatusBanner } from "@/components/reusables/status-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFamilies } from "@/hooks/families/useFamilies";
-import { Eye, FolderTree, Loader2, Plus, Search, Trash2 } from "lucide-react";
+import {
+  Eye,
+  FolderTree,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/store/authStore";
 import { PermissionName } from "@/models/permissions.enum";
@@ -38,6 +46,7 @@ export function Families() {
     handleConfirmDeleteFamily,
     handleClearError,
     handleSearchSubmit,
+    refreshFamilies,
   } = useFamilies();
 
   const hasFamilies = families.length > 0;
@@ -77,6 +86,15 @@ export function Families() {
           )}
         </div>
         <div className="flex gap-2">
+          <Button
+            onClick={refreshFamilies}
+            variant="outline"
+            disabled={isLoading}
+            className="gap-2 border-border h-10 shadow-sm"
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
           {canCreateFamily && (
             <Button
               onClick={() => setShowCreateModal(true)}

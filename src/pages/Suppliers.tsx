@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useSuppliers } from "@/hooks/suppliers/useSuppliers";
 import { SupplierModel } from "@/models/Supplier.model";
-import { useSupplierStore } from "@/store/supplierStore";
 import {
   Building2,
   ChevronLeft,
@@ -18,6 +17,7 @@ import {
   Loader2,
   Phone,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
   User,
@@ -57,6 +57,8 @@ export function Suppliers() {
     setFilterModal,
     handleConfirmDeleteSupplier,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshSuppliers,
     handleClearError,
     handleSearchSubmit,
   } = useSuppliers();
@@ -100,8 +102,18 @@ export function Suppliers() {
         </div>
         <div className="flex gap-2">
           <Button
+            onClick={handleRefreshSuppliers}
+            variant="outline"
+            disabled={isLoading}
+            className="gap-2 border-border h-10 shadow-sm"
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
+          <Button
             onClick={() => setFilterModal(true)}
             variant="outline"
+            disabled={isLoading}
             className="gap-2 border-border h-10 shadow-sm"
           >
             <Filter className="h-4 w-4" />
@@ -276,9 +288,7 @@ export function Suppliers() {
               variant="outline"
               size="sm"
               disabled={page <= 1 || isLoading}
-              onClick={() => {
-                useSupplierStore.getState().fetchSuppliers(true);
-              }}
+              onClick={handleLoadPreviousPage}
               className="gap-1"
             >
               <ChevronLeft className="h-4 w-4" />

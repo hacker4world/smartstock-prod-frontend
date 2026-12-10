@@ -19,6 +19,7 @@ export function useFamilies() {
     isLoading,
     error,
     fetchFamilies,
+    refreshFamilies,
     setSearchQuery,
     searchFamilies,
     clearSearch,
@@ -97,6 +98,7 @@ export function useFamilies() {
     setShowDetailsModal,
 
     // Actions
+    refreshFamilies,
     handleConfirmDeleteFamily,
     handleClearError,
   };

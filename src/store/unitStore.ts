@@ -18,6 +18,7 @@ interface UnitState {
 
   // Actions
   fetchUnits: () => Promise<void>;
+  refreshUnits: () => Promise<void>;
   setSearchQuery: (query: string) => void;
   searchUnits: () => Promise<void>;
   clearSearch: () => Promise<void>;
@@ -70,6 +71,17 @@ export const useUnitStore = create<UnitState>()((set, get) => ({
         "Erreur lors du chargement des unités",
       );
       set({ error: message, isLoading: false });
+    }
+  },
+
+  refreshUnits: async () => {
+    const state = get();
+    if (state.isLoading) return;
+
+    if (state.isFiltered || state.searchQuery.trim() !== "") {
+      await state.searchUnits();
+    } else {
+      await state.fetchUnits();
     }
   },
 
@@ -131,6 +143,17 @@ export const useUnitStore = create<UnitState>()((set, get) => ({
         "Erreur lors du chargement des unités",
       );
       set({ error: message, isLoading: false });
+    }
+  },
+
+  refreshUnits: async () => {
+    const state = get();
+    if (state.isLoading) return;
+
+    if (state.isFiltered || state.searchQuery.trim() !== "") {
+      await state.searchUnits();
+    } else {
+      await state.fetchUnits();
     }
   },
 

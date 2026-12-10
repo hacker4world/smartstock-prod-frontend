@@ -7,7 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useUnits } from "@/hooks/units/useUnits";
 import { UnitModel } from "@/models/Unit.model";
-import { Eye, Loader2, Plus, Ruler, Search, Trash2 } from "lucide-react";
+import {
+  Eye,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Ruler,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/store/authStore";
 import { PermissionName } from "@/models/permissions.enum";
@@ -38,6 +46,7 @@ export function Units() {
     setShowDetailsModal,
     handleConfirmDeleteUnit,
     handleSearchSubmit,
+    refreshUnits,
   } = useUnits();
 
   const hasUnits = units.length > 0;
@@ -77,6 +86,15 @@ export function Units() {
           )}
         </div>
         <div className="flex gap-2">
+          <Button
+            onClick={refreshUnits}
+            variant="outline"
+            disabled={isLoading}
+            className="gap-2 border-border h-10 shadow-sm"
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
           {canCreateUnit && (
             <Button
               onClick={() => setShowCreateModal(true)}

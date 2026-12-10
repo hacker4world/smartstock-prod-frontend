@@ -24,6 +24,8 @@ export function useSubfamilies() {
     error,
     fetchSubfamilies,
     loadNextPage,
+    loadPreviousPage,
+    refreshSubfamilies,
     setSearchQuery,
     searchSubfamilies,
     clearSearch,
@@ -75,9 +77,19 @@ export function useSubfamilies() {
     clearError();
   };
 
-  // Load next page (for "Load more" or infinite scroll)
+  // Load next page
   const handleLoadNextPage = () => {
     loadNextPage();
+  };
+
+  // Load previous page
+  const handleLoadPreviousPage = () => {
+    loadPreviousPage();
+  };
+
+  // Refresh list back to page 1 preserving search/filters
+  const handleRefreshSubfamilies = () => {
+    refreshSubfamilies();
   };
 
   return {
@@ -90,6 +102,8 @@ export function useSubfamilies() {
 
     // Pagination
     loadNextPage: handleLoadNextPage,
+    loadPreviousPage: handleLoadPreviousPage,
+    refreshSubfamilies: handleRefreshSubfamilies,
     hasMore: !useSubfamilyStore.getState().lastPage,
 
     // Search

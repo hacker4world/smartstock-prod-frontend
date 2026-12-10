@@ -56,7 +56,11 @@ export function FilterProductsModal({
     categoryOptions,
     loadingCategories,
     categoriesError,
+    hasMoreCategories,
+    loadingMoreCategories,
+    handleCategoryOpen,
     handleCategorySearch,
+    handleCategoryLoadMore,
     isLoading,
     error,
     handleApply,
@@ -207,7 +211,11 @@ export function FilterProductsModal({
                 options={categoryOptions}
                 value={categoryInput ? Number(categoryInput) : ""}
                 onValueChange={(val) => setCategoryInput(String(val))}
+                onOpen={handleCategoryOpen}
                 onSearch={handleCategorySearch}
+                hasMore={hasMoreCategories}
+                isLoadingMore={loadingMoreCategories}
+                onLoadMore={handleCategoryLoadMore}
                 placeholder={
                   loadingCategories
                     ? "Chargement des catégories..."

@@ -2,6 +2,7 @@ import {
   ArticleModel,
   ListProductRequest,
   ProductFilters,
+  ProductStats,
   productToArticleModel,
 } from "@/models/Product.model";
 import { productClient } from "@/services/product.service";
@@ -15,6 +16,7 @@ interface ProductState {
   page: number;
   pageSize: number;
   lastPage: boolean;
+  stats: ProductStats | null;
 
   // Search & filters
   searchQuery: string;
@@ -34,7 +36,11 @@ interface ProductState {
 
   // Actions
   fetchArticles: (reset?: boolean) => Promise<void>;
+  goToPage: (targetPage: number) => Promise<void>;
   loadNextPage: () => Promise<void>;
+  loadPreviousPage: () => Promise<void>;
+  refreshArticles: () => Promise<void>;
+  fetchStats: () => Promise<void>;
   setSearchQuery: (query: string) => void;
   searchArticles: () => Promise<void>;
   clearSearch: () => Promise<void>;
@@ -59,6 +65,7 @@ const initialState = {
   page: 1,
   pageSize: 20,
   lastPage: false,
+  stats: null as ProductStats | null,
   searchQuery: "",
   isFiltered: false,
   currentStockFilter: "",
@@ -120,18 +127,14 @@ function buildFilters(
 export const useProductStore = create<ProductState>()((set, get) => ({
   ...initialState,
 
-  fetchArticles: async (reset = false) => {
+  goToPage: async (targetPage: number) => {
     const state = get();
-    const currentPage = reset ? 1 : state.page;
+    if (targetPage < 1 || state.isLoading) return;
 
     set({ isLoading: true, error: null });
 
-    if (reset) {
-      set({ articles: [], page: 1 });
-    }
-
     const params: ListProductRequest = {
-      page: currentPage,
+      page: targetPage,
       pageSize: state.pageSize,
       filters: buildFilters(
         state.searchQuery,
@@ -148,16 +151,14 @@ export const useProductStore = create<ProductState>()((set, get) => ({
       const response = await productClient.getFiltered(params);
       const { items, total, page, pageSize, lastPage } = response.data.data;
 
-      set((prev) => ({
-        articles: reset
-          ? items.map(productToArticleModel)
-          : [...prev.articles, ...items.map(productToArticleModel)],
+      set({
+        articles: items.map(productToArticleModel),
         total,
         page,
         pageSize,
         lastPage,
         isLoading: false,
-      }));
+      });
     } catch (err: unknown) {
       const message = extractErrorMessage(
         err,
@@ -167,12 +168,39 @@ export const useProductStore = create<ProductState>()((set, get) => ({
     }
   },
 
+  fetchArticles: async (reset = false) => {
+    const targetPage = reset ? 1 : get().page;
+    await get().goToPage(targetPage);
+  },
+
   loadNextPage: async () => {
     const state = get();
     if (state.lastPage || state.isLoading) return;
 
-    set({ page: state.page + 1 });
-    await get().fetchArticles(false);
+    await get().goToPage(state.page + 1);
+  },
+
+  loadPreviousPage: async () => {
+    const state = get();
+    if (state.page <= 1 || state.isLoading) return;
+
+    await get().goToPage(state.page - 1);
+  },
+
+  refreshArticles: async () => {
+    const state = get();
+    if (state.isLoading) return;
+
+    await Promise.all([get().goToPage(1), get().fetchStats()]);
+  },
+
+  fetchStats: async () => {
+    try {
+      const response = await productClient.getStats();
+      set({ stats: response.data.data });
+    } catch {
+      // Stats are supplementary: keep the last known values on failure.
+    }
   },
 
   setSearchQuery: (query: string) => {

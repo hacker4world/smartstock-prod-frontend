@@ -25,6 +25,8 @@ export function useCategories() {
     error,
     fetchCategories,
     loadNextPage,
+    loadPreviousPage,
+    refreshCategories,
     setSearchQuery,
     searchCategories,
     clearSearch,
@@ -78,6 +80,20 @@ export function useCategories() {
     }
   };
 
+  // Handle previous page
+  const handleLoadPreviousPage = () => {
+    if (page > 1 && !isLoading) {
+      loadPreviousPage();
+    }
+  };
+
+  // Refresh list back to page 1 preserving search/filters
+  const handleRefreshCategories = () => {
+    if (!isLoading) {
+      refreshCategories();
+    }
+  };
+
   // Clear error
   const handleClearError = () => {
     clearError();
@@ -118,6 +134,8 @@ export function useCategories() {
     // Actions
     handleConfirmDeleteCategory,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshCategories,
     handleClearError,
   };
 }

@@ -18,6 +18,7 @@ interface WarehouseState {
 
   // Actions
   fetchWarehouses: () => Promise<void>;
+  refreshWarehouses: () => Promise<void>;
   setSearchQuery: (query: string) => void;
   searchWarehouses: () => Promise<void>;
   clearSearch: () => Promise<void>;
@@ -70,6 +71,17 @@ export const useWarehouseStore = create<WarehouseState>()((set, get) => ({
         "Erreur lors du chargement des dépôts",
       );
       set({ error: message, isLoading: false });
+    }
+  },
+
+  refreshWarehouses: async () => {
+    const state = get();
+    if (state.isLoading) return;
+
+    if (state.isFiltered || state.searchQuery.trim() !== "") {
+      await state.searchWarehouses();
+    } else {
+      await state.fetchWarehouses();
     }
   },
 
@@ -131,6 +143,17 @@ export const useWarehouseStore = create<WarehouseState>()((set, get) => ({
         "Erreur lors du chargement des dépôts",
       );
       set({ error: message, isLoading: false });
+    }
+  },
+
+  refreshWarehouses: async () => {
+    const state = get();
+    if (state.isLoading) return;
+
+    if (state.isFiltered || state.searchQuery.trim() !== "") {
+      await state.searchWarehouses();
+    } else {
+      await state.fetchWarehouses();
     }
   },
 

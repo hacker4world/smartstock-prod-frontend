@@ -27,7 +27,10 @@ interface SubfamilyState {
 
   // Actions
   fetchSubfamilies: (reset?: boolean) => Promise<void>;
+  goToPage: (targetPage: number) => Promise<void>;
   loadNextPage: () => Promise<void>;
+  loadPreviousPage: () => Promise<void>;
+  refreshSubfamilies: () => Promise<void>;
   setSearchQuery: (query: string) => void;
   searchSubfamilies: () => Promise<void>;
   clearSearch: () => Promise<void>;
@@ -79,18 +82,14 @@ function buildFilters(
 export const useSubfamilyStore = create<SubfamilyState>()((set, get) => ({
   ...initialState,
 
-  fetchSubfamilies: async (reset = false) => {
+  goToPage: async (targetPage: number) => {
     const state = get();
-    const currentPage = reset ? 1 : state.page;
+    if (targetPage < 1 || state.isLoading) return;
 
     set({ isLoading: true, error: null });
 
-    if (reset) {
-      set({ subfamilies: [], page: 1 });
-    }
-
     const params: ListSubfamilyRequest = {
-      page: currentPage,
+      page: targetPage,
       pageSize: state.pageSize,
       filters: buildFilters(state.searchQuery, state.familyFilter),
     };
@@ -100,16 +99,14 @@ export const useSubfamilyStore = create<SubfamilyState>()((set, get) => ({
       const { items, total, page, pageSize, lastPage } = response.data;
       const mappedItems = items.map(mapToSubfamilyModel);
 
-      set((prev) => ({
-        subfamilies: reset
-          ? mappedItems
-          : [...prev.subfamilies, ...mappedItems],
+      set({
+        subfamilies: mappedItems,
         total,
         page,
         pageSize,
         lastPage,
         isLoading: false,
-      }));
+      });
     } catch (err: unknown) {
       const message = extractErrorMessage(
         err,
@@ -119,12 +116,30 @@ export const useSubfamilyStore = create<SubfamilyState>()((set, get) => ({
     }
   },
 
+  fetchSubfamilies: async (reset = false) => {
+    const targetPage = reset ? 1 : get().page;
+    await get().goToPage(targetPage);
+  },
+
   loadNextPage: async () => {
     const state = get();
     if (state.lastPage || state.isLoading) return;
 
-    set({ page: state.page + 1 });
-    await get().fetchSubfamilies(false);
+    await get().goToPage(state.page + 1);
+  },
+
+  loadPreviousPage: async () => {
+    const state = get();
+    if (state.page <= 1 || state.isLoading) return;
+
+    await get().goToPage(state.page - 1);
+  },
+
+  refreshSubfamilies: async () => {
+    const state = get();
+    if (state.isLoading) return;
+
+    await get().goToPage(1);
   },
 
   setSearchQuery: (query: string) => {

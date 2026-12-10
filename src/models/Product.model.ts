@@ -26,6 +26,13 @@ export interface ProductOption {
   name: string;
 }
 
+/** Aggregated counts used by the product list dashboard cards */
+export interface ProductStats {
+  totalProducts: number;
+  limitedStockProducts: number;
+  outOfStockProducts: number;
+}
+
 // ──────────────────────────────────────────────
 // Filters (matches backend ProductFilters DTO)
 // ──────────────────────────────────────────────

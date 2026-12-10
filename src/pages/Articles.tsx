@@ -7,7 +7,6 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useArticles } from "@/hooks/articles/useArticles";
-import { useProductStore } from "@/store/productStore";
 import { useAuthStore } from "@/store/authStore";
 import { PermissionName } from "@/models/permissions.enum";
 import {
@@ -21,6 +20,7 @@ import {
   PackageMinus,
   PackageX,
   Plus,
+  RefreshCw,
   Ruler,
   Search,
   Tag,
@@ -41,6 +41,7 @@ export const Products = () => {
     page,
     pageSize,
     lastPage,
+    stats,
     isLoading,
     error,
     isFiltered,
@@ -57,6 +58,8 @@ export const Products = () => {
     setFilterModal,
     handleConfirmDeleteArticle,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshArticles,
     handleClearError,
     handleSearchSubmit,
   } = useArticles();
@@ -64,9 +67,10 @@ export const Products = () => {
   const totalPages = Math.ceil(total / pageSize);
   const hasArticles = articles.length > 0;
 
-  // Compute stats from loaded articles
-  const totalProducts = total;
-  const outOfStockCount = articles.filter((a) => a.currentStock === 0).length;
+  // Dashboard stats from the dedicated /products/stats endpoint
+  const totalProducts = stats?.totalProducts ?? 0;
+  const limitedStockCount = stats?.limitedStockProducts ?? 0;
+  const outOfStockCount = stats?.outOfStockProducts ?? 0;
 
   return (
     <DashboardLayout>
@@ -91,7 +95,7 @@ export const Products = () => {
         />
         <StatCard
           title="Produits à quantité limitée"
-          value={"0"}
+          value={limitedStockCount.toString()}
           icon={PackageMinus}
           delay={0}
         />
@@ -116,6 +120,7 @@ export const Products = () => {
                 handleSearchSubmit();
               }
             }}
+            disabled={isLoading}
             className="pl-10 h-10 bg-background border-input shadow-sm focus-visible:ring-1"
           />
           {isLoading && (
@@ -124,8 +129,18 @@ export const Products = () => {
         </div>
         <div className="flex gap-2">
           <Button
+            onClick={handleRefreshArticles}
+            variant="outline"
+            disabled={isLoading}
+            className="gap-2 border-border h-10 shadow-sm"
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
+          <Button
             onClick={() => setFilterModal(true)}
             variant="outline"
+            disabled={isLoading}
             className="gap-2 border-border h-10 shadow-sm"
           >
             <Filter className="h-4 w-4" />
@@ -384,9 +399,7 @@ export const Products = () => {
               variant="outline"
               size="sm"
               disabled={page <= 1 || isLoading}
-              onClick={() => {
-                useProductStore.getState().fetchArticles(true);
-              }}
+              onClick={handleLoadPreviousPage}
               className="gap-1"
             >
               <ChevronLeft className="h-4 w-4" />

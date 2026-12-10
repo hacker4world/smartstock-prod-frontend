@@ -1,12 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { useUnitStore } from "@/store/unitStore";
 import { useWarehouseStore } from "@/store/warehouseStore";
-import { useCategoryStore } from "@/store/categoryStore";
 import { useProductStore } from "@/store/productStore";
 import { getAllUnits } from "@/services/unit.service";
 import { getAllWarehouses } from "@/services/warehouse.service";
-import { getFilteredCategories } from "@/services/category.service";
-import { mapToCategoryModel } from "@/models/Category.model";
+import { useRemoteCategoryOptions } from "@/hooks/categories/useRemoteCategoryOptions";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
 import { toast } from "sonner";
 import axios from "axios";
@@ -40,7 +38,11 @@ interface UseFilterProductsModalReturn {
   categoryOptions: IconSelectOption[];
   loadingCategories: boolean;
   categoriesError: string | null;
+  hasMoreCategories: boolean;
+  loadingMoreCategories: boolean;
+  handleCategoryOpen: () => void;
   handleCategorySearch: (query: string) => Promise<void>;
+  handleCategoryLoadMore: () => void;
 
   // Actions
   isLoading: boolean;
@@ -90,12 +92,19 @@ export function useFilterProductsModal(
   const [loadingWarehouses, setLoadingWarehouses] = useState(false);
   const [warehousesError, setWarehousesError] = useState<string | null>(null);
 
-  // ── Category state ──────────────────────────────────────
-  const [categoryOptions, setCategoryOptions] = useState<IconSelectOption[]>(
-    [],
-  );
-  const [loadingCategories, setLoadingCategories] = useState(false);
-  const [categoriesError, setCategoriesError] = useState<string | null>(null);
+  // ── Category state (fetched from the API on open / search, never cached) ──
+  const {
+    options: categoryOptions,
+    isLoading: loadingCategories,
+    isLoadingMore: loadingMoreCategories,
+    hasMore: hasMoreCategories,
+    error: categoriesError,
+    handleOpen: handleCategoryOpen,
+    handleSearch: handleCategorySearch,
+    loadMore: handleCategoryLoadMore,
+  } = useRemoteCategoryOptions({
+    selectedId: categoryInput ? Number(categoryInput) : null,
+  });
 
   // ── Load units on mount ─────────────────────────────────
   useEffect(() => {
@@ -122,21 +131,6 @@ export function useFilterProductsModal(
     }
 
     loadWarehousesFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── Load categories on mount ────────────────────────────
-  useEffect(() => {
-    const store = useCategoryStore.getState();
-
-    if (store.categories.length > 0) {
-      setCategoryOptions(
-        store.categories.map((c) => ({ value: c.id, label: c.name })),
-      );
-      return;
-    }
-
-    loadCategoriesFromApi();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -195,72 +189,6 @@ export function useFilterProductsModal(
       }
     } finally {
       setLoadingWarehouses(false);
-    }
-  };
-
-  const loadCategoriesFromApi = async () => {
-    setLoadingCategories(true);
-    setCategoriesError(null);
-
-    try {
-      const response = await getFilteredCategories({
-        page: 1,
-        pageSize: 50,
-      });
-      const items = response.data.items.map(mapToCategoryModel);
-      setCategoryOptions(items.map((c) => ({ value: c.id, label: c.name })));
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setCategoriesError(
-            apiMessage || "Erreur lors du chargement des catégories",
-          );
-        } else {
-          setCategoriesError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setCategoriesError("Erreur lors du chargement des catégories");
-      }
-    } finally {
-      setLoadingCategories(false);
-    }
-  };
-
-  // ── Category search (triggered on Enter key) ────────────
-  const handleCategorySearch = async (query: string) => {
-    setLoadingCategories(true);
-    setCategoriesError(null);
-
-    try {
-      const response = await getFilteredCategories({
-        page: 1,
-        pageSize: 50,
-        filters: query.trim() ? { name: query.trim() } : undefined,
-      });
-      const items = response.data.items.map(mapToCategoryModel);
-      setCategoryOptions(items.map((c) => ({ value: c.id, label: c.name })));
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response) {
-          const apiMessage = (err.response.data as { message?: string })
-            ?.message;
-          setCategoriesError(
-            apiMessage || "Erreur lors de la recherche des catégories",
-          );
-        } else {
-          setCategoriesError(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        }
-      } else {
-        setCategoriesError("Erreur lors de la recherche des catégories");
-      }
-    } finally {
-      setLoadingCategories(false);
     }
   };
 
@@ -378,7 +306,11 @@ export function useFilterProductsModal(
     categoryOptions,
     loadingCategories,
     categoriesError,
+    hasMoreCategories,
+    loadingMoreCategories,
+    handleCategoryOpen,
     handleCategorySearch,
+    handleCategoryLoadMore,
 
     // Actions
     isLoading,

@@ -21,6 +21,7 @@ export function useWarehouses() {
     isLoading,
     error,
     fetchWarehouses,
+    refreshWarehouses,
     setSearchQuery,
     searchWarehouses,
     clearSearch,
@@ -110,6 +111,7 @@ export function useWarehouses() {
     setShowDetailsModal,
 
     // Actions
+    refreshWarehouses,
     handleConfirmDeleteWarehouse,
     handleClearError,
   };

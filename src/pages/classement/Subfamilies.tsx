@@ -14,6 +14,7 @@ import {
   Layers,
   Loader2,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
   ChevronLeft,
@@ -53,8 +54,9 @@ export function Subfamilies() {
     filterModal,
     setFilterModal,
     loadNextPage,
+    loadPreviousPage,
+    refreshSubfamilies,
     hasMore,
-    fetchSubfamilies,
     handleConfirmDeleteSubfamily,
     handleSearchSubmit,
   } = useSubfamilies();
@@ -96,8 +98,18 @@ export function Subfamilies() {
         </div>
         <div className="flex gap-2">
           <Button
+            onClick={refreshSubfamilies}
+            variant="outline"
+            disabled={isLoading}
+            className="gap-2 border-border h-10 shadow-sm"
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
+          <Button
             onClick={() => setFilterModal(true)}
             variant="outline"
+            disabled={isLoading}
             className="gap-2 border-border h-10 shadow-sm"
           >
             <Filter className="h-4 w-4" />
@@ -273,9 +285,7 @@ export function Subfamilies() {
               variant="outline"
               size="sm"
               disabled={page <= 1 || isLoading}
-              onClick={() => {
-                fetchSubfamilies(true);
-              }}
+              onClick={loadPreviousPage}
               className="gap-1"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -292,13 +302,6 @@ export function Subfamilies() {
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
-        </div>
-      )}
-
-      {/* Loading more indicator */}
-      {isLoading && subfamilies.length > 0 && (
-        <div className="mt-6 flex justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
       )}
 

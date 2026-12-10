@@ -25,6 +25,8 @@ export function useSites() {
     error,
     fetchSites,
     loadNextPage,
+    loadPreviousPage,
+    refreshSites,
     setSearchQuery,
     searchSites,
     clearSearch,
@@ -88,6 +90,20 @@ export function useSites() {
     }
   };
 
+  // Handle previous page
+  const handleLoadPreviousPage = () => {
+    if (page > 1 && !isLoading) {
+      loadPreviousPage();
+    }
+  };
+
+  // Refresh list back to page 1 preserving search/filters
+  const handleRefreshSites = () => {
+    if (!isLoading) {
+      refreshSites();
+    }
+  };
+
   // Clear error
   const handleClearError = () => {
     clearError();
@@ -126,6 +142,8 @@ export function useSites() {
     // Actions
     handleConfirmDeleteSite,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshSites,
     handleClearError,
   };
 }

@@ -7,7 +7,6 @@ import { StatusBanner } from "@/components/reusables/status-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useManufacturers } from "@/hooks/manufacturers/useManufacturers";
-import { useManufacturerStore } from "@/store/manufacturerStore";
 import {
   Building2,
   ChevronLeft,
@@ -18,6 +17,7 @@ import {
   MapPin,
   Phone,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
 } from "lucide-react";
@@ -61,6 +61,8 @@ export function Manufacturers() {
     setFilterModal,
     handleConfirmDeleteManufacturer,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshManufacturers,
     handleClearError,
     handleSearchSubmit,
   } = useManufacturers();
@@ -104,8 +106,18 @@ export function Manufacturers() {
         </div>
         <div className="flex gap-2">
           <Button
+            onClick={handleRefreshManufacturers}
+            variant="outline"
+            disabled={isLoading}
+            className="gap-2 border-border h-10 shadow-sm"
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
+          <Button
             onClick={() => setFilterModal(true)}
             variant="outline"
+            disabled={isLoading}
             className="gap-2 border-border h-10 shadow-sm"
           >
             <Filter className="h-4 w-4" />
@@ -294,9 +306,7 @@ export function Manufacturers() {
               variant="outline"
               size="sm"
               disabled={page <= 1 || isLoading}
-              onClick={() => {
-                useManufacturerStore.getState().fetchManufacturers(true);
-              }}
+              onClick={handleLoadPreviousPage}
               className="gap-1"
             >
               <ChevronLeft className="h-4 w-4" />

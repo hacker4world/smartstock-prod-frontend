@@ -7,7 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useWarehouses } from "@/hooks/warehouses/useWarehouses";
 import { WarehouseModel } from "@/models/Warehouse.model";
-import { Eye, Loader2, Plus, Search, Trash2, Warehouse } from "lucide-react";
+import {
+  Eye,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  Warehouse,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/store/authStore";
 import { PermissionName } from "@/models/permissions.enum";
@@ -38,6 +46,7 @@ export function Warehouses() {
     setShowDetailsModal,
     handleConfirmDeleteWarehouse,
     handleSearchSubmit,
+    refreshWarehouses,
   } = useWarehouses();
 
   const hasWarehouses = warehouses.length > 0;
@@ -77,6 +86,15 @@ export function Warehouses() {
           )}
         </div>
         <div className="flex gap-2">
+          <Button
+            onClick={refreshWarehouses}
+            variant="outline"
+            disabled={isLoading}
+            className="gap-2 border-border h-10 shadow-sm"
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
           {canCreateWarehouse && (
             <Button
               onClick={() => setShowCreateModal(true)}
