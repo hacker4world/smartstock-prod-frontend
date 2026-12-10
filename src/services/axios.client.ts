@@ -1,6 +1,7 @@
 import axios from "axios";
 
-export const base_url = "http://localhost:3000";
+// Read the API base URL from Vite env (VITE_API_BASE_URL) or fall back to localhost
+const base_url = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
 
 // Create a custom Axios instance
 export const apiClient = axios.create({
@@ -12,3 +13,5 @@ export const apiClient = axios.create({
     Accept: "application/json",
   },
 });
+
+export { base_url };

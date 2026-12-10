@@ -9,8 +9,8 @@ liers & manufacturers, warehouses & units, imports/exports, article requests & r
 - **Languages:** TypeScript throughout (backend TS 5.7, web TS 5.8, mobile TS 6.0).
 - **Frontend (web):** React 18, Vite 5 (SWC), React Router DOM 6, TanStack React Query 5, Zustand 5, shadcn/ui (Radix UI primitives) + Tailwind CSS 3, react-hook-form + zod, axios, socket.io-client, recharts, sonner, next-themes, lucide-react.
 - **Frontend (mobile):** Expo SDK 57 / React Native 0.86 / React 19, Expo Router (file-based), React Native Paper (MD3), Zustand, AsyncStorage, @react-native-community/netinfo, expo-haptics.
-- **Backend:** NestJS 11 (`@nestjs/platform-express`, `@nestjs/platform-socket.io`, `@nestjs/websockets`, `@nestjs/jwt`, `@nestjs/config`, `@nestjs/typeorm`), TypeORM 0.3, PostgreSQL (`pg`), class-validator/class-transformer, bcrypt, cookie-parser, multer, puppeteer (PDF document generation).
-- **Database & ORM:** PostgreSQL via TypeORM (`synchronize: true`, `autoLoadEntities: true`).
+- **Backend:** NestJS 11 (`@nestjs/platform-express`, `@nestjs/platform-socket.io`, `@nestjs/websockets`, `@nestjs/jwt`, `@nestjs/config`, `@nestjs/typeorm`), TypeORM 0.3, MySQL (`mysql2`), class-validator/class-transformer, bcrypt, cookie-parser, multer, puppeteer (PDF document generation).
+- **Database & ORM:** MySQL via TypeORM (`synchronize: true`, `autoLoadEntities: true`).
 - **Infrastructure:** None found (no Docker/CI configs). Backend serves static `/uploads/` (demandes, retours, sorties PDFs). Mobile has `eas.json` for Expo Application Services builds.
 
 ## 3. Directory Map & File Inventory (Where things live)
@@ -67,14 +67,13 @@ tsx`, `FilterChips.tsx`, `Input.tsx`, `LoadingSkeleton.tsx`, `QuantitySelector.t
 tore.ts`, `request.store.ts`, `toast.store.ts`, `index.ts`; `/mobile-app/data`: mock data (`mockArticles.ts`, `mockChantiers.ts`, `mockRequests.ts`, `mockUsers.ts`); `/mobile-app/theme`, `/mobile-app/types`, `/mobile-app/utils`
 
 ## 4. Architecture & Data Flow
-- **Backend wiring:** `main.ts` bootstraps NestExpressApplication on `PORT ?? 3000`, enables CORS for origins `http://localhost:8081` and `http://localhost:80
-80` (credentials), adds cookie-parser, a global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`), and serves `/uploads` statically. `app.mo
-dule.ts` registers global `ConfigModule`, `SharedJwtModule`, `PermissionsModule`, async TypeORM PostgreSQL config from env (`DB_HOST/PORT/USERNAME/PASSWORD/DA
+- **Backend wiring:** `main.ts` bootstraps NestExpressApplication on `PORT ?? 3000`, enables CORS for the origins listed in `CORS_ORIGINS` (credentials), adds cookie-parser, a global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`), and serves `/uploads` statically. `app.mo
+dule.ts` registers global `ConfigModule`, `SharedJwtModule`, `PermissionsModule`, async TypeORM MySQL config from env (`DB_HOST/PORT/USERNAME/PASSWORD/DA
 TABASE`), plus 13 feature modules. Each feature module follows Controller → Service → TypeORM Entity with DTOs for validation. Real-time updates flow through Socket.io (`websocket.gateway.ts`/`websocket.service.ts`); PDFs are generated via puppeteer (`document-generation/`).
 - **Web routing:** `App.tsx` defines all routes in `BrowserRouter` wrapped in `QueryClientProvider` (TanStack React Query), `ThemeProvider` (next-themes, dark
  default), and `TooltipProvider`. Every protected route is wrapped in `<AuthGuard permission={PermissionName.X}>`. Server state is fetched via `/src/hooks/*` (React Query) calling `/src/services/*` (axios, `withCredentials`); UI/local state in `/src/store/*` (Zustand). Path alias `@` → `/src`.
 - **Mobile routing:** Expo Router file-based groups `(auth)` and `(tabs)`; `_layout.tsx` checks auth on startup (AsyncStorage), redirects unauthenticated users to `(auth)/login`, initializes NetInfo connectivity store, and applies React Native Paper MD3 theme.
-- **State/Data Management:** React Query (web) for server cache; Zustand stores for auth and per-domain view state; AsyncStorage (mobile) for token persistence; TypeORM entities + PostgreSQL as source of truth.
+- **State/Data Management:** React Query (web) for server cache; Zustand stores for auth and per-domain view state; AsyncStorage (mobile) for token persistence; TypeORM entities + MySQL as source of truth.
 - **Auth Strategy:** JWT in HTTP-only cookies (`withCredentials: true` on both clients). Backend uses `jwt-auth.guard.ts` for authentication and `permissions.
 guard.ts` + `@RequirePermission()` decorator for authorization against a permission enum (`roles-module/permission.enum.ts`, mirrored in web `src/models/permi
 ssions.enum.ts`). Accounts have a pending/verified lifecycle (admin approval) and role-based access. Web `AuthGuard` gates routes by `PermissionName`; mobile gates via `useAuthStore` in `_layout.tsx`.
