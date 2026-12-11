@@ -146,17 +146,6 @@ export const useUnitStore = create<UnitState>()((set, get) => ({
     }
   },
 
-  refreshUnits: async () => {
-    const state = get();
-    if (state.isLoading) return;
-
-    if (state.isFiltered || state.searchQuery.trim() !== "") {
-      await state.searchUnits();
-    } else {
-      await state.fetchUnits();
-    }
-  },
-
   addUnit: (unit: UnitModel) => {
     set((prev) => ({
       units: [unit, ...prev.units],

@@ -49,7 +49,7 @@ export const Products = () => {
     isFiltered,
     searchInput,
     setSearchInput,
-    clearSearch,
+    handleResetFilters,
     selectedArticle,
     setSelectedArticle,
     deleteError,
@@ -212,8 +212,7 @@ export const Products = () => {
             variant="ghost"
             size="sm"
             onClick={() => {
-              setSearchInput("");
-              clearSearch();
+              handleResetFilters();
             }}
             className="h-8 text-xs"
           >

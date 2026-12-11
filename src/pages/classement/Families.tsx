@@ -44,6 +44,8 @@ export function Families() {
     showDetailsModal,
     setShowDetailsModal,
     handleConfirmDeleteFamily,
+    deleteError,
+    handleOpenDeleteModal,
     handleClearError,
     handleSearchSubmit,
     refreshFamilies,
@@ -218,8 +220,7 @@ export function Families() {
                       {canDeleteFamily && (
                         <Button
                           onClick={() => {
-                            setSelectedFamily(family);
-                            setShowDeleteModal(true);
+                            handleOpenDeleteModal(family);
                           }}
                           variant="ghost"
                           size="sm"
@@ -248,10 +249,12 @@ export function Families() {
       <ConfirmDeleteModal
         title="Supprimer la famille"
         description="Voulez-vous vraiment supprimer cette famille ? Cette action est irréversible."
-        onOpenChange={setShowDeleteModal}
-        onConfirm={() => {
-          handleConfirmDeleteFamily();
+        error={deleteError}
+        onOpenChange={(open) => {
+          setShowDeleteModal(open);
+          if (!open) setSelectedFamily(undefined);
         }}
+        onConfirm={handleConfirmDeleteFamily}
         open={showDeleteModal}
       />
     </DashboardLayout>

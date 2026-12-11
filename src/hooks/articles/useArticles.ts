@@ -47,18 +47,22 @@ export function useArticles() {
     setSearchQuery,
     searchArticles,
     clearSearch,
+    clearFilters,
     removeArticle,
     clearError,
+    reset,
   } = useProductStore();
 
   // Search input local state (only for visual display in the input field)
   const [searchInput, setSearchInput] = useState("");
 
-  // Load first page on mount if empty
+  // Always load page 1 fresh from the API on mount, and drop the page cache
+  // (plus all listing state) as soon as the page is left.
   useEffect(() => {
-    if (articles.length === 0 && !isLoading) {
-      fetchArticles(true);
-    }
+    fetchArticles(true);
+    return () => {
+      reset();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -69,6 +73,13 @@ export function useArticles() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Keep the visible search box aligned with the store. This clears the input
+  // when the search or the filters are reset from outside this hook (e.g. the
+  // filter modal calls `clearFilters`, which also clears the search query).
+  useEffect(() => {
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
 
   // Triggered on Enter key press — performs the actual search API call
   const handleSearchSubmit = () => {
@@ -147,6 +158,14 @@ export function useArticles() {
     clearError();
   };
 
+  // Reset the search and every advanced filter, then reload an unfiltered
+  // page 1 from the API. `clearFilters` re-throws so the filter modal can show
+  // an inline error; here we surface it through the store banner instead.
+  const handleResetFilters = () => {
+    setSearchInput("");
+    void clearFilters().catch(() => {});
+  };
+
   return {
     // Data
     articles,
@@ -190,5 +209,6 @@ export function useArticles() {
     handleRefreshArticles,
     handleRetryStats,
     handleClearError,
+    handleResetFilters,
   };
 }

@@ -3,13 +3,26 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useWarehouseStore } from "@/store/warehouseStore";
 import { deleteWarehouse } from "@/services/warehouse.service";
-import axios from "axios";
+import { isAxiosError } from "axios";
+
+function extractDeleteErrorMessage(err: unknown): string {
+  if (isAxiosError(err)) {
+    if (err.response?.data?.message) {
+      return err.response.data.message;
+    }
+    if (!err.response) {
+      return "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.";
+    }
+  }
+  return "Erreur lors de la suppression du dépôt";
+}
 
 export function useWarehouses() {
   const [selectedWarehouse, setSelectedWarehouse] = useState<WarehouseModel>();
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
 
   // Zustand store
@@ -27,16 +40,19 @@ export function useWarehouses() {
     clearSearch,
     removeWarehouse,
     clearError,
+    reset,
   } = useWarehouseStore();
 
   // Search input local state (only for visual display in the input field)
   const [searchInput, setSearchInput] = useState("");
 
-  // Load all warehouses on mount if empty
+  // Always load the list fresh from the API on mount, and drop all listing
+  // state as soon as the page is left.
   useEffect(() => {
-    if (warehouses.length === 0 && !isLoading) {
-      fetchWarehouses();
-    }
+    fetchWarehouses();
+    return () => {
+      reset();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -52,30 +68,29 @@ export function useWarehouses() {
   };
 
   // Handle delete
-  const handleConfirmDeleteWarehouse = async () => {
-    if (!selectedWarehouse) return;
+  const handleConfirmDeleteWarehouse = async (): Promise<boolean> => {
+    if (!selectedWarehouse) return true;
 
+    setDeleteError(null);
     try {
       await deleteWarehouse(selectedWarehouse.id);
       removeWarehouse(selectedWarehouse.id);
-      toast("Dépôt supprimé avec succès");
+      toast.success("Dépôt supprimé avec succès");
       setShowDeleteModal(false);
       setSelectedWarehouse(undefined);
+      return true;
     } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response?.data?.message) {
-          toast(err.response.data.message);
-        } else if (!err.response) {
-          toast(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        } else {
-          toast("Erreur lors de la suppression du dépôt");
-        }
-      } else {
-        toast("Erreur lors de la suppression du dépôt");
-      }
+      const message = extractDeleteErrorMessage(err);
+      setDeleteError(message);
+      toast.error(message);
+      return false;
     }
+  };
+
+  const handleOpenDeleteModal = (warehouse: WarehouseModel) => {
+    setSelectedWarehouse(warehouse);
+    setDeleteError(null);
+    setShowDeleteModal(true);
   };
 
   // Clear error
@@ -101,6 +116,8 @@ export function useWarehouses() {
     // Selected
     selectedWarehouse,
     setSelectedWarehouse,
+    deleteError,
+    handleOpenDeleteModal,
 
     // Modals
     showCreateModal,

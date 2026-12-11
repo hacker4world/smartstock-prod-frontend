@@ -54,7 +54,6 @@ vi.mock("@/components/reusables/CustomSelect", () => ({
 import { CreateProductModal } from "@/components/modals/articles/CreateProductModal";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useProductStore } from "@/store/productStore";
-import { useProductOptionsStore } from "@/store/productOptionsStore";
 import { useUnitStore } from "@/store/unitStore";
 import { useWarehouseStore } from "@/store/warehouseStore";
 
@@ -122,7 +121,6 @@ describe("CreateProductModal", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useProductStore.getState().reset();
-    useProductOptionsStore.getState().reset();
     useUnitStore.setState({ units: [] });
     useWarehouseStore.setState({ warehouses: [] });
 
@@ -190,9 +188,6 @@ describe("CreateProductModal", () => {
     const state = useProductStore.getState();
     expect(state.articles[0]).toMatchObject({ id: 10, name: "Ciment" });
     expect(state.total).toBe(1);
-    expect(useProductOptionsStore.getState().productOptions).toEqual([
-      { id: 10, name: "Ciment" },
-    ]);
     expect(mocks.toast).toHaveBeenCalledWith("Produit ajouté avec succès");
   });
 

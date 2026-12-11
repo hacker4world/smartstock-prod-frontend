@@ -68,33 +68,38 @@ export function useImportDetails(
       // ── Update the product store with confirmed import data ──────────
       const { articles, updateArticle } = useProductStore.getState();
 
-      // Build the supplier model from the import's supplier
-      const supplierModel: SupplierModel = {
-        id: confirmedImport.supplier.id,
-        name: confirmedImport.supplier.name,
-        contact: confirmedImport.supplier.contact,
-        createdAt:
-          (confirmedImport.supplier as SupplierModel).createdAt ??
-          new Date().toISOString(),
-        updatedAt:
-          (confirmedImport.supplier as SupplierModel).updatedAt ??
-          new Date().toISOString(),
-      };
+      // The supplier may have been deleted after the import was created;
+      // the import then simply has no supplier.
+      const supplier = confirmedImport.supplier;
+      const supplierModel: SupplierModel | null = supplier
+        ? {
+            id: supplier.id,
+            name: supplier.name,
+            contact: supplier.contact,
+            createdAt:
+              (supplier as SupplierModel).createdAt ??
+              new Date().toISOString(),
+            updatedAt:
+              (supplier as SupplierModel).updatedAt ??
+              new Date().toISOString(),
+          }
+        : null;
 
       for (const item of confirmedImport.importItems) {
         const existingArticle = articles.find((a) => a.id === item.product.id);
         if (existingArticle) {
           // Check if the supplier is already linked to this product
-          const supplierExists = existingArticle.suppliers?.some(
-            (s) => s.id === supplierModel.id,
-          );
+          const supplierExists = supplierModel
+            ? existingArticle.suppliers?.some((s) => s.id === supplierModel.id)
+            : false;
 
           updateArticle(item.product.id, {
             currentStock: item.product.stock,
             averagePrice: item.product.averagePrice,
-            suppliers: supplierExists
-              ? existingArticle.suppliers
-              : [...(existingArticle.suppliers || []), supplierModel],
+            suppliers:
+              supplierModel && !supplierExists
+                ? [...(existingArticle.suppliers || []), supplierModel]
+                : existingArticle.suppliers,
           });
         }
       }

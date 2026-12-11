@@ -3,13 +3,26 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useUnitStore } from "@/store/unitStore";
 import { deleteUnit } from "@/services/unit.service";
-import axios from "axios";
+import { isAxiosError } from "axios";
+
+function extractDeleteErrorMessage(err: unknown): string {
+  if (isAxiosError(err)) {
+    if (err.response?.data?.message) {
+      return err.response.data.message;
+    }
+    if (!err.response) {
+      return "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.";
+    }
+  }
+  return "Erreur lors de la suppression de l'unité";
+}
 
 export function useUnits() {
   const [selectedUnit, setSelectedUnit] = useState<UnitModel>();
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
 
   // Zustand store
@@ -27,16 +40,19 @@ export function useUnits() {
     clearSearch,
     removeUnit,
     clearError,
+    reset,
   } = useUnitStore();
 
   // Search input local state (only for visual display in the input field)
   const [searchInput, setSearchInput] = useState("");
 
-  // Load all units on mount if empty
+  // Always load the list fresh from the API on mount, and drop all listing
+  // state as soon as the page is left.
   useEffect(() => {
-    if (units.length === 0 && !isLoading) {
-      fetchUnits();
-    }
+    fetchUnits();
+    return () => {
+      reset();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -52,30 +68,29 @@ export function useUnits() {
   };
 
   // Handle delete
-  const handleConfirmDeleteUnit = async () => {
-    if (!selectedUnit) return;
+  const handleConfirmDeleteUnit = async (): Promise<boolean> => {
+    if (!selectedUnit) return true;
 
+    setDeleteError(null);
     try {
       await deleteUnit(selectedUnit.id);
       removeUnit(selectedUnit.id);
-      toast("Unité supprimée avec succès");
+      toast.success("Unité supprimée avec succès");
       setShowDeleteModal(false);
       setSelectedUnit(undefined);
+      return true;
     } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response?.data?.message) {
-          toast(err.response.data.message);
-        } else if (!err.response) {
-          toast(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        } else {
-          toast("Erreur lors de la suppression de l'unité");
-        }
-      } else {
-        toast("Erreur lors de la suppression de l'unité");
-      }
+      const message = extractDeleteErrorMessage(err);
+      setDeleteError(message);
+      toast.error(message);
+      return false;
     }
+  };
+
+  const handleOpenDeleteModal = (unit: UnitModel) => {
+    setSelectedUnit(unit);
+    setDeleteError(null);
+    setShowDeleteModal(true);
   };
 
   // Clear error
@@ -101,6 +116,8 @@ export function useUnits() {
     // Selected
     selectedUnit,
     setSelectedUnit,
+    deleteError,
+    handleOpenDeleteModal,
 
     // Modals
     showCreateModal,

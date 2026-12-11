@@ -3,6 +3,7 @@ import { ListSupplierRequest } from "@/models/Supplier.model";
 import { getFilteredSuppliers } from "@/services/supplier.service";
 import { create } from "zustand";
 import { isAxiosError } from "axios";
+import { createPageCache } from "@/store/pageCache";
 
 interface SupplierState {
   // Data
@@ -23,7 +24,7 @@ interface SupplierState {
 
   // Actions
   fetchSuppliers: (reset?: boolean) => Promise<void>;
-  goToPage: (targetPage: number) => Promise<void>;
+  goToPage: (targetPage: number, force?: boolean, throwOnError?: boolean) => Promise<void>;
   loadNextPage: () => Promise<void>;
   loadPreviousPage: () => Promise<void>;
   refreshSuppliers: () => Promise<void>;
@@ -88,14 +89,41 @@ function buildFilters(
   return Object.keys(filters).length > 0 ? filters : undefined;
 }
 
+/** Page cache scoped to the suppliers listing page (cleared on leave). */
+const pageCache = createPageCache<SupplierModel>();
+
 export const useSupplierStore = create<SupplierState>()((set, get) => ({
   ...initialState,
 
-  goToPage: async (targetPage: number) => {
+  goToPage: async (
+    targetPage: number,
+    force = false,
+    throwOnError = false,
+  ) => {
     const state = get();
-    if (targetPage < 1 || state.isLoading) return;
+    if (targetPage < 1) return;
+    if (!force && state.isLoading) return;
+
+    if (force) {
+      pageCache.clear();
+    } else {
+      const cached = pageCache.get(targetPage);
+      if (cached) {
+        set({
+          suppliers: cached.items,
+          total: cached.total,
+          page: cached.page,
+          pageSize: cached.pageSize,
+          lastPage: cached.lastPage,
+          isLoading: false,
+          error: null,
+        });
+        return;
+      }
+    }
 
     set({ isLoading: true, error: null });
+    const token = pageCache.begin();
 
     const params: ListSupplierRequest = {
       page: targetPage,
@@ -105,10 +133,14 @@ export const useSupplierStore = create<SupplierState>()((set, get) => ({
 
     try {
       const response = await getFilteredSuppliers(params);
+      if (!pageCache.isCurrent(token)) return;
       const { items, total, page, pageSize, lastPage } = response.data;
 
+      const snapshot = { items, total, page, pageSize, lastPage };
+      pageCache.set(targetPage, snapshot);
+
       set({
-        suppliers: items,
+        suppliers: snapshot.items,
         total,
         page,
         pageSize,
@@ -116,17 +148,19 @@ export const useSupplierStore = create<SupplierState>()((set, get) => ({
         isLoading: false,
       });
     } catch (err: unknown) {
+      if (!pageCache.isCurrent(token)) return;
       const message = extractErrorMessage(
         err,
         "Erreur lors du chargement des fournisseurs",
       );
       set({ error: message, isLoading: false });
+      if (throwOnError) throw err;
     }
   },
 
   fetchSuppliers: async (reset = false) => {
     const targetPage = reset ? 1 : get().page;
-    await get().goToPage(targetPage);
+    await get().goToPage(targetPage, reset);
   },
 
   loadNextPage: async () => {
@@ -147,7 +181,7 @@ export const useSupplierStore = create<SupplierState>()((set, get) => ({
     const state = get();
     if (state.isLoading) return;
 
-    await get().goToPage(1);
+    await get().goToPage(1, true);
   },
 
   setSearchQuery: (query: string) => {
@@ -157,76 +191,27 @@ export const useSupplierStore = create<SupplierState>()((set, get) => ({
   searchSuppliers: async () => {
     // Reset to first page and fetch with search filter
     set({
-      suppliers: [],
       page: 1,
       isFiltered: true,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListSupplierRequest = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters(state.searchQuery, state.contactFilter),
-    };
-
-    try {
-      const response = await getFilteredSuppliers(params);
-      const { items, total, page, pageSize, lastPage } = response.data;
-
-      set({
-        suppliers: items,
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors de la recherche des fournisseurs",
-      );
-      set({ error: message, isLoading: false });
-    }
+    await get().goToPage(1, true);
   },
 
   clearSearch: async () => {
+    // Clearing the search must not discard the advanced filters: keep them
+    // active and only recompute the "filtered" indicator.
+    const hasAdvancedFilters = Boolean(get().contactFilter.trim());
+
     set({
       searchQuery: "",
-      contactFilter: "",
-      isFiltered: false,
-      suppliers: [],
+      isFiltered: hasAdvancedFilters,
       page: 1,
       error: null,
-      isLoading: true,
     });
 
-    const params: ListSupplierRequest = {
-      page: 1,
-      pageSize: get().pageSize,
-    };
-
-    try {
-      const response = await getFilteredSuppliers(params);
-      const { items, total, page, pageSize, lastPage } = response.data;
-
-      set({
-        suppliers: items,
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors du chargement des fournisseurs",
-      );
-      set({ error: message, isLoading: false });
-    }
+    await get().goToPage(1, true);
   },
 
   setContactFilter: (contact: string) => {
@@ -235,85 +220,29 @@ export const useSupplierStore = create<SupplierState>()((set, get) => ({
 
   applyFilters: async () => {
     set({
-      suppliers: [],
       page: 1,
       isFiltered: true,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListSupplierRequest = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters(state.searchQuery, state.contactFilter),
-    };
-
-    try {
-      const response = await getFilteredSuppliers(params);
-      const { items, total, page, pageSize, lastPage } = response.data;
-
-      set({
-        suppliers: items,
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors de l'application des filtres",
-      );
-      set({ error: message, isLoading: false });
-      // Re-throw so the filter modal can show an inline error and stay open
-      // instead of reporting a false success.
-      throw err;
-    }
+    await get().goToPage(1, true, true);
   },
 
   clearFilters: async () => {
+    // Full reset: drop the search term and every advanced filter.
     set({
+      searchQuery: "",
       contactFilter: "",
-      isFiltered: get().searchQuery ? true : false,
-      suppliers: [],
+      isFiltered: false,
       page: 1,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListSupplierRequest = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters(state.searchQuery, ""),
-    };
-
-    try {
-      const response = await getFilteredSuppliers(params);
-      const { items, total, page, pageSize, lastPage } = response.data;
-
-      set({
-        suppliers: items,
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors du chargement des fournisseurs",
-      );
-      set({ error: message, isLoading: false });
-      // Re-throw so callers can react to the failure (inline error/retry).
-      throw err;
-    }
+    await get().goToPage(1, true, true);
   },
 
   addSupplier: (supplier: SupplierModel) => {
+    pageCache.clear();
     set((prev) => ({
       suppliers: [supplier, ...prev.suppliers],
       total: prev.total + 1,
@@ -321,6 +250,7 @@ export const useSupplierStore = create<SupplierState>()((set, get) => ({
   },
 
   updateSupplier: (id: number, data: Partial<SupplierModel>) => {
+    pageCache.clear();
     set((prev) => ({
       suppliers: prev.suppliers.map((s) =>
         s.id === id ? { ...s, ...data } : s,
@@ -329,6 +259,7 @@ export const useSupplierStore = create<SupplierState>()((set, get) => ({
   },
 
   removeSupplier: (id: number) => {
+    pageCache.clear();
     set((prev) => ({
       suppliers: prev.suppliers.filter((s) => s.id !== id),
       total: prev.total - 1,
@@ -336,6 +267,7 @@ export const useSupplierStore = create<SupplierState>()((set, get) => ({
   },
 
   reset: () => {
+    pageCache.clear();
     set({ ...initialState });
   },
 

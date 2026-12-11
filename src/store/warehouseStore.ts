@@ -146,17 +146,6 @@ export const useWarehouseStore = create<WarehouseState>()((set, get) => ({
     }
   },
 
-  refreshWarehouses: async () => {
-    const state = get();
-    if (state.isLoading) return;
-
-    if (state.isFiltered || state.searchQuery.trim() !== "") {
-      await state.searchWarehouses();
-    } else {
-      await state.fetchWarehouses();
-    }
-  },
-
   addWarehouse: (warehouse: WarehouseModel) => {
     set((prev) => ({
       warehouses: [warehouse, ...prev.warehouses],

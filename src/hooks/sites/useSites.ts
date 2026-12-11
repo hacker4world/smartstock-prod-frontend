@@ -45,16 +45,19 @@ export function useSites() {
     clearSearch,
     removeSite,
     clearError,
+    reset,
   } = useConstructionSiteStore();
 
   // Search input local state (only for visual display in the input field)
   const [searchInput, setSearchInput] = useState("");
 
-  // Load first page on mount if empty
+  // Always load page 1 fresh from the API on mount, and drop the page cache
+  // (plus all listing state) as soon as the page is left.
   useEffect(() => {
-    if (sites.length === 0 && !isLoading) {
-      fetchSites(true);
-    }
+    fetchSites(true);
+    return () => {
+      reset();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

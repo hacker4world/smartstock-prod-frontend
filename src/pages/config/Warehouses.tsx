@@ -45,6 +45,8 @@ export function Warehouses() {
     showDetailsModal,
     setShowDetailsModal,
     handleConfirmDeleteWarehouse,
+    deleteError,
+    handleOpenDeleteModal,
     handleSearchSubmit,
     refreshWarehouses,
   } = useWarehouses();
@@ -218,8 +220,7 @@ export function Warehouses() {
                       {canDeleteWarehouse && (
                         <Button
                           onClick={() => {
-                            setSelectedWarehouse(warehouse);
-                            setShowDeleteModal(true);
+                            handleOpenDeleteModal(warehouse);
                           }}
                           variant="ghost"
                           size="sm"
@@ -248,10 +249,12 @@ export function Warehouses() {
       <ConfirmDeleteModal
         title="Supprimer le dépôt"
         description="Voulez-vous vraiment supprimer ce dépôt ? Cette action est irréversible."
-        onOpenChange={setShowDeleteModal}
-        onConfirm={() => {
-          handleConfirmDeleteWarehouse();
+        error={deleteError}
+        onOpenChange={(open) => {
+          setShowDeleteModal(open);
+          if (!open) setSelectedWarehouse(undefined);
         }}
+        onConfirm={handleConfirmDeleteWarehouse}
         open={showDeleteModal}
       />
     </DashboardLayout>

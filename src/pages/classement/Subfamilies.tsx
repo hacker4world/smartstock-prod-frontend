@@ -58,6 +58,8 @@ export function Subfamilies() {
     refreshSubfamilies,
     hasMore,
     handleConfirmDeleteSubfamily,
+    deleteError,
+    handleOpenDeleteModal,
     handleSearchSubmit,
   } = useSubfamilies();
   const hasSubfamilies = subfamilies.length > 0;
@@ -252,8 +254,7 @@ export function Subfamilies() {
                       {canDeleteSubfamily && (
                         <Button
                           onClick={() => {
-                            setSelectedSubfamily(subfamily);
-                            setShowDeleteModal(true);
+                            handleOpenDeleteModal(subfamily);
                           }}
                           variant="ghost"
                           size="sm"
@@ -321,10 +322,12 @@ export function Subfamilies() {
       <ConfirmDeleteModal
         title="Supprimer la sous-famille"
         description="Voulez-vous vraiment supprimer cette sous-famille ? Cette action est irréversible."
-        onOpenChange={setShowDeleteModal}
-        onConfirm={() => {
-          handleConfirmDeleteSubfamily();
+        error={deleteError}
+        onOpenChange={(open) => {
+          setShowDeleteModal(open);
+          if (!open) setSelectedSubfamily(undefined);
         }}
+        onConfirm={handleConfirmDeleteSubfamily}
         open={showDeleteModal}
       />
     </DashboardLayout>

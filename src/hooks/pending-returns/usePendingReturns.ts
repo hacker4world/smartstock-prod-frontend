@@ -35,9 +35,11 @@ export function usePendingReturns() {
   >();
 
   useEffect(() => {
-    if (store.returns.length === 0 && !store.isLoading) {
-      store.fetchReturns(true);
-    }
+    store.fetchReturns(true);
+    return () => {
+      store.reset();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSearchSubmit = () => {

@@ -8,6 +8,7 @@ import {
 import { productClient } from "@/services/product.service";
 import { create } from "zustand";
 import { isAxiosError } from "axios";
+import { createPageCache } from "@/store/pageCache";
 
 interface ProductState {
   // Data
@@ -38,7 +39,7 @@ interface ProductState {
 
   // Actions
   fetchArticles: (reset?: boolean) => Promise<void>;
-  goToPage: (targetPage: number) => Promise<void>;
+  goToPage: (targetPage: number, force?: boolean, throwOnError?: boolean) => Promise<void>;
   loadNextPage: () => Promise<void>;
   loadPreviousPage: () => Promise<void>;
   refreshArticles: () => Promise<void>;
@@ -128,14 +129,41 @@ function buildFilters(
   return Object.keys(filters).length > 0 ? filters : undefined;
 }
 
+/** Page cache scoped to the articles listing page (cleared on leave). */
+const pageCache = createPageCache<ArticleModel>();
+
 export const useProductStore = create<ProductState>()((set, get) => ({
   ...initialState,
 
-  goToPage: async (targetPage: number) => {
+  goToPage: async (
+    targetPage: number,
+    force = false,
+    throwOnError = false,
+  ) => {
     const state = get();
-    if (targetPage < 1 || state.isLoading) return;
+    if (targetPage < 1) return;
+    if (!force && state.isLoading) return;
+
+    if (force) {
+      pageCache.clear();
+    } else {
+      const cached = pageCache.get(targetPage);
+      if (cached) {
+        set({
+          articles: cached.items,
+          total: cached.total,
+          page: cached.page,
+          pageSize: cached.pageSize,
+          lastPage: cached.lastPage,
+          isLoading: false,
+          error: null,
+        });
+        return;
+      }
+    }
 
     set({ isLoading: true, error: null });
+    const token = pageCache.begin();
 
     const params: ListProductRequest = {
       page: targetPage,
@@ -153,10 +181,20 @@ export const useProductStore = create<ProductState>()((set, get) => ({
 
     try {
       const response = await productClient.getFiltered(params);
+      if (!pageCache.isCurrent(token)) return;
       const { items, total, page, pageSize, lastPage } = response.data.data;
 
+      const snapshot = {
+        items: items.map(productToArticleModel),
+        total,
+        page,
+        pageSize,
+        lastPage,
+      };
+      pageCache.set(targetPage, snapshot);
+
       set({
-        articles: items.map(productToArticleModel),
+        articles: snapshot.items,
         total,
         page,
         pageSize,
@@ -164,17 +202,19 @@ export const useProductStore = create<ProductState>()((set, get) => ({
         isLoading: false,
       });
     } catch (err: unknown) {
+      if (!pageCache.isCurrent(token)) return;
       const message = extractErrorMessage(
         err,
         "Erreur lors du chargement des produits",
       );
       set({ error: message, isLoading: false });
+      if (throwOnError) throw err;
     }
   },
 
   fetchArticles: async (reset = false) => {
     const targetPage = reset ? 1 : get().page;
-    await get().goToPage(targetPage);
+    await get().goToPage(targetPage, reset);
   },
 
   loadNextPage: async () => {
@@ -195,7 +235,7 @@ export const useProductStore = create<ProductState>()((set, get) => ({
     const state = get();
     if (state.isLoading) return;
 
-    await Promise.all([get().goToPage(1), get().fetchStats()]);
+    await Promise.all([get().goToPage(1, true), get().fetchStats()]);
   },
 
   fetchStats: async () => {
@@ -222,84 +262,36 @@ export const useProductStore = create<ProductState>()((set, get) => ({
   },
 
   searchArticles: async () => {
+    pageCache.clear();
     set({
-      articles: [],
       page: 1,
       isFiltered: true,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListProductRequest = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters(
-        state.searchQuery,
-        state.currentStockFilter,
-        state.minimumStockFilter,
-        state.averagePriceFilter,
-        state.unitFilter,
-        state.warehouseFilter,
-        state.categoryFilter,
-      ),
-    };
-
-    try {
-      const response = await productClient.getFiltered(params);
-      const { items, total, page, pageSize, lastPage } = response.data.data;
-
-      set({
-        articles: items.map(productToArticleModel),
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors de la recherche des produits",
-      );
-      set({ error: message, isLoading: false });
-    }
+    await get().goToPage(1, true);
   },
 
   clearSearch: async () => {
+    pageCache.clear();
+    const state = get();
+    const hasAdvancedFilters = Boolean(
+      state.currentStockFilter.trim() ||
+        state.minimumStockFilter.trim() ||
+        state.averagePriceFilter.trim() ||
+        state.unitFilter.trim() ||
+        state.warehouseFilter.trim() ||
+        state.categoryFilter.trim(),
+    );
+
     set({
       searchQuery: "",
-      isFiltered: false,
-      articles: [],
+      isFiltered: hasAdvancedFilters,
       page: 1,
       error: null,
-      isLoading: true,
     });
 
-    const params: ListProductRequest = {
-      page: 1,
-      pageSize: get().pageSize,
-    };
-
-    try {
-      const response = await productClient.getFiltered(params);
-      const { items, total, page, pageSize, lastPage } = response.data.data;
-
-      set({
-        articles: items.map(productToArticleModel),
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors du chargement des produits",
-      );
-      set({ error: message, isLoading: false });
-    }
+    await get().goToPage(1, true);
   },
 
   // ── Advanced filter setters ──────────────────────────────
@@ -331,99 +323,36 @@ export const useProductStore = create<ProductState>()((set, get) => ({
   // ── Apply / Clear filters ────────────────────────────────
 
   applyFilters: async () => {
+    pageCache.clear();
     set({
-      articles: [],
       page: 1,
       isFiltered: true,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListProductRequest = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters(
-        state.searchQuery,
-        state.currentStockFilter,
-        state.minimumStockFilter,
-        state.averagePriceFilter,
-        state.unitFilter,
-        state.warehouseFilter,
-        state.categoryFilter,
-      ),
-    };
-
-    try {
-      const response = await productClient.getFiltered(params);
-      const { items, total, page, pageSize, lastPage } = response.data.data;
-
-      set({
-        articles: items.map(productToArticleModel),
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors de l'application des filtres",
-      );
-      set({ error: message, isLoading: false });
-      // Re-throw so callers (e.g. the filter modal) can show an inline error
-      // and keep the dialog open instead of reporting a false success.
-      throw err;
-    }
+    await get().goToPage(1, true, true);
   },
 
   clearFilters: async () => {
+    pageCache.clear();
     set({
+      searchQuery: "",
       currentStockFilter: "",
       minimumStockFilter: "",
       averagePriceFilter: "",
       unitFilter: "",
       warehouseFilter: "",
       categoryFilter: "",
-      isFiltered: get().searchQuery ? true : false,
-      articles: [],
+      isFiltered: false,
       page: 1,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListProductRequest = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters(state.searchQuery, "", "", "", "", "", ""),
-    };
-
-    try {
-      const response = await productClient.getFiltered(params);
-      const { items, total, page, pageSize, lastPage } = response.data.data;
-
-      set({
-        articles: items.map(productToArticleModel),
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors du chargement des produits",
-      );
-      set({ error: message, isLoading: false });
-      // Re-throw so callers can react to the failure (inline error/retry).
-      throw err;
-    }
+    await get().goToPage(1, true, true);
   },
 
   addArticle: (article: ArticleModel) => {
+    pageCache.clear();
     set((prev) => ({
       articles: [article, ...prev.articles],
       total: prev.total + 1,
@@ -431,12 +360,14 @@ export const useProductStore = create<ProductState>()((set, get) => ({
   },
 
   updateArticle: (id: number, data: Partial<ArticleModel>) => {
+    pageCache.clear();
     set((prev) => ({
       articles: prev.articles.map((a) => (a.id === id ? { ...a, ...data } : a)),
     }));
   },
 
   removeArticle: (id: number) => {
+    pageCache.clear();
     set((prev) => ({
       articles: prev.articles.filter((a) => a.id !== id),
       total: prev.total - 1,
@@ -444,6 +375,7 @@ export const useProductStore = create<ProductState>()((set, get) => ({
   },
 
   reset: () => {
+    pageCache.clear();
     set({ ...initialState });
   },
 

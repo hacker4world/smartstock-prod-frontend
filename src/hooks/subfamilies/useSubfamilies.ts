@@ -3,12 +3,26 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useSubfamilyStore } from "@/store/subfamilyStore";
 import { deleteSubfamily } from "@/services/subfamily.service";
+import { isAxiosError } from "axios";
+
+function extractDeleteErrorMessage(err: unknown): string {
+  if (isAxiosError(err)) {
+    if (err.response?.data?.message) {
+      return err.response.data.message;
+    }
+    if (!err.response) {
+      return "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.";
+    }
+  }
+  return "Erreur lors de la suppression de la sous-famille";
+}
 
 export function useSubfamilies() {
   const [selectedSubfamily, setSelectedSubfamily] = useState<SubfamilyModel>();
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [filterModal, setFilterModal] = useState(false);
 
@@ -31,16 +45,19 @@ export function useSubfamilies() {
     clearSearch,
     removeSubfamily,
     clearError,
+    reset,
   } = useSubfamilyStore();
 
   // Search input local state (only for visual display in the input field)
   const [searchInput, setSearchInput] = useState("");
 
-  // Load first page on mount if empty
+  // Always load page 1 fresh from the API on mount, and drop the page cache
+  // (plus all listing state) as soon as the page is left.
   useEffect(() => {
-    if (subfamilies.length === 0 && !isLoading) {
-      fetchSubfamilies(true);
-    }
+    fetchSubfamilies(true);
+    return () => {
+      reset();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -56,20 +73,29 @@ export function useSubfamilies() {
   };
 
   // Handle delete
-  const handleConfirmDeleteSubfamily = async () => {
-    if (!selectedSubfamily) return;
+  const handleConfirmDeleteSubfamily = async (): Promise<boolean> => {
+    if (!selectedSubfamily) return true;
 
+    setDeleteError(null);
     try {
       await deleteSubfamily(selectedSubfamily.id);
       removeSubfamily(selectedSubfamily.id);
-      toast("Sous-famille supprimée avec succès");
+      toast.success("Sous-famille supprimée avec succès");
       setShowDeleteModal(false);
       setSelectedSubfamily(undefined);
+      return true;
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Erreur lors de la suppression";
-      toast(message);
+      const message = extractDeleteErrorMessage(err);
+      setDeleteError(message);
+      toast.error(message);
+      return false;
     }
+  };
+
+  const handleOpenDeleteModal = (subfamily: SubfamilyModel) => {
+    setSelectedSubfamily(subfamily);
+    setDeleteError(null);
+    setShowDeleteModal(true);
   };
 
   // Clear error
@@ -115,6 +141,8 @@ export function useSubfamilies() {
     // Selected
     selectedSubfamily,
     setSelectedSubfamily,
+    deleteError,
+    handleOpenDeleteModal,
 
     // Modals
     showCreateModal,

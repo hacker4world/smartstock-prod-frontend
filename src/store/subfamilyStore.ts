@@ -7,6 +7,7 @@ import {
 import { getFilteredSubfamilies } from "@/services/subfamily.service";
 import { create } from "zustand";
 import { isAxiosError } from "axios";
+import { createPageCache } from "@/store/pageCache";
 
 interface SubfamilyState {
   // Data
@@ -27,7 +28,7 @@ interface SubfamilyState {
 
   // Actions
   fetchSubfamilies: (reset?: boolean) => Promise<void>;
-  goToPage: (targetPage: number) => Promise<void>;
+  goToPage: (targetPage: number, force?: boolean, throwOnError?: boolean) => Promise<void>;
   loadNextPage: () => Promise<void>;
   loadPreviousPage: () => Promise<void>;
   refreshSubfamilies: () => Promise<void>;
@@ -79,14 +80,41 @@ function buildFilters(
   return Object.keys(filters).length > 0 ? filters : undefined;
 }
 
+/** Page cache scoped to the subfamilies listing page (cleared on leave). */
+const pageCache = createPageCache<SubfamilyModel>();
+
 export const useSubfamilyStore = create<SubfamilyState>()((set, get) => ({
   ...initialState,
 
-  goToPage: async (targetPage: number) => {
+  goToPage: async (
+    targetPage: number,
+    force = false,
+    throwOnError = false,
+  ) => {
     const state = get();
-    if (targetPage < 1 || state.isLoading) return;
+    if (targetPage < 1) return;
+    if (!force && state.isLoading) return;
+
+    if (force) {
+      pageCache.clear();
+    } else {
+      const cached = pageCache.get(targetPage);
+      if (cached) {
+        set({
+          subfamilies: cached.items,
+          total: cached.total,
+          page: cached.page,
+          pageSize: cached.pageSize,
+          lastPage: cached.lastPage,
+          isLoading: false,
+          error: null,
+        });
+        return;
+      }
+    }
 
     set({ isLoading: true, error: null });
+    const token = pageCache.begin();
 
     const params: ListSubfamilyRequest = {
       page: targetPage,
@@ -96,11 +124,20 @@ export const useSubfamilyStore = create<SubfamilyState>()((set, get) => ({
 
     try {
       const response = await getFilteredSubfamilies(params);
+      if (!pageCache.isCurrent(token)) return;
       const { items, total, page, pageSize, lastPage } = response.data;
-      const mappedItems = items.map(mapToSubfamilyModel);
+
+      const snapshot = {
+        items: items.map(mapToSubfamilyModel),
+        total,
+        page,
+        pageSize,
+        lastPage,
+      };
+      pageCache.set(targetPage, snapshot);
 
       set({
-        subfamilies: mappedItems,
+        subfamilies: snapshot.items,
         total,
         page,
         pageSize,
@@ -108,17 +145,19 @@ export const useSubfamilyStore = create<SubfamilyState>()((set, get) => ({
         isLoading: false,
       });
     } catch (err: unknown) {
+      if (!pageCache.isCurrent(token)) return;
       const message = extractErrorMessage(
         err,
         "Erreur lors du chargement des sous-familles",
       );
       set({ error: message, isLoading: false });
+      if (throwOnError) throw err;
     }
   },
 
   fetchSubfamilies: async (reset = false) => {
     const targetPage = reset ? 1 : get().page;
-    await get().goToPage(targetPage);
+    await get().goToPage(targetPage, reset);
   },
 
   loadNextPage: async () => {
@@ -139,7 +178,7 @@ export const useSubfamilyStore = create<SubfamilyState>()((set, get) => ({
     const state = get();
     if (state.isLoading) return;
 
-    await get().goToPage(1);
+    await get().goToPage(1, true);
   },
 
   setSearchQuery: (query: string) => {
@@ -148,78 +187,27 @@ export const useSubfamilyStore = create<SubfamilyState>()((set, get) => ({
 
   searchSubfamilies: async () => {
     set({
-      subfamilies: [],
       page: 1,
       isFiltered: true,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListSubfamilyRequest = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters(state.searchQuery, state.familyFilter),
-    };
-
-    try {
-      const response = await getFilteredSubfamilies(params);
-      const { items, total, page, pageSize, lastPage } = response.data;
-      const mappedItems = items.map(mapToSubfamilyModel);
-
-      set({
-        subfamilies: mappedItems,
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors de la recherche des sous-familles",
-      );
-      set({ error: message, isLoading: false });
-    }
+    await get().goToPage(1, true);
   },
 
   clearSearch: async () => {
+    // Clearing the search must not discard the advanced filters: keep them
+    // active and only recompute the "filtered" indicator.
+    const hasAdvancedFilters = Boolean(get().familyFilter.trim());
+
     set({
       searchQuery: "",
-      familyFilter: "",
-      isFiltered: false,
-      subfamilies: [],
+      isFiltered: hasAdvancedFilters,
       page: 1,
       error: null,
-      isLoading: true,
     });
 
-    const params: ListSubfamilyRequest = {
-      page: 1,
-      pageSize: get().pageSize,
-    };
-
-    try {
-      const response = await getFilteredSubfamilies(params);
-      const { items, total, page, pageSize, lastPage } = response.data;
-      const mappedItems = items.map(mapToSubfamilyModel);
-
-      set({
-        subfamilies: mappedItems,
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors du chargement des sous-familles",
-      );
-      set({ error: message, isLoading: false });
-    }
+    await get().goToPage(1, true);
   },
 
   setFamilyFilter: (familyId: string) => {
@@ -228,82 +216,29 @@ export const useSubfamilyStore = create<SubfamilyState>()((set, get) => ({
 
   applyFilters: async () => {
     set({
-      subfamilies: [],
       page: 1,
       isFiltered: true,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListSubfamilyRequest = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters(state.searchQuery, state.familyFilter),
-    };
-
-    try {
-      const response = await getFilteredSubfamilies(params);
-      const { items, total, page, pageSize, lastPage } = response.data;
-      const mappedItems = items.map(mapToSubfamilyModel);
-
-      set({
-        subfamilies: mappedItems,
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors de l'application des filtres",
-      );
-      set({ error: message, isLoading: false });
-    }
+    await get().goToPage(1, true, true);
   },
 
   clearFilters: async () => {
+    // Full reset: drop the search term and every advanced filter.
     set({
+      searchQuery: "",
       familyFilter: "",
-      isFiltered: get().searchQuery ? true : false,
-      subfamilies: [],
+      isFiltered: false,
       page: 1,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListSubfamilyRequest = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters(state.searchQuery, ""),
-    };
-
-    try {
-      const response = await getFilteredSubfamilies(params);
-      const { items, total, page, pageSize, lastPage } = response.data;
-      const mappedItems = items.map(mapToSubfamilyModel);
-
-      set({
-        subfamilies: mappedItems,
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors du chargement des sous-familles",
-      );
-      set({ error: message, isLoading: false });
-    }
+    await get().goToPage(1, true, true);
   },
 
   addSubfamily: (subfamily: SubfamilyModel) => {
+    pageCache.clear();
     set((prev) => ({
       subfamilies: [subfamily, ...prev.subfamilies],
       total: prev.total + 1,
@@ -311,6 +246,7 @@ export const useSubfamilyStore = create<SubfamilyState>()((set, get) => ({
   },
 
   updateSubfamily: (id: number, data: Partial<SubfamilyModel>) => {
+    pageCache.clear();
     set((prev) => ({
       subfamilies: prev.subfamilies.map((s) =>
         s.id === id ? { ...s, ...data } : s,
@@ -319,6 +255,7 @@ export const useSubfamilyStore = create<SubfamilyState>()((set, get) => ({
   },
 
   removeSubfamily: (id: number) => {
+    pageCache.clear();
     set((prev) => ({
       subfamilies: prev.subfamilies.filter((s) => s.id !== id),
       total: prev.total - 1,
@@ -326,6 +263,7 @@ export const useSubfamilyStore = create<SubfamilyState>()((set, get) => ({
   },
 
   reset: () => {
+    pageCache.clear();
     set({ ...initialState });
   },
 

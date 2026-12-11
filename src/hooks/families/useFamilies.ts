@@ -3,12 +3,26 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useFamilyStore } from "@/store/familyStore";
 import { deleteFamily } from "@/services/family.service";
+import { isAxiosError } from "axios";
+
+function extractDeleteErrorMessage(err: unknown): string {
+  if (isAxiosError(err)) {
+    if (err.response?.data?.message) {
+      return err.response.data.message;
+    }
+    if (!err.response) {
+      return "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.";
+    }
+  }
+  return "Erreur lors de la suppression de la famille";
+}
 
 export function useFamilies() {
   const [selectedFamily, setSelectedFamily] = useState<FamilyModel>();
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
 
   // Zustand store
@@ -25,16 +39,19 @@ export function useFamilies() {
     clearSearch,
     removeFamily,
     clearError,
+    reset,
   } = useFamilyStore();
 
   // Search input local state (only for visual display in the input field)
   const [searchInput, setSearchInput] = useState("");
 
-  // Load all families on mount if empty
+  // Always load the list fresh from the API on mount, and drop all listing
+  // state as soon as the page is left.
   useEffect(() => {
-    if (families.length === 0 && !isLoading) {
-      fetchFamilies();
-    }
+    fetchFamilies();
+    return () => {
+      reset();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -50,20 +67,29 @@ export function useFamilies() {
   };
 
   // Handle delete
-  const handleConfirmDeleteFamily = async () => {
-    if (!selectedFamily) return;
+  const handleConfirmDeleteFamily = async (): Promise<boolean> => {
+    if (!selectedFamily) return true;
 
+    setDeleteError(null);
     try {
       await deleteFamily(selectedFamily.id);
       removeFamily(selectedFamily.id);
-      toast("Famille supprimée avec succès");
+      toast.success("Famille supprimée avec succès");
       setShowDeleteModal(false);
       setSelectedFamily(undefined);
+      return true;
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Erreur lors de la suppression";
-      toast(message);
+      const message = extractDeleteErrorMessage(err);
+      setDeleteError(message);
+      toast.error(message);
+      return false;
     }
+  };
+
+  const handleOpenDeleteModal = (family: FamilyModel) => {
+    setSelectedFamily(family);
+    setDeleteError(null);
+    setShowDeleteModal(true);
   };
 
   // Clear error
@@ -88,6 +114,8 @@ export function useFamilies() {
     // Selected
     selectedFamily,
     setSelectedFamily,
+    deleteError,
+    handleOpenDeleteModal,
 
     // Modals
     showCreateModal,

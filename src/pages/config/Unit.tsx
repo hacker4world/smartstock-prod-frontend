@@ -45,6 +45,8 @@ export function Units() {
     showDetailsModal,
     setShowDetailsModal,
     handleConfirmDeleteUnit,
+    deleteError,
+    handleOpenDeleteModal,
     handleSearchSubmit,
     refreshUnits,
   } = useUnits();
@@ -216,8 +218,7 @@ export function Units() {
                       {canDeleteUnit && (
                         <Button
                           onClick={() => {
-                            setSelectedUnit(unit);
-                            setShowDeleteModal(true);
+                            handleOpenDeleteModal(unit);
                           }}
                           variant="ghost"
                           size="sm"
@@ -246,10 +247,12 @@ export function Units() {
       <ConfirmDeleteModal
         title="Supprimer l'unité"
         description="Voulez-vous vraiment supprimer cette unité ? Cette action est irréversible."
-        onOpenChange={setShowDeleteModal}
-        onConfirm={() => {
-          handleConfirmDeleteUnit();
+        error={deleteError}
+        onOpenChange={(open) => {
+          setShowDeleteModal(open);
+          if (!open) setSelectedUnit(undefined);
         }}
+        onConfirm={handleConfirmDeleteUnit}
         open={showDeleteModal}
       />
     </DashboardLayout>

@@ -7,21 +7,19 @@ import { Input } from "@/components/ui/input";
 import { usePendingAccounts } from "@/hooks/pending-accounts/usePendingAccounts";
 import { useAuthStore } from "@/store/authStore";
 import { PermissionName } from "@/models/permissions.enum";
-import { Account, AccountRole } from "@/models/Account.model";
-import { usePendingAccountStore } from "@/store/pendingAccountStore";
+import { Account } from "@/models/Account.model";
 import {
   Badge,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  Filter,
   Loader2,
+  RefreshCw,
   Search,
   Trash2,
   User,
   UserRoundPen,
 } from "lucide-react";
-import React from "react";
 
 export const PendingAccounts = () => {
   const {
@@ -45,9 +43,13 @@ export const PendingAccounts = () => {
     filterModal,
     setFilterModal,
     handleConfirmDeleteAccount,
+    deleteError,
+    handleOpenDeleteModal,
     handleConfirmAccountModal,
     handleOpenConfirmModal,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshAccounts,
     handleSearchSubmit,
     handleConfirmAccount,
     confirmingId,
@@ -92,6 +94,17 @@ export const PendingAccounts = () => {
           {isLoading && (
             <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
           )}
+        </div>
+        <div className="flex gap-2">
+          <Button
+            onClick={handleRefreshAccounts}
+            variant="outline"
+            disabled={isLoading}
+            className="gap-2 border-border h-10 shadow-sm"
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
         </div>
       </div>
 
@@ -233,8 +246,7 @@ export const PendingAccounts = () => {
                       {canDeleteAccount && (
                         <Button
                           onClick={() => {
-                            setSelectedAccount(account);
-                            setShowDeleteModal(true);
+                            handleOpenDeleteModal(account);
                           }}
                           variant="ghost"
                           size="sm"
@@ -265,9 +277,7 @@ export const PendingAccounts = () => {
               variant="outline"
               size="sm"
               disabled={page <= 1 || isLoading}
-              onClick={() => {
-                usePendingAccountStore.getState().fetchAccounts(true);
-              }}
+              onClick={handleLoadPreviousPage}
               className="gap-1"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -300,10 +310,12 @@ export const PendingAccounts = () => {
       <ConfirmDeleteModal
         title="Supprimer le compte"
         description="Voulez-vous vraiment supprimer ce compte en attente ? Cette action est irréversible."
-        onOpenChange={setShowDeleteModal}
-        onConfirm={() => {
-          handleConfirmDeleteAccount();
+        error={deleteError}
+        onOpenChange={(open) => {
+          setShowDeleteModal(open);
+          if (!open) setSelectedAccount(undefined);
         }}
+        onConfirm={handleConfirmDeleteAccount}
         open={showDeleteModal}
       />
     </DashboardLayout>

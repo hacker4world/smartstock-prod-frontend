@@ -7,6 +7,7 @@ import {
 import { getFilteredCategories } from "@/services/category.service";
 import { create } from "zustand";
 import { isAxiosError } from "axios";
+import { createPageCache } from "@/store/pageCache";
 
 interface CategoryState {
   // Data
@@ -27,7 +28,7 @@ interface CategoryState {
 
   // Actions
   fetchCategories: (reset?: boolean) => Promise<void>;
-  goToPage: (targetPage: number) => Promise<void>;
+  goToPage: (targetPage: number, force?: boolean, throwOnError?: boolean) => Promise<void>;
   loadNextPage: () => Promise<void>;
   loadPreviousPage: () => Promise<void>;
   refreshCategories: () => Promise<void>;
@@ -80,14 +81,41 @@ function buildFilters(
   return Object.keys(filters).length > 0 ? filters : undefined;
 }
 
+/** Page cache scoped to the categories listing page (cleared on leave). */
+const pageCache = createPageCache<CategoryModel>();
+
 export const useCategoryStore = create<CategoryState>()((set, get) => ({
   ...initialState,
 
-  goToPage: async (targetPage: number) => {
+  goToPage: async (
+    targetPage: number,
+    force = false,
+    throwOnError = false,
+  ) => {
     const state = get();
-    if (targetPage < 1 || state.isLoading) return;
+    if (targetPage < 1) return;
+    if (!force && state.isLoading) return;
+
+    if (force) {
+      pageCache.clear();
+    } else {
+      const cached = pageCache.get(targetPage);
+      if (cached) {
+        set({
+          categories: cached.items,
+          total: cached.total,
+          page: cached.page,
+          pageSize: cached.pageSize,
+          lastPage: cached.lastPage,
+          isLoading: false,
+          error: null,
+        });
+        return;
+      }
+    }
 
     set({ isLoading: true, error: null });
+    const token = pageCache.begin();
 
     const params: ListCategoryRequest = {
       page: targetPage,
@@ -97,11 +125,20 @@ export const useCategoryStore = create<CategoryState>()((set, get) => ({
 
     try {
       const response = await getFilteredCategories(params);
+      if (!pageCache.isCurrent(token)) return;
       const { items, total, page, pageSize, lastPage } = response.data;
-      const mappedItems = items.map(mapToCategoryModel);
+
+      const snapshot = {
+        items: items.map(mapToCategoryModel),
+        total,
+        page,
+        pageSize,
+        lastPage,
+      };
+      pageCache.set(targetPage, snapshot);
 
       set({
-        categories: mappedItems,
+        categories: snapshot.items,
         total,
         page,
         pageSize,
@@ -109,17 +146,19 @@ export const useCategoryStore = create<CategoryState>()((set, get) => ({
         isLoading: false,
       });
     } catch (err: unknown) {
+      if (!pageCache.isCurrent(token)) return;
       const message = extractErrorMessage(
         err,
         "Erreur lors du chargement des catégories",
       );
       set({ error: message, isLoading: false });
+      if (throwOnError) throw err;
     }
   },
 
   fetchCategories: async (reset = false) => {
     const targetPage = reset ? 1 : get().page;
-    await get().goToPage(targetPage);
+    await get().goToPage(targetPage, reset);
   },
 
   loadNextPage: async () => {
@@ -140,7 +179,7 @@ export const useCategoryStore = create<CategoryState>()((set, get) => ({
     const state = get();
     if (state.isLoading) return;
 
-    await get().goToPage(1);
+    await get().goToPage(1, true);
   },
 
   setSearchQuery: (query: string) => {
@@ -149,78 +188,27 @@ export const useCategoryStore = create<CategoryState>()((set, get) => ({
 
   searchCategories: async () => {
     set({
-      categories: [],
       page: 1,
       isFiltered: true,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListCategoryRequest = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters(state.searchQuery, state.subfamilyFilter),
-    };
-
-    try {
-      const response = await getFilteredCategories(params);
-      const { items, total, page, pageSize, lastPage } = response.data;
-      const mappedItems = items.map(mapToCategoryModel);
-
-      set({
-        categories: mappedItems,
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors de la recherche des catégories",
-      );
-      set({ error: message, isLoading: false });
-    }
+    await get().goToPage(1, true);
   },
 
   clearSearch: async () => {
+    // Clearing the search must not discard the advanced filters: keep them
+    // active and only recompute the "filtered" indicator.
+    const hasAdvancedFilters = Boolean(get().subfamilyFilter.trim());
+
     set({
       searchQuery: "",
-      subfamilyFilter: "",
-      isFiltered: false,
-      categories: [],
+      isFiltered: hasAdvancedFilters,
       page: 1,
       error: null,
-      isLoading: true,
     });
 
-    const params: ListCategoryRequest = {
-      page: 1,
-      pageSize: get().pageSize,
-    };
-
-    try {
-      const response = await getFilteredCategories(params);
-      const { items, total, page, pageSize, lastPage } = response.data;
-      const mappedItems = items.map(mapToCategoryModel);
-
-      set({
-        categories: mappedItems,
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors du chargement des catégories",
-      );
-      set({ error: message, isLoading: false });
-    }
+    await get().goToPage(1, true);
   },
 
   setSubfamilyFilter: (subfamilyId: string) => {
@@ -229,82 +217,29 @@ export const useCategoryStore = create<CategoryState>()((set, get) => ({
 
   applyFilters: async () => {
     set({
-      categories: [],
       page: 1,
       isFiltered: true,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListCategoryRequest = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters(state.searchQuery, state.subfamilyFilter),
-    };
-
-    try {
-      const response = await getFilteredCategories(params);
-      const { items, total, page, pageSize, lastPage } = response.data;
-      const mappedItems = items.map(mapToCategoryModel);
-
-      set({
-        categories: mappedItems,
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors de l'application des filtres",
-      );
-      set({ error: message, isLoading: false });
-    }
+    await get().goToPage(1, true, true);
   },
 
   clearFilters: async () => {
+    // Full reset: drop the search term and every advanced filter.
     set({
+      searchQuery: "",
       subfamilyFilter: "",
-      isFiltered: get().searchQuery ? true : false,
-      categories: [],
+      isFiltered: false,
       page: 1,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListCategoryRequest = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters(state.searchQuery, ""),
-    };
-
-    try {
-      const response = await getFilteredCategories(params);
-      const { items, total, page, pageSize, lastPage } = response.data;
-      const mappedItems = items.map(mapToCategoryModel);
-
-      set({
-        categories: mappedItems,
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors du chargement des catégories",
-      );
-      set({ error: message, isLoading: false });
-    }
+    await get().goToPage(1, true, true);
   },
 
   addCategory: (category: CategoryModel) => {
+    pageCache.clear();
     set((prev) => ({
       categories: [category, ...prev.categories],
       total: prev.total + 1,
@@ -312,6 +247,7 @@ export const useCategoryStore = create<CategoryState>()((set, get) => ({
   },
 
   updateCategory: (id: number, data: Partial<CategoryModel>) => {
+    pageCache.clear();
     set((prev) => ({
       categories: prev.categories.map((c) =>
         c.id === id ? { ...c, ...data } : c,
@@ -320,6 +256,7 @@ export const useCategoryStore = create<CategoryState>()((set, get) => ({
   },
 
   removeCategory: (id: number) => {
+    pageCache.clear();
     set((prev) => ({
       categories: prev.categories.filter((c) => c.id !== id),
       total: prev.total - 1,
@@ -327,6 +264,7 @@ export const useCategoryStore = create<CategoryState>()((set, get) => ({
   },
 
   reset: () => {
+    pageCache.clear();
     set({ ...initialState });
   },
 

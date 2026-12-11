@@ -146,17 +146,6 @@ export const useFamilyStore = create<FamilyState>()((set, get) => ({
     }
   },
 
-  refreshFamilies: async () => {
-    const state = get();
-    if (state.isLoading) return;
-
-    if (state.isFiltered || state.searchQuery.trim() !== "") {
-      await state.searchFamilies();
-    } else {
-      await state.fetchFamilies();
-    }
-  },
-
   addFamily: (family: FamilyModel) => {
     set((prev) => ({
       families: [family, ...prev.families],

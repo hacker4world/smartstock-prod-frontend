@@ -107,7 +107,7 @@ export interface ImportResponse {
   confirmed: boolean;
   bonDeCommande: string;
   bonDeLivraison: string;
-  supplier: SupplierResponse;
+  supplier: SupplierResponse | null;
   manufacturer: ManufacturerResponse;
   importItems: ImportItemResponse[];
   createdAt: string;

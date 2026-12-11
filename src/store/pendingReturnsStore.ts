@@ -6,6 +6,7 @@ import {
 } from "@/models/return.model";
 import { findFilteredReturns } from "@/services/return.service";
 import { isAxiosError } from "axios";
+import { createPageCache } from "@/store/pageCache";
 
 interface PendingReturnState {
   returns: ReturnEntity[];
@@ -19,6 +20,11 @@ interface PendingReturnState {
   isLoading: boolean;
   error: string | null;
 
+  goToPage: (
+    targetPage: number,
+    force?: boolean,
+    throwOnError?: boolean,
+  ) => Promise<void>;
   fetchReturns: (reset?: boolean) => Promise<void>;
   loadNextPage: () => Promise<void>;
   loadPreviousPage: () => Promise<void>;
@@ -77,173 +83,149 @@ function buildFilters(
   return filters;
 }
 
+/** Page cache scoped to the pending returns listing page (cleared on leave). */
+const pageCache = createPageCache<ReturnEntity>();
+
 export const usePendingReturnStore = create<PendingReturnState>()(
   (set, get) => ({
     ...initialState,
 
-    fetchReturns: async (reset = false) => {
+    goToPage: async (
+      targetPage: number,
+      force = false,
+      throwOnError = false,
+    ) => {
       const state = get();
-      const currentPage = reset ? 1 : state.page;
+      if (targetPage < 1) return;
+      if (!force && state.isLoading) return;
+
+      if (force) {
+        pageCache.clear();
+      } else {
+        const cached = pageCache.get(targetPage);
+        if (cached) {
+          set({
+            returns: cached.items,
+            total: cached.total,
+            page: cached.page,
+            pageSize: cached.pageSize,
+            lastPage: cached.lastPage,
+            isLoading: false,
+            error: null,
+          });
+          return;
+        }
+      }
+
       set({ isLoading: true, error: null });
-      if (reset) set({ returns: [], page: 1 });
+      const token = pageCache.begin();
 
       const params: ListReturnDto = {
-        page: currentPage,
+        page: targetPage,
         pageSize: state.pageSize,
         filters: buildFilters(state.searchQuery, state.filters),
       };
 
       try {
         const response = await findFilteredReturns(params);
+        if (!pageCache.isCurrent(token)) return;
         const { items, total, page, pageSize } = response.data;
-        set((prev) => ({
-          returns: reset ? items : [...prev.returns, ...items],
+
+        const snapshot = {
+          items,
           total,
           page,
           pageSize,
           lastPage: items.length < state.pageSize,
+        };
+        pageCache.set(targetPage, snapshot);
+
+        set({
+          returns: snapshot.items,
+          total,
+          page,
+          pageSize,
+          lastPage: snapshot.lastPage,
           isLoading: false,
-        }));
+        });
       } catch (err) {
+        if (!pageCache.isCurrent(token)) return;
         const msg = extractErrorMessage(
           err,
           "Erreur lors du chargement des retours",
         );
         set({ error: msg, isLoading: false });
+        if (throwOnError) throw err;
       }
+    },
+
+    fetchReturns: async (reset = false) => {
+      const targetPage = reset ? 1 : get().page;
+      await get().goToPage(targetPage, reset);
     },
 
     loadNextPage: async () => {
       const state = get();
       if (state.lastPage || state.isLoading) return;
-      set({ page: state.page + 1 });
-      await get().fetchReturns(false);
+
+      await get().goToPage(state.page + 1);
     },
 
     loadPreviousPage: async () => {
       const state = get();
       if (state.page <= 1 || state.isLoading) return;
-      set({ page: state.page - 1 });
-      await get().fetchReturns(false);
+
+      await get().goToPage(state.page - 1);
     },
 
     setSearchQuery: (query) => set({ searchQuery: query }),
 
     searchReturns: async () => {
       set({
-        returns: [],
         page: 1,
         isFiltered: true,
         error: null,
-        isLoading: true,
       });
-      const state = get();
-      const params: ListReturnDto = {
-        page: 1,
-        pageSize: state.pageSize,
-        filters: buildFilters(state.searchQuery, state.filters),
-      };
-      try {
-        const response = await findFilteredReturns(params);
-        const { items, total, page, pageSize } = response.data;
-        set({
-          returns: items,
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < state.pageSize,
-          isLoading: false,
-        });
-      } catch (err) {
-        const msg = extractErrorMessage(err, "Erreur lors de la recherche");
-        set({ error: msg, isLoading: false });
-      }
+
+      await get().goToPage(1, true);
     },
 
     clearSearch: async () => {
       set({
         searchQuery: "",
         isFiltered: get().filters !== null,
-        returns: [],
         page: 1,
         error: null,
-        isLoading: true,
       });
-      const state = get();
-      const params: ListReturnDto = {
-        page: 1,
-        pageSize: state.pageSize,
-        filters: buildFilters("", state.filters),
-      };
-      try {
-        const response = await findFilteredReturns(params);
-        const { items, total, page, pageSize } = response.data;
-        set({
-          returns: items,
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < state.pageSize,
-          isLoading: false,
-        });
-      } catch (err) {
-        const msg = extractErrorMessage(
-          err,
-          "Erreur lors du chargement des retours",
-        );
-        set({ error: msg, isLoading: false });
-      }
+
+      await get().goToPage(1, true);
     },
 
     removeReturn: (id: number) => {
+      pageCache.clear();
       set((prev) => ({
         returns: prev.returns.filter((ret) => ret.id !== id),
         total: prev.total - 1,
       }));
     },
 
-    reset: () => set({ ...initialState }),
+    reset: () => {
+      pageCache.clear();
+      set({ ...initialState });
+    },
+
     clearError: () => set({ error: null }),
 
     // ── Advanced filters ──────────────────────────
     applyFilters: async (filters: ReturnFilters) => {
       set({
         filters,
-        returns: [],
         page: 1,
         isFiltered: true,
         error: null,
-        isLoading: true,
       });
 
-      const state = get();
-      const params: ListReturnDto = {
-        page: 1,
-        pageSize: state.pageSize,
-        filters: buildFilters(state.searchQuery, filters),
-      };
-
-      try {
-        const response = await findFilteredReturns(params);
-        const { items, total, page, pageSize } = response.data;
-        set({
-          returns: items,
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < state.pageSize,
-          isLoading: false,
-        });
-      } catch (err) {
-        const msg = extractErrorMessage(
-          err,
-          "Erreur lors de l'application des filtres",
-        );
-        set({ error: msg, isLoading: false });
-        // Re-throw so the filter modal can show an inline error and stay open
-        // instead of reporting a false success.
-        throw err;
-      }
+      await get().goToPage(1, true, true);
     },
 
     clearFilters: async () => {
@@ -251,39 +233,11 @@ export const usePendingReturnStore = create<PendingReturnState>()(
         filters: null,
         searchQuery: "",
         isFiltered: false,
-        returns: [],
         page: 1,
         error: null,
-        isLoading: true,
       });
 
-      const params: ListReturnDto = {
-        page: 1,
-        pageSize: get().pageSize,
-        filters: buildFilters("", null),
-      };
-
-      try {
-        const response = await findFilteredReturns(params);
-        const { items, total, page, pageSize } = response.data;
-        const state = get()
-        set({
-          returns: items,
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < state.pageSize,
-          isLoading: false,
-        });
-      } catch (err) {
-        const msg = extractErrorMessage(
-          err,
-          "Erreur lors du chargement des retours",
-        );
-        set({ error: msg, isLoading: false });
-        // Re-throw so callers can react to the failure (inline error/retry).
-        throw err;
-      }
+      await get().goToPage(1, true, true);
     },
   }),
 );

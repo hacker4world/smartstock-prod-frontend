@@ -7,6 +7,7 @@ import {
 } from "@/models/request.model";
 import { findFilteredRequests } from "@/services/request.service";
 import { isAxiosError } from "axios";
+import { createPageCache } from "@/store/pageCache";
 
 interface PendingRequestState {
   // … existing state …
@@ -22,6 +23,11 @@ interface PendingRequestState {
   error: string | null;
 
   // … existing actions …
+  goToPage: (
+    targetPage: number,
+    force?: boolean,
+    throwOnError?: boolean,
+  ) => Promise<void>;
   fetchRequests: (reset?: boolean) => Promise<void>;
   loadNextPage: () => Promise<void>;
   loadPreviousPage: () => Promise<void>;
@@ -84,174 +90,139 @@ function buildFilters(
   return filters;
 }
 
+/** Page cache scoped to the pending requests listing page (cleared on leave). */
+const pageCache = createPageCache<ProductRequestEntity>();
+
 export const usePendingRequestStore = create<PendingRequestState>()(
   (set, get) => ({
     ...initialState,
 
-    fetchRequests: async (reset = false) => {
+    goToPage: async (
+      targetPage: number,
+      force = false,
+      throwOnError = false,
+    ) => {
       const state = get();
-      const currentPage = reset ? 1 : state.page;
+      if (targetPage < 1) return;
+      if (!force && state.isLoading) return;
+
+      if (force) {
+        pageCache.clear();
+      } else {
+        const cached = pageCache.get(targetPage);
+        if (cached) {
+          set({
+            requests: cached.items,
+            total: cached.total,
+            page: cached.page,
+            pageSize: cached.pageSize,
+            lastPage: cached.lastPage,
+            isLoading: false,
+            error: null,
+          });
+          return;
+        }
+      }
 
       set({ isLoading: true, error: null });
-      if (reset) set({ requests: [], page: 1 });
+      const token = pageCache.begin();
 
       const params: ListProductRequestDto = {
-        page: currentPage,
+        page: targetPage,
         pageSize: state.pageSize,
         filters: buildFilters(state.searchQuery, state.filters),
       };
 
       try {
         const response = await findFilteredRequests(params);
-        const { items, total, page, pageSize } = response.data;
-        set((prev) => ({
-          requests: reset ? items : [...prev.requests, ...items],
+        if (!pageCache.isCurrent(token)) return;
+        const { items, total, page, pageSize, lastPage } = response.data;
+
+        const snapshot = { items, total, page, pageSize, lastPage };
+        pageCache.set(targetPage, snapshot);
+
+        set({
+          requests: snapshot.items,
           total,
           page,
           pageSize,
-          lastPage: items.length < state.pageSize,
+          lastPage,
           isLoading: false,
-        }));
+        });
       } catch (err: unknown) {
+        if (!pageCache.isCurrent(token)) return;
         const message = extractErrorMessage(
           err,
           "Erreur lors du chargement des demandes",
         );
         set({ error: message, isLoading: false });
+        if (throwOnError) throw err;
       }
+    },
+
+    fetchRequests: async (reset = false) => {
+      const targetPage = reset ? 1 : get().page;
+      await get().goToPage(targetPage, reset);
     },
 
     loadNextPage: async () => {
       const state = get();
       if (state.lastPage || state.isLoading) return;
-      set({ page: state.page + 1 });
-      await get().fetchRequests(false);
+      await get().goToPage(state.page + 1);
     },
 
     loadPreviousPage: async () => {
       const state = get();
       if (state.page <= 1 || state.isLoading) return;
-      set({ page: state.page - 1 });
-      await get().fetchRequests(false);
+      await get().goToPage(state.page - 1);
     },
 
     setSearchQuery: (query: string) => set({ searchQuery: query }),
 
     searchRequests: async () => {
       set({
-        requests: [],
         page: 1,
         isFiltered: true,
         error: null,
-        isLoading: true,
       });
-      const state = get();
-      const params: ListProductRequestDto = {
-        page: 1,
-        pageSize: state.pageSize,
-        filters: buildFilters(state.searchQuery, state.filters),
-      };
-      try {
-        const response = await findFilteredRequests(params);
-        const { items, total, page, pageSize } = response.data;
-        set({
-          requests: items,
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < state.pageSize,
-          isLoading: false,
-        });
-      } catch (err: unknown) {
-        const message = extractErrorMessage(err, "Erreur lors de la recherche");
-        set({ error: message, isLoading: false });
-      }
+      await get().goToPage(1, true);
     },
 
     clearSearch: async () => {
       set({
         searchQuery: "",
         isFiltered: get().filters !== null,
-        requests: [],
         page: 1,
         error: null,
-        isLoading: true,
       });
-      const state = get();
-      const params: ListProductRequestDto = {
-        page: 1,
-        pageSize: state.pageSize,
-        filters: buildFilters("", state.filters),
-      };
-      try {
-        const response = await findFilteredRequests(params);
-        const { items, total, page, pageSize } = response.data;
-        set({
-          requests: items,
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < state.pageSize,
-          isLoading: false,
-        });
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors du chargement des demandes",
-        );
-        set({ error: message, isLoading: false });
-      }
+      await get().goToPage(1, true);
     },
 
     removeRequest: (id: number) => {
+      pageCache.clear();
       set((prev) => ({
         requests: prev.requests.filter((req) => req.id !== id),
         total: prev.total - 1,
       }));
     },
 
-    reset: () => set({ ...initialState }),
+    reset: () => {
+      pageCache.clear();
+      set({ ...initialState });
+    },
+
     clearError: () => set({ error: null }),
 
     // ── NEW Advanced filters ───────────────────────
     applyFilters: async (filters: ProductRequestFilters) => {
       set({
         filters,
-        requests: [],
         page: 1,
         isFiltered: true,
         error: null,
-        isLoading: true,
       });
 
-      const state = get();
-      const params: ListProductRequestDto = {
-        page: 1,
-        pageSize: state.pageSize,
-        filters: buildFilters(state.searchQuery, filters),
-      };
-
-      try {
-        const response = await findFilteredRequests(params);
-        const { items, total, page, pageSize } = response.data;
-        set({
-          requests: items,
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < state.pageSize,
-          isLoading: false,
-        });
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors de l'application des filtres",
-        );
-        set({ error: message, isLoading: false });
-        // Re-throw so the filter modal can show an inline error and stay open
-        // instead of reporting a false success.
-        throw err;
-      }
+      await get().goToPage(1, true, true);
     },
 
     clearFilters: async () => {
@@ -259,40 +230,11 @@ export const usePendingRequestStore = create<PendingRequestState>()(
         filters: null,
         searchQuery: "",
         isFiltered: false,
-        requests: [],
         page: 1,
         error: null,
-        isLoading: true,
       });
 
-      const state = get();
-
-      const params: ListProductRequestDto = {
-        page: 1,
-        pageSize: get().pageSize,
-        filters: buildFilters("", null),
-      };
-
-      try {
-        const response = await findFilteredRequests(params);
-        const { items, total, page, pageSize } = response.data;
-        set({
-          requests: items,
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < state.pageSize,
-          isLoading: false,
-        });
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors du chargement des demandes",
-        );
-        set({ error: message, isLoading: false });
-        // Re-throw so callers can react to the failure (inline error/retry).
-        throw err;
-      }
+      await get().goToPage(1, true, true);
     },
   }),
 );

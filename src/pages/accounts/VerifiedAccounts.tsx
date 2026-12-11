@@ -7,21 +7,19 @@ import { Input } from "@/components/ui/input";
 import { useVerifiedAccounts } from "@/hooks/verified-accounts/useVerifiedAccounts";
 import { useAuthStore } from "@/store/authStore";
 import { PermissionName } from "@/models/permissions.enum";
-import { Account, AccountRole } from "@/models/Account.model";
-import { useVerifiedAccountStore } from "@/store/verifiedAccountStore";
+import { Account } from "@/models/Account.model";
 import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
   Eye,
   Filter,
-  HardHat,
   Loader2,
+  RefreshCw,
   Search,
   Trash2,
   User,
   UserRoundPen,
-  Warehouse,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -48,7 +46,11 @@ export const VerifiedAccounts = () => {
     filterModal,
     setFilterModal,
     handleConfirmDeleteAccount,
+    deleteError,
+    handleOpenDeleteModal,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshAccounts,
   } = useVerifiedAccounts();
 
   const navigate = useNavigate();
@@ -92,6 +94,15 @@ export const VerifiedAccounts = () => {
           )}
         </div>
         <div className="flex gap-2">
+          <Button
+            onClick={handleRefreshAccounts}
+            variant="outline"
+            disabled={isLoading}
+            className="gap-2 border-border h-10 shadow-sm"
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
           <Button
             onClick={() => setFilterModal(true)}
             variant="outline"
@@ -254,8 +265,7 @@ export const VerifiedAccounts = () => {
                       {canDeleteAccount && (
                         <Button
                           onClick={() => {
-                            setSelectedAccount(account);
-                            setShowDeleteModal(true);
+                            handleOpenDeleteModal(account);
                           }}
                           variant="ghost"
                           size="sm"
@@ -286,9 +296,7 @@ export const VerifiedAccounts = () => {
               variant="outline"
               size="sm"
               disabled={page <= 1 || isLoading}
-              onClick={() => {
-                useVerifiedAccountStore.getState().fetchAccounts(true);
-              }}
+              onClick={handleLoadPreviousPage}
               className="gap-1"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -311,10 +319,12 @@ export const VerifiedAccounts = () => {
       <ConfirmDeleteModal
         title="Supprimer compte"
         description="Voulez vous vraiment supprimer ce compte ?"
-        onOpenChange={setShowDeleteModal}
-        onConfirm={() => {
-          handleConfirmDeleteAccount();
+        error={deleteError}
+        onOpenChange={(open) => {
+          setShowDeleteModal(open);
+          if (!open) setSelectedAccount(undefined);
         }}
+        onConfirm={handleConfirmDeleteAccount}
         open={showDeleteModal}
       />
 

@@ -45,20 +45,31 @@ export function useManufacturers() {
     setSearchQuery,
     searchManufacturers,
     clearSearch,
+    clearFilters,
     removeManufacturer,
     clearError,
+    reset,
   } = useManufacturerStore();
 
   // Search input local state (only for visual display in the input field)
   const [searchInput, setSearchInput] = useState("");
 
-  // Load first page on mount if empty
+  // Always load page 1 fresh from the API on mount, and drop the page cache
+  // (plus all listing state) as soon as the page is left.
   useEffect(() => {
-    if (manufacturers.length === 0 && !isLoading) {
-      fetchManufacturers(true);
-    }
+    fetchManufacturers(true);
+    return () => {
+      reset();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Keep the visible search box aligned with the store. This clears the input
+  // when the search or the filters are reset from outside this hook (e.g. the
+  // filter modal calls `clearFilters`, which also clears the search query).
+  useEffect(() => {
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
 
   // Triggered on Enter key press — performs the actual search API call
   const handleSearchSubmit = () => {
@@ -123,6 +134,12 @@ export function useManufacturers() {
     clearError();
   };
 
+  // Full reset: clear the search and every advanced filter, then reload page 1.
+  const handleResetFilters = () => {
+    setSearchInput("");
+    void clearFilters().catch(() => {});
+  };
+
   return {
     // Data
     manufacturers,
@@ -163,5 +180,6 @@ export function useManufacturers() {
     handleLoadPreviousPage,
     handleRefreshManufacturers,
     handleClearError,
+    handleResetFilters,
   };
 }

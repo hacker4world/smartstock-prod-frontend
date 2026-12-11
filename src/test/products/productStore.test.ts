@@ -231,7 +231,7 @@ describe("product store", () => {
       });
     });
 
-    it("clears advanced filters but keeps the active search term", async () => {
+    it("clears advanced filters and the active search term", async () => {
       productClient.getFiltered.mockResolvedValue(listResponse([]));
       useProductStore.setState({ searchQuery: "sable" });
       useProductStore.getState().setUnitFilter("1");
@@ -240,11 +240,12 @@ describe("product store", () => {
 
       const state = useProductStore.getState();
       expect(state.unitFilter).toBe("");
-      expect(state.isFiltered).toBe(true);
+      expect(state.searchQuery).toBe("");
+      expect(state.isFiltered).toBe(false);
       expect(productClient.getFiltered).toHaveBeenCalledWith({
         page: 1,
         pageSize: 20,
-        filters: { name: "sable" },
+        filters: undefined,
       });
     });
   });

@@ -3,12 +3,26 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useCategoryStore } from "@/store/categoryStore";
 import { deleteCategory } from "@/services/category.service";
+import { isAxiosError } from "axios";
+
+function extractDeleteErrorMessage(err: unknown): string {
+  if (isAxiosError(err)) {
+    if (err.response?.data?.message) {
+      return err.response.data.message;
+    }
+    if (!err.response) {
+      return "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.";
+    }
+  }
+  return "Erreur lors de la suppression de la catégorie";
+}
 
 export function useCategories() {
   const [selectedCategory, setSelectedCategory] = useState<CategoryModel>();
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [filterModal, setFilterModal] = useState(false);
 
@@ -32,16 +46,19 @@ export function useCategories() {
     clearSearch,
     removeCategory,
     clearError,
+    reset,
   } = useCategoryStore();
 
   // Search input local state (only for visual display in the input field)
   const [searchInput, setSearchInput] = useState("");
 
-  // Load first page on mount if empty
+  // Always load page 1 fresh from the API on mount, and drop the page cache
+  // (plus all listing state) as soon as the page is left.
   useEffect(() => {
-    if (categories.length === 0 && !isLoading) {
-      fetchCategories(true);
-    }
+    fetchCategories(true);
+    return () => {
+      reset();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -57,20 +74,29 @@ export function useCategories() {
   };
 
   // Handle delete
-  const handleConfirmDeleteCategory = async () => {
-    if (!selectedCategory) return;
+  const handleConfirmDeleteCategory = async (): Promise<boolean> => {
+    if (!selectedCategory) return true;
 
+    setDeleteError(null);
     try {
       await deleteCategory(selectedCategory.id);
       removeCategory(selectedCategory.id);
-      toast("Catégorie supprimée avec succès");
+      toast.success("Catégorie supprimée avec succès");
       setShowDeleteModal(false);
       setSelectedCategory(undefined);
+      return true;
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Erreur lors de la suppression";
-      toast(message);
+      const message = extractDeleteErrorMessage(err);
+      setDeleteError(message);
+      toast.error(message);
+      return false;
     }
+  };
+
+  const handleOpenDeleteModal = (category: CategoryModel) => {
+    setSelectedCategory(category);
+    setDeleteError(null);
+    setShowDeleteModal(true);
   };
 
   // Handle next page
@@ -120,6 +146,8 @@ export function useCategories() {
     // Selected
     selectedCategory,
     setSelectedCategory,
+    deleteError,
+    handleOpenDeleteModal,
 
     // Modals
     showCreateModal,

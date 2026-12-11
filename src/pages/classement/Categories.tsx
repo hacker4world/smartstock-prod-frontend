@@ -56,6 +56,8 @@ export function Categories() {
     filterModal,
     setFilterModal,
     handleConfirmDeleteCategory,
+    deleteError,
+    handleOpenDeleteModal,
     handleLoadNextPage,
     handleLoadPreviousPage,
     handleRefreshCategories,
@@ -254,8 +256,7 @@ export function Categories() {
                       {canDeleteCategory && (
                         <Button
                           onClick={() => {
-                            setSelectedCategory(category);
-                            setShowDeleteModal(true);
+                            handleOpenDeleteModal(category);
                           }}
                           variant="ghost"
                           size="sm"
@@ -322,10 +323,12 @@ export function Categories() {
       <ConfirmDeleteModal
         title="Supprimer la catégorie"
         description="Voulez-vous vraiment supprimer cette catégorie ? Cette action est irréversible."
-        onOpenChange={setShowDeleteModal}
-        onConfirm={() => {
-          handleConfirmDeleteCategory();
+        error={deleteError}
+        onOpenChange={(open) => {
+          setShowDeleteModal(open);
+          if (!open) setSelectedCategory(undefined);
         }}
+        onConfirm={handleConfirmDeleteCategory}
         open={showDeleteModal}
       />
     </DashboardLayout>

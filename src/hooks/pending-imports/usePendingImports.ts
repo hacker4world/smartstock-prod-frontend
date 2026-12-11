@@ -53,16 +53,19 @@ export function usePendingImports() {
     removeImport,
     clearError,
     clearFilters,
+    reset,
   } = usePendingImportStore();
 
   // Search input local state
   const [searchInput, setSearchInput] = useState("");
 
-  // Load first page on mount if empty
+  // Always load page 1 fresh from the API on mount, and drop the page cache
+  // (plus all listing state) as soon as the page is left.
   useEffect(() => {
-    if (imports.length === 0 && !isLoading) {
-      fetchImports(true);
-    }
+    fetchImports(true);
+    return () => {
+      reset();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

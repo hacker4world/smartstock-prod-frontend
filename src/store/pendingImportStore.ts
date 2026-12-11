@@ -6,6 +6,7 @@ import {
 import { findFilteredImports } from "@/services/import-export.service";
 import { create } from "zustand";
 import { isAxiosError } from "axios";
+import { createPageCache } from "@/store/pageCache";
 
 interface PendingImportState {
   // Data
@@ -25,6 +26,11 @@ interface PendingImportState {
   error: string | null;
 
   // Actions
+  goToPage: (
+    targetPage: number,
+    force?: boolean,
+    throwOnError?: boolean,
+  ) => Promise<void>;
   fetchImports: (reset?: boolean) => Promise<void>;
   loadNextPage: () => Promise<void>;
   loadPreviousPage: () => Promise<void>;
@@ -114,60 +120,92 @@ function buildFilters(
   return filters;
 }
 
+/** Page cache scoped to the pending imports listing page (cleared on leave). */
+const pageCache = createPageCache<ImportResponse>();
+
 export const usePendingImportStore = create<PendingImportState>()((set, get) => ({
   ...initialState,
 
-  fetchImports: async (reset = false) => {
+  goToPage: async (
+    targetPage: number,
+    force = false,
+    throwOnError = false,
+  ) => {
     const state = get();
-    const currentPage = reset ? 1 : state.page;
+    if (targetPage < 1) return;
+    if (!force && state.isLoading) return;
 
-    set({ isLoading: true, error: null });
-
-    if (reset) {
-      set({ imports: [], page: 1 });
+    if (force) {
+      pageCache.clear();
+    } else {
+      const cached = pageCache.get(targetPage);
+      if (cached) {
+        set({
+          imports: cached.items,
+          total: cached.total,
+          page: cached.page,
+          pageSize: cached.pageSize,
+          lastPage: cached.lastPage,
+          isLoading: false,
+          error: null,
+        });
+        return;
+      }
     }
 
+    set({ isLoading: true, error: null });
+    const token = pageCache.begin();
+
     const params: ListImportDto = {
-      page: currentPage,
+      page: targetPage,
       pageSize: state.pageSize,
       filters: buildFilters(state.searchQuery, state.filters),
     };
 
     try {
       const response = await findFilteredImports(params);
-      const { items, total, page, pageSize } = response.data;
+      if (!pageCache.isCurrent(token)) return;
+      const { items, total, page, pageSize, lastPage } = response.data;
 
-      set((prev) => ({
-        imports: reset ? items : [...prev.imports, ...items],
+      const snapshot = { items, total, page, pageSize, lastPage };
+      pageCache.set(targetPage, snapshot);
+
+      set({
+        imports: snapshot.items,
         total,
         page,
         pageSize,
-        lastPage: items.length < state.pageSize,
+        lastPage,
         isLoading: false,
-      }));
+      });
     } catch (err: unknown) {
+      if (!pageCache.isCurrent(token)) return;
       const message = extractErrorMessage(
         err,
         "Erreur lors du chargement des entrées en attente",
       );
       set({ error: message, isLoading: false });
+      if (throwOnError) throw err;
     }
+  },
+
+  fetchImports: async (reset = false) => {
+    const targetPage = reset ? 1 : get().page;
+    await get().goToPage(targetPage, reset);
   },
 
   loadNextPage: async () => {
     const state = get();
     if (state.lastPage || state.isLoading) return;
 
-    set({ page: state.page + 1 });
-    await get().fetchImports(false);
+    await get().goToPage(state.page + 1);
   },
 
   loadPreviousPage: async () => {
     const state = get();
     if (state.page <= 1 || state.isLoading) return;
 
-    set({ page: state.page - 1 });
-    await get().fetchImports(false);
+    await get().goToPage(state.page - 1);
   },
 
   setSearchQuery: (query: string) => {
@@ -176,80 +214,27 @@ export const usePendingImportStore = create<PendingImportState>()((set, get) => 
 
   searchImports: async () => {
     set({
-      imports: [],
       page: 1,
       isFiltered: true,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListImportDto = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters(state.searchQuery, state.filters),
-    };
-
-    try {
-      const response = await findFilteredImports(params);
-      const { items, total, page, pageSize } = response.data;
-
-      set({
-        imports: items,
-        total,
-        page,
-        pageSize,
-        lastPage: items.length < state.pageSize,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors de la recherche des entrées",
-      );
-      set({ error: message, isLoading: false });
-    }
+    await get().goToPage(1, true);
   },
 
   clearSearch: async () => {
     set({
       searchQuery: "",
       isFiltered: get().filters !== null,
-      imports: [],
       page: 1,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListImportDto = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters("", state.filters),
-    };
-
-    try {
-      const response = await findFilteredImports(params);
-      const { items, total, page, pageSize } = response.data;
-
-      set({
-        imports: items,
-        total,
-        page,
-        pageSize,
-        lastPage: items.length < state.pageSize,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors du chargement des entrées",
-      );
-      set({ error: message, isLoading: false });
-    }
+    await get().goToPage(1, true);
   },
 
   removeImport: (id: number) => {
+    pageCache.clear();
     set((prev) => ({
       imports: prev.imports.filter((imp) => imp.id !== id),
       total: prev.total - 1,
@@ -257,6 +242,7 @@ export const usePendingImportStore = create<PendingImportState>()((set, get) => 
   },
 
   reset: () => {
+    pageCache.clear();
     set({ ...initialState });
   },
 
@@ -265,6 +251,7 @@ export const usePendingImportStore = create<PendingImportState>()((set, get) => 
   },
 
   addImport: (importItem: ImportResponse) => {
+    pageCache.clear();
     set((prev) => ({
       imports: [importItem, ...prev.imports],
       total: prev.total + 1,
@@ -276,82 +263,23 @@ export const usePendingImportStore = create<PendingImportState>()((set, get) => 
   applyFilters: async (filters: ImportFilters) => {
     set({
       filters,
-      imports: [],
       page: 1,
       isFiltered: true,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListImportDto = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters(state.searchQuery, filters),
-    };
-
-    try {
-      const response = await findFilteredImports(params);
-      const { items, total, page, pageSize } = response.data;
-
-      set({
-        imports: items,
-        total,
-        page,
-        pageSize,
-        lastPage: items.length < state.pageSize,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors de l'application des filtres",
-      );
-      set({ error: message, isLoading: false });
-      // Re-throw so the filter modal can show an inline error and stay open
-      // instead of reporting a false success.
-      throw err;
-    }
+    await get().goToPage(1, true, true);
   },
 
   clearFilters: async () => {
     set({
       filters: null,
-      searchQuery: "", // ← ADD: clear search query too
-      isFiltered: false, // ← CHANGE: false (both search & filters are cleared)
-      imports: [],
+      searchQuery: "",
+      isFiltered: false,
       page: 1,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListImportDto = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters("", null), // searchQuery is now "" since we just set it
-    };
-
-    try {
-      const response = await findFilteredImports(params);
-      const { items, total, page, pageSize } = response.data;
-
-      set({
-        imports: items,
-        total,
-        page,
-        pageSize,
-        lastPage: items.length < state.pageSize,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors du chargement des entrées",
-      );
-      set({ error: message, isLoading: false });
-      // Re-throw so callers can react to the failure (inline error/retry).
-      throw err;
-    }
+    await get().goToPage(1, true, true);
   },
 }));

@@ -29,11 +29,13 @@ export function usePendingRequests() {
 
   const [searchInput, setSearchInput] = useState("");
 
-  // Load first page on mount
+  // Load the first page on mount and drop the listing data on leave.
   useEffect(() => {
-    if (store.requests.length === 0 && !store.isLoading) {
-      store.fetchRequests(true);
-    }
+    store.fetchRequests(true);
+    return () => {
+      store.reset();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSearchSubmit = () => {

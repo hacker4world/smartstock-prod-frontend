@@ -49,6 +49,7 @@ export function useConfirmedImports() {
     searchImports,
     clearSearch,
     removeImport,
+    reset,
     clearError,
     clearFilters,
   } = useConfirmedImportStore();
@@ -56,11 +57,12 @@ export function useConfirmedImports() {
   // Search input local state
   const [searchInput, setSearchInput] = useState("");
 
-  // Load first page on mount if empty
+  // Load the first page on mount and drop the listing data on leave.
   useEffect(() => {
-    if (imports.length === 0 && !isLoading) {
-      fetchImports(true);
-    }
+    fetchImports(true);
+    return () => {
+      reset();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -53,16 +53,18 @@ export function useConfirmedExports() {
     removeExport: removeExportFromStore,
     clearError,
     clearFilters,
+    reset,
   } = useConfirmedExportStore();
 
   // Search input local state
   const [searchInput, setSearchInput] = useState("");
 
-  // Load first page on mount if empty
+  // Always load a fresh first page on mount; drop everything on leave.
   useEffect(() => {
-    if (exports.length === 0 && !isLoading) {
-      fetchExports(true);
-    }
+    fetchExports(true);
+    return () => {
+      reset();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -6,6 +6,7 @@ import { ListManufacturerRequest } from "@/models/Manufacturer.model";
 import { getFilteredManufacturers } from "@/services/manufacturer.service";
 import { create } from "zustand";
 import { isAxiosError } from "axios";
+import { createPageCache } from "@/store/pageCache";
 
 interface ManufacturerState {
   // Data
@@ -27,7 +28,7 @@ interface ManufacturerState {
 
   // Actions
   fetchManufacturers: (reset?: boolean) => Promise<void>;
-  goToPage: (targetPage: number) => Promise<void>;
+  goToPage: (targetPage: number, force?: boolean, throwOnError?: boolean) => Promise<void>;
   loadNextPage: () => Promise<void>;
   loadPreviousPage: () => Promise<void>;
   refreshManufacturers: () => Promise<void>;
@@ -94,14 +95,41 @@ function buildFilters(
   return Object.keys(filters).length > 0 ? filters : undefined;
 }
 
+/** Page cache scoped to the manufacturers listing page (cleared on leave). */
+const pageCache = createPageCache<ManufacturerModel>();
+
 export const useManufacturerStore = create<ManufacturerState>()((set, get) => ({
   ...initialState,
 
-  goToPage: async (targetPage: number) => {
+  goToPage: async (
+    targetPage: number,
+    force = false,
+    throwOnError = false,
+  ) => {
     const state = get();
-    if (targetPage < 1 || state.isLoading) return;
+    if (targetPage < 1) return;
+    if (!force && state.isLoading) return;
+
+    if (force) {
+      pageCache.clear();
+    } else {
+      const cached = pageCache.get(targetPage);
+      if (cached) {
+        set({
+          manufacturers: cached.items,
+          total: cached.total,
+          page: cached.page,
+          pageSize: cached.pageSize,
+          lastPage: cached.lastPage,
+          isLoading: false,
+          error: null,
+        });
+        return;
+      }
+    }
 
     set({ isLoading: true, error: null });
+    const token = pageCache.begin();
 
     const params: ListManufacturerRequest = {
       page: targetPage,
@@ -115,10 +143,14 @@ export const useManufacturerStore = create<ManufacturerState>()((set, get) => ({
 
     try {
       const response = await getFilteredManufacturers(params);
+      if (!pageCache.isCurrent(token)) return;
       const { items, total, page, pageSize, lastPage } = response.data;
 
+      const snapshot = { items, total, page, pageSize, lastPage };
+      pageCache.set(targetPage, snapshot);
+
       set({
-        manufacturers: items,
+        manufacturers: snapshot.items,
         total,
         page,
         pageSize,
@@ -126,17 +158,19 @@ export const useManufacturerStore = create<ManufacturerState>()((set, get) => ({
         isLoading: false,
       });
     } catch (err: unknown) {
+      if (!pageCache.isCurrent(token)) return;
       const message = extractErrorMessage(
         err,
         "Erreur lors du chargement des fabricants",
       );
       set({ error: message, isLoading: false });
+      if (throwOnError) throw err;
     }
   },
 
   fetchManufacturers: async (reset = false) => {
     const targetPage = reset ? 1 : get().page;
-    await get().goToPage(targetPage);
+    await get().goToPage(targetPage, reset);
   },
 
   loadNextPage: async () => {
@@ -157,7 +191,7 @@ export const useManufacturerStore = create<ManufacturerState>()((set, get) => ({
     const state = get();
     if (state.isLoading) return;
 
-    await get().goToPage(1);
+    await get().goToPage(1, true);
   },
 
   setSearchQuery: (query: string) => {
@@ -166,81 +200,30 @@ export const useManufacturerStore = create<ManufacturerState>()((set, get) => ({
 
   searchManufacturers: async () => {
     set({
-      manufacturers: [],
       page: 1,
       isFiltered: true,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListManufacturerRequest = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters(
-        state.searchQuery,
-        state.contactFilter,
-        state.addressFilter,
-      ),
-    };
-
-    try {
-      const response = await getFilteredManufacturers(params);
-      const { items, total, page, pageSize, lastPage } = response.data;
-
-      set({
-        manufacturers: items,
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors de la recherche des fabricants",
-      );
-      set({ error: message, isLoading: false });
-    }
+    await get().goToPage(1, true);
   },
 
   clearSearch: async () => {
+    // Clearing the search must not discard the advanced filters: keep them
+    // active and only recompute the "filtered" indicator.
+    const state = get();
+    const hasAdvancedFilters = Boolean(
+      state.contactFilter.trim() || state.addressFilter.trim(),
+    );
+
     set({
       searchQuery: "",
-      contactFilter: "",
-      addressFilter: "",
-      isFiltered: false,
-      manufacturers: [],
+      isFiltered: hasAdvancedFilters,
       page: 1,
       error: null,
-      isLoading: true,
     });
 
-    const params: ListManufacturerRequest = {
-      page: 1,
-      pageSize: get().pageSize,
-    };
-
-    try {
-      const response = await getFilteredManufacturers(params);
-      const { items, total, page, pageSize, lastPage } = response.data;
-
-      set({
-        manufacturers: items,
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors du chargement des fabricants",
-      );
-      set({ error: message, isLoading: false });
-    }
+    await get().goToPage(1, true);
   },
 
   setContactFilter: (contact: string) => {
@@ -253,90 +236,30 @@ export const useManufacturerStore = create<ManufacturerState>()((set, get) => ({
 
   applyFilters: async () => {
     set({
-      manufacturers: [],
       page: 1,
       isFiltered: true,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListManufacturerRequest = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters(
-        state.searchQuery,
-        state.contactFilter,
-        state.addressFilter,
-      ),
-    };
-
-    try {
-      const response = await getFilteredManufacturers(params);
-      const { items, total, page, pageSize, lastPage } = response.data;
-
-      set({
-        manufacturers: items,
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors de l'application des filtres",
-      );
-      set({ error: message, isLoading: false });
-      // Re-throw so the filter modal can show an inline error and stay open
-      // instead of reporting a false success.
-      throw err;
-    }
+    await get().goToPage(1, true, true);
   },
 
   clearFilters: async () => {
+    // Full reset: drop the search term and every advanced filter.
     set({
+      searchQuery: "",
       contactFilter: "",
       addressFilter: "",
-      isFiltered: get().searchQuery ? true : false,
-      manufacturers: [],
+      isFiltered: false,
       page: 1,
       error: null,
-      isLoading: true,
     });
 
-    const state = get();
-    const params: ListManufacturerRequest = {
-      page: 1,
-      pageSize: state.pageSize,
-      filters: buildFilters(state.searchQuery, "", ""),
-    };
-
-    try {
-      const response = await getFilteredManufacturers(params);
-      const { items, total, page, pageSize, lastPage } = response.data;
-
-      set({
-        manufacturers: items,
-        total,
-        page,
-        pageSize,
-        lastPage,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors du chargement des fabricants",
-      );
-      set({ error: message, isLoading: false });
-      // Re-throw so callers can react to the failure (inline error/retry).
-      throw err;
-    }
+    await get().goToPage(1, true, true);
   },
 
   addManufacturer: (manufacturer: ManufacturerModel) => {
+    pageCache.clear();
     set((prev) => ({
       manufacturers: [manufacturer, ...prev.manufacturers],
       total: prev.total + 1,
@@ -344,6 +267,7 @@ export const useManufacturerStore = create<ManufacturerState>()((set, get) => ({
   },
 
   updateManufacturer: (id: number, data: Partial<ManufacturerModel>) => {
+    pageCache.clear();
     set((prev) => ({
       manufacturers: prev.manufacturers.map((m) =>
         m.id === id ? { ...m, ...data } : m,
@@ -352,6 +276,7 @@ export const useManufacturerStore = create<ManufacturerState>()((set, get) => ({
   },
 
   removeManufacturer: (id: number) => {
+    pageCache.clear();
     set((prev) => ({
       manufacturers: prev.manufacturers.filter((m) => m.id !== id),
       total: prev.total - 1,
@@ -359,6 +284,7 @@ export const useManufacturerStore = create<ManufacturerState>()((set, get) => ({
   },
 
   reset: () => {
+    pageCache.clear();
     set({ ...initialState });
   },
 

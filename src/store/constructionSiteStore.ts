@@ -6,6 +6,7 @@ import { SiteModel, mapToSiteModel } from "@/models/Site.model";
 import { getFilteredConstructionSites } from "@/services/construction-site.service";
 import { create } from "zustand";
 import { isAxiosError } from "axios";
+import { createPageCache } from "@/store/pageCache";
 
 interface ConstructionSiteState {
   // Data
@@ -27,7 +28,7 @@ interface ConstructionSiteState {
 
   // Actions
   fetchSites: (reset?: boolean) => Promise<void>;
-  goToPage: (targetPage: number) => Promise<void>;
+  goToPage: (targetPage: number, force?: boolean, throwOnError?: boolean) => Promise<void>;
   loadNextPage: () => Promise<void>;
   loadPreviousPage: () => Promise<void>;
   refreshSites: () => Promise<void>;
@@ -85,15 +86,42 @@ function buildFilters(
   return Object.keys(filters).length > 0 ? filters : undefined;
 }
 
+/** Page cache scoped to the sites listing page (cleared on leave). */
+const pageCache = createPageCache<SiteModel>();
+
 export const useConstructionSiteStore = create<ConstructionSiteState>()(
   (set, get) => ({
     ...initialState,
 
-    goToPage: async (targetPage: number) => {
+    goToPage: async (
+      targetPage: number,
+      force = false,
+      throwOnError = false,
+    ) => {
       const state = get();
-      if (targetPage < 1 || state.isLoading) return;
+      if (targetPage < 1) return;
+      if (!force && state.isLoading) return;
+
+      if (force) {
+        pageCache.clear();
+      } else {
+        const cached = pageCache.get(targetPage);
+        if (cached) {
+          set({
+            sites: cached.items,
+            total: cached.total,
+            page: cached.page,
+            pageSize: cached.pageSize,
+            lastPage: cached.lastPage,
+            isLoading: false,
+            error: null,
+          });
+          return;
+        }
+      }
 
       set({ isLoading: true, error: null });
+      const token = pageCache.begin();
 
       const params: ListConstructionSiteRequest = {
         page: targetPage,
@@ -107,30 +135,41 @@ export const useConstructionSiteStore = create<ConstructionSiteState>()(
 
       try {
         const response = await getFilteredConstructionSites(params);
+        if (!pageCache.isCurrent(token)) return;
         const { items, total, page, pageSize, lastPage } = response.data;
-        const mappedItems = items.map(mapToSiteModel);
 
-        set({
-          sites: mappedItems,
+        const snapshot = {
+          items: items.map(mapToSiteModel),
           total,
           page,
           pageSize,
           lastPage:
             typeof lastPage === "boolean" ? lastPage : page * pageSize >= total,
+        };
+        pageCache.set(targetPage, snapshot);
+
+        set({
+          sites: snapshot.items,
+          total,
+          page,
+          pageSize,
+          lastPage: snapshot.lastPage,
           isLoading: false,
         });
       } catch (err: unknown) {
+        if (!pageCache.isCurrent(token)) return;
         const message = extractErrorMessage(
           err,
           "Erreur lors du chargement des chantiers",
         );
         set({ error: message, isLoading: false });
+        if (throwOnError) throw err;
       }
     },
 
     fetchSites: async (reset = false) => {
       const targetPage = reset ? 1 : get().page;
-      await get().goToPage(targetPage);
+      await get().goToPage(targetPage, reset);
     },
 
     loadNextPage: async () => {
@@ -151,7 +190,7 @@ export const useConstructionSiteStore = create<ConstructionSiteState>()(
       const state = get();
       if (state.isLoading) return;
 
-      await get().goToPage(1);
+      await get().goToPage(1, true);
     },
 
     setSearchQuery: (query: string) => {
@@ -160,86 +199,30 @@ export const useConstructionSiteStore = create<ConstructionSiteState>()(
 
     searchSites: async () => {
       set({
-        sites: [],
         page: 1,
         isFiltered: true,
         error: null,
-        isLoading: true,
       });
 
-      const state = get();
-      const params: ListConstructionSiteRequest = {
-        page: 1,
-        pageSize: state.pageSize,
-        filters: buildFilters(
-          state.searchQuery,
-          state.addressFilter,
-          state.managerIdFilter,
-        ),
-      };
-
-      try {
-        const response = await getFilteredConstructionSites(params);
-        const { items, total, page, pageSize, lastPage } = response.data;
-        const mappedItems = items.map(mapToSiteModel);
-
-        set({
-          sites: mappedItems,
-          total,
-          page,
-          pageSize,
-          lastPage:
-            typeof lastPage === "boolean" ? lastPage : page * pageSize >= total,
-          isLoading: false,
-        });
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors de la recherche des chantiers",
-        );
-        set({ error: message, isLoading: false });
-      }
+      await get().goToPage(1, true);
     },
 
     clearSearch: async () => {
+      // Clearing the search must not discard the advanced filters: keep them
+      // active and only recompute the "filtered" indicator.
+      const state = get();
+      const hasAdvancedFilters = Boolean(
+        state.addressFilter.trim() || state.managerIdFilter !== undefined,
+      );
+
       set({
         searchQuery: "",
-        addressFilter: "",
-        managerIdFilter: undefined,
-        isFiltered: false,
-        sites: [],
+        isFiltered: hasAdvancedFilters,
         page: 1,
         error: null,
-        isLoading: true,
       });
 
-      const params: ListConstructionSiteRequest = {
-        page: 1,
-        pageSize: get().pageSize,
-        filters: buildFilters("", "", undefined),
-      };
-
-      try {
-        const response = await getFilteredConstructionSites(params);
-        const { items, total, page, pageSize, lastPage } = response.data;
-        const mappedItems = items.map(mapToSiteModel);
-
-        set({
-          sites: mappedItems,
-          total,
-          page,
-          pageSize,
-          lastPage:
-            typeof lastPage === "boolean" ? lastPage : page * pageSize >= total,
-          isLoading: false,
-        });
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors du chargement des chantiers",
-        );
-        set({ error: message, isLoading: false });
-      }
+      await get().goToPage(1, true);
     },
 
     setAddressFilter: (address: string) => {
@@ -252,94 +235,30 @@ export const useConstructionSiteStore = create<ConstructionSiteState>()(
 
     applyFilters: async () => {
       set({
-        sites: [],
         page: 1,
         isFiltered: true,
         error: null,
-        isLoading: true,
       });
 
-      const state = get();
-      const params: ListConstructionSiteRequest = {
-        page: 1,
-        pageSize: state.pageSize,
-        filters: buildFilters(
-          state.searchQuery,
-          state.addressFilter,
-          state.managerIdFilter,
-        ),
-      };
-
-      try {
-        const response = await getFilteredConstructionSites(params);
-        const { items, total, page, pageSize, lastPage } = response.data;
-        const mappedItems = items.map(mapToSiteModel);
-
-        set({
-          sites: mappedItems,
-          total,
-          page,
-          pageSize,
-          lastPage:
-            typeof lastPage === "boolean" ? lastPage : page * pageSize >= total,
-          isLoading: false,
-        });
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors de l'application des filtres",
-        );
-        set({ error: message, isLoading: false });
-        // Re-throw so the filter modal can show an inline error and stay open
-        // instead of reporting a false success.
-        throw err;
-      }
+      await get().goToPage(1, true, true);
     },
 
     clearFilters: async () => {
+      // Full reset: drop the search term and every advanced filter.
       set({
+        searchQuery: "",
         addressFilter: "",
         managerIdFilter: undefined,
-        isFiltered: get().searchQuery ? true : false,
-        sites: [],
+        isFiltered: false,
         page: 1,
         error: null,
-        isLoading: true,
       });
 
-      const state = get();
-      const params: ListConstructionSiteRequest = {
-        page: 1,
-        pageSize: state.pageSize,
-        filters: buildFilters(state.searchQuery, "", undefined),
-      };
-
-      try {
-        const response = await getFilteredConstructionSites(params);
-        const { items, total, page, pageSize, lastPage } = response.data;
-        const mappedItems = items.map(mapToSiteModel);
-
-        set({
-          sites: mappedItems,
-          total,
-          page,
-          pageSize,
-          lastPage:
-            typeof lastPage === "boolean" ? lastPage : page * pageSize >= total,
-          isLoading: false,
-        });
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors du chargement des chantiers",
-        );
-        set({ error: message, isLoading: false });
-        // Re-throw so callers can react to the failure (inline error/retry).
-        throw err;
-      }
+      await get().goToPage(1, true, true);
     },
 
     addSite: (site: SiteModel) => {
+      pageCache.clear();
       set((prev) => ({
         sites: [site, ...prev.sites],
         total: prev.total + 1,
@@ -347,12 +266,14 @@ export const useConstructionSiteStore = create<ConstructionSiteState>()(
     },
 
     updateSite: (id: number, data: Partial<SiteModel>) => {
+      pageCache.clear();
       set((prev) => ({
         sites: prev.sites.map((s) => (s.id === id ? { ...s, ...data } : s)),
       }));
     },
 
     removeSite: (id: number) => {
+      pageCache.clear();
       set((prev) => ({
         sites: prev.sites.filter((s) => s.id !== id),
         total: prev.total - 1,
@@ -360,6 +281,7 @@ export const useConstructionSiteStore = create<ConstructionSiteState>()(
     },
 
     reset: () => {
+      pageCache.clear();
       set({ ...initialState });
     },
 

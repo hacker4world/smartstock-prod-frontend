@@ -9,7 +9,6 @@ import {
   CreateProductRequest,
 } from "@/models/Product.model";
 import { useProductStore } from "@/store/productStore";
-import { useProductOptionsStore } from "@/store/productOptionsStore";
 import { useRemoteCategoryOptions } from "@/hooks/categories/useRemoteCategoryOptions";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
 import { toast } from "sonner";
@@ -187,10 +186,6 @@ export function useCreateProduct(
       useProductStore
         .getState()
         .addArticle(productToArticleModel(createdProduct));
-
-      useProductOptionsStore
-        .getState()
-        .addProductOption({ id: createdProduct.id, name: createdProduct.name });
 
       // Keep the dashboard counters in sync with the new product.
       void useProductStore.getState().fetchStats();

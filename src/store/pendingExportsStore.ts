@@ -7,6 +7,7 @@ import {
 import { findFilteredExports } from "@/services/export.service";
 import { create } from "zustand";
 import { isAxiosError } from "axios";
+import { createPageCache } from "@/store/pageCache";
 
 interface PendingExportState {
   // Data
@@ -26,6 +27,11 @@ interface PendingExportState {
   error: string | null;
 
   // Actions
+  goToPage: (
+    targetPage: number,
+    force?: boolean,
+    throwOnError?: boolean,
+  ) => Promise<void>;
   fetchExports: (reset?: boolean) => Promise<void>;
   loadNextPage: () => Promise<void>;
   loadPreviousPage: () => Promise<void>;
@@ -108,246 +114,166 @@ function buildFilters(
   return filters;
 }
 
-export const usePendingExportStore = create<PendingExportState>()(
-  (set, get) => ({
-    ...initialState,
+/** Page cache scoped to the pending exports listing page (cleared on leave). */
+const pageCache = createPageCache<ExportEntity>();
 
-    fetchExports: async (reset = false) => {
-      const state = get();
-      const currentPage = reset ? 1 : state.page;
+export const usePendingExportStore = create<PendingExportState>()((set, get) => ({
+  ...initialState,
 
-      set({ isLoading: true, error: null });
+  goToPage: async (
+    targetPage: number,
+    force = false,
+    throwOnError = false,
+  ) => {
+    const state = get();
+    if (targetPage < 1) return;
+    if (!force && state.isLoading) return;
 
-      if (reset) {
-        set({ exports: [], page: 1 });
-      }
-
-      const params: ListExportDto = {
-        page: currentPage,
-        pageSize: state.pageSize,
-        filters: buildFilters(state.searchQuery, state.filters),
-      };
-
-      try {
-        const response = await findFilteredExports(params);
-        const { items, total, page, pageSize } = response.data;
-
-        set((prev) => ({
-          exports: reset ? items : [...prev.exports, ...items],
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < state.pageSize,
-          isLoading: false,
-        }));
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors du chargement des sorties en attente",
-        );
-        set({ error: message, isLoading: false });
-      }
-    },
-
-    loadNextPage: async () => {
-      const state = get();
-      if (state.lastPage || state.isLoading) return;
-
-      set({ page: state.page + 1 });
-      await get().fetchExports(false);
-    },
-
-    loadPreviousPage: async () => {
-      const state = get();
-      if (state.page <= 1 || state.isLoading) return;
-
-      set({ page: state.page - 1 });
-      await get().fetchExports(false);
-    },
-
-    setSearchQuery: (query: string) => {
-      set({ searchQuery: query });
-    },
-
-    searchExports: async () => {
-      set({
-        exports: [],
-        page: 1,
-        isFiltered: true,
-        error: null,
-        isLoading: true,
-      });
-
-      const state = get();
-      const params: ListExportDto = {
-        page: 1,
-        pageSize: state.pageSize,
-        filters: buildFilters(state.searchQuery, state.filters),
-      };
-
-      try {
-        const response = await findFilteredExports(params);
-        const { items, total, page, pageSize } = response.data;
-
+    if (force) {
+      pageCache.clear();
+    } else {
+      const cached = pageCache.get(targetPage);
+      if (cached) {
         set({
-          exports: items,
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < state.pageSize,
+          exports: cached.items,
+          total: cached.total,
+          page: cached.page,
+          pageSize: cached.pageSize,
+          lastPage: cached.lastPage,
           isLoading: false,
+          error: null,
         });
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors de la recherche des sorties",
-        );
-        set({ error: message, isLoading: false });
+        return;
       }
-    },
+    }
 
-    clearSearch: async () => {
+    set({ isLoading: true, error: null });
+    const token = pageCache.begin();
+
+    const params: ListExportDto = {
+      page: targetPage,
+      pageSize: state.pageSize,
+      filters: buildFilters(state.searchQuery, state.filters),
+    };
+
+    try {
+      const response = await findFilteredExports(params);
+      if (!pageCache.isCurrent(token)) return;
+      const { items, total, page, pageSize, lastPage } = response.data;
+
+      const snapshot = { items, total, page, pageSize, lastPage };
+      pageCache.set(targetPage, snapshot);
+
       set({
-        searchQuery: "",
-        isFiltered: get().filters !== null,
-        exports: [],
-        page: 1,
-        error: null,
-        isLoading: true,
+        exports: snapshot.items,
+        total,
+        page,
+        pageSize,
+        lastPage,
+        isLoading: false,
       });
+    } catch (err: unknown) {
+      if (!pageCache.isCurrent(token)) return;
+      const message = extractErrorMessage(
+        err,
+        "Erreur lors du chargement des sorties en attente",
+      );
+      set({ error: message, isLoading: false });
+      if (throwOnError) throw err;
+    }
+  },
 
-      const state = get();
-      const params: ListExportDto = {
-        page: 1,
-        pageSize: state.pageSize,
-        filters: buildFilters("", state.filters),
-      };
+  fetchExports: async (reset = false) => {
+    const targetPage = reset ? 1 : get().page;
+    await get().goToPage(targetPage, reset);
+  },
 
-      try {
-        const response = await findFilteredExports(params);
-        const { items, total, page, pageSize } = response.data;
+  loadNextPage: async () => {
+    const state = get();
+    if (state.lastPage || state.isLoading) return;
 
-        set({
-          exports: items,
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < state.pageSize,
-          isLoading: false,
-        });
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors du chargement des sorties",
-        );
-        set({ error: message, isLoading: false });
-      }
-    },
+    await get().goToPage(state.page + 1);
+  },
 
-    removeExport: (id: number) => {
-      set((prev) => ({
-        exports: prev.exports.filter((exp) => exp.id !== id),
-        total: prev.total - 1,
-      }));
-    },
+  loadPreviousPage: async () => {
+    const state = get();
+    if (state.page <= 1 || state.isLoading) return;
 
-    reset: () => {
-      set({ ...initialState });
-    },
+    await get().goToPage(state.page - 1);
+  },
 
-    clearError: () => {
-      set({ error: null });
-    },
+  setSearchQuery: (query: string) => {
+    set({ searchQuery: query });
+  },
 
-    addExport: (exportItem: ExportEntity) => {
-      set((prev) => ({
-        exports: [exportItem, ...prev.exports],
-        total: prev.total + 1,
-      }));
-    },
+  searchExports: async () => {
+    set({
+      page: 1,
+      isFiltered: true,
+      error: null,
+    });
 
-    // ── Advanced filters ─────────────────────────
+    await get().goToPage(1, true);
+  },
 
-    applyFilters: async (filters: ExportFilters) => {
-      set({
-        filters,
-        exports: [],
-        page: 1,
-        isFiltered: true,
-        error: null,
-        isLoading: true,
-      });
+  clearSearch: async () => {
+    set({
+      searchQuery: "",
+      isFiltered: get().filters !== null,
+      page: 1,
+      error: null,
+    });
 
-      const state = get();
-      const params: ListExportDto = {
-        page: 1,
-        pageSize: state.pageSize,
-        filters: buildFilters(state.searchQuery, filters),
-      };
+    await get().goToPage(1, true);
+  },
 
-      try {
-        const response = await findFilteredExports(params);
-        const { items, total, page, pageSize } = response.data;
+  removeExport: (id: number) => {
+    pageCache.clear();
+    set((prev) => ({
+      exports: prev.exports.filter((exp) => exp.id !== id),
+      total: prev.total - 1,
+    }));
+  },
 
-        set({
-          exports: items,
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < state.pageSize,
-          isLoading: false,
-        });
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors de l'application des filtres",
-        );
-        set({ error: message, isLoading: false });
-        // Re-throw so the filter modal can show an inline error and stay open
-        // instead of reporting a false success.
-        throw err;
-      }
-    },
+  reset: () => {
+    pageCache.clear();
+    set({ ...initialState });
+  },
 
-    clearFilters: async () => {
-      set({
-        filters: null,
-        searchQuery: "",
-        isFiltered: false,
-        exports: [],
-        page: 1,
-        error: null,
-        isLoading: true,
-      });
+  clearError: () => {
+    set({ error: null });
+  },
 
-      const state = get();
-      const params: ListExportDto = {
-        page: 1,
-        pageSize: state.pageSize,
-        filters: buildFilters("", null),
-      };
+  addExport: (exportItem: ExportEntity) => {
+    pageCache.clear();
+    set((prev) => ({
+      exports: [exportItem, ...prev.exports],
+      total: prev.total + 1,
+    }));
+  },
 
-      try {
-        const response = await findFilteredExports(params);
-        const { items, total, page, pageSize } = response.data;
+  // ── Advanced filters ─────────────────────────
 
-        set({
-          exports: items,
-          total,
-          page,
-          pageSize,
-          lastPage: items.length < state.pageSize,
-          isLoading: false,
-        });
-      } catch (err: unknown) {
-        const message = extractErrorMessage(
-          err,
-          "Erreur lors du chargement des sorties",
-        );
-        set({ error: message, isLoading: false });
-        // Re-throw so callers can react to the failure (inline error/retry).
-        throw err;
-      }
-    },
-  }),
-);
+  applyFilters: async (filters: ExportFilters) => {
+    set({
+      filters,
+      page: 1,
+      isFiltered: true,
+      error: null,
+    });
+
+    await get().goToPage(1, true, true);
+  },
+
+  clearFilters: async () => {
+    set({
+      filters: null,
+      searchQuery: "",
+      isFiltered: false,
+      page: 1,
+      error: null,
+    });
+
+    await get().goToPage(1, true, true);
+  },
+}));
