@@ -44,6 +44,8 @@ export const Login = () => {
       toast.success(response.message || "Connexion réussie");
       navigate("/");
     } catch (err: unknown) {
+      console.log(err);
+      
       if (isAxiosError(err)) {
         if (err.response?.data?.message) {
           setError(err.response.data.message);
