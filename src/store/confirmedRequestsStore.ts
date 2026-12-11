@@ -22,6 +22,7 @@ interface ConfirmedRequestState {
 
   fetchRequests: (reset?: boolean) => Promise<void>;
   loadNextPage: () => Promise<void>;
+  loadPreviousPage: () => Promise<void>;
   setSearchQuery: (query: string) => void;
   searchRequests: () => Promise<void>;
   clearSearch: () => Promise<void>;
@@ -118,6 +119,13 @@ export const useConfirmedRequestStore = create<ConfirmedRequestState>()(
       const state = get();
       if (state.lastPage || state.isLoading) return;
       set({ page: state.page + 1 });
+      await get().fetchRequests(false);
+    },
+
+    loadPreviousPage: async () => {
+      const state = get();
+      if (state.page <= 1 || state.isLoading) return;
+      set({ page: state.page - 1 });
       await get().fetchRequests(false);
     },
 
@@ -218,6 +226,9 @@ export const useConfirmedRequestStore = create<ConfirmedRequestState>()(
           "Erreur lors de l'application des filtres",
         );
         set({ error: msg, isLoading: false });
+        // Re-throw so the filter modal can show an inline error and stay open
+        // instead of reporting a false success.
+        throw err;
       }
     },
 
@@ -251,6 +262,8 @@ export const useConfirmedRequestStore = create<ConfirmedRequestState>()(
       } catch (err) {
         const msg = extractErrorMessage(err, "Erreur lors du chargement");
         set({ error: msg, isLoading: false });
+        // Re-throw so callers can react to the failure (inline error/retry).
+        throw err;
       }
     },
 

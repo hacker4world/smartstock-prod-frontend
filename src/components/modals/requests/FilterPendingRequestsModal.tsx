@@ -90,11 +90,23 @@ export function FilterPendingRequestsModal({
         </DialogHeader>
 
         {error && (
-          <StatusBanner
-            variant="danger"
-            title="Erreur d'application des filtres"
-            description={error}
-          />
+          <div className="relative">
+            <StatusBanner
+              variant="danger"
+              title="Erreur d'application des filtres"
+              description={error}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Fermer le message d'erreur"
+              onClick={clearError}
+              className="absolute right-2 top-2 h-7 w-7 text-destructive hover:bg-destructive/10"
+            >
+              ×
+            </Button>
+          </div>
         )}
 
         <div className="space-y-4">

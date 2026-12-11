@@ -1,6 +1,4 @@
 import { useState, useEffect, useCallback } from "react";
-import { useUnitStore } from "@/store/unitStore";
-import { useWarehouseStore } from "@/store/warehouseStore";
 import { useProductStore } from "@/store/productStore";
 import { getAllUnits } from "@/services/unit.service";
 import { getAllWarehouses } from "@/services/warehouse.service";
@@ -106,30 +104,14 @@ export function useFilterProductsModal(
     selectedId: categoryInput ? Number(categoryInput) : null,
   });
 
-  // ── Load units on mount ─────────────────────────────────
+  // ── Load units on mount (always fresh from the API) ─────
   useEffect(() => {
-    const store = useUnitStore.getState();
-
-    if (store.units.length > 0) {
-      setUnitOptions(store.units.map((u) => ({ value: u.id, label: u.name })));
-      return;
-    }
-
     loadUnitsFromApi();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ── Load warehouses on mount ────────────────────────────
+  // ── Load warehouses on mount (always fresh from the API)
   useEffect(() => {
-    const store = useWarehouseStore.getState();
-
-    if (store.warehouses.length > 0) {
-      setWarehouseOptions(
-        store.warehouses.map((w) => ({ value: w.id, label: w.name })),
-      );
-      return;
-    }
-
     loadWarehousesFromApi();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -1,11 +1,9 @@
 import {
   Account,
   AccountFilters,
-  AccountRole,
-  AccountStats,
   ListAccountDto,
 } from "@/models/Account.model";
-import { listAccounts, getAccountStats } from "@/services/account.service";
+import { listAccounts } from "@/services/account.service";
 import { create } from "zustand";
 import { isAxiosError } from "axios";
 
@@ -16,10 +14,6 @@ interface VerifiedAccountState {
   page: number;
   pageSize: number;
   lastPage: boolean;
-
-  // Stats
-  stats: AccountStats | null;
-  statsLoading: boolean;
 
   // Search & filters
   searchQuery: string;
@@ -36,7 +30,6 @@ interface VerifiedAccountState {
   // Actions
   fetchAccounts: (reset?: boolean) => Promise<void>;
   loadNextPage: () => Promise<void>;
-  fetchStats: () => Promise<void>;
   setSearchQuery: (query: string) => void;
   searchAccounts: () => Promise<void>;
   clearSearch: () => Promise<void>;
@@ -58,8 +51,6 @@ const initialState = {
   page: 1,
   pageSize: 20,
   lastPage: false,
-  stats: null as AccountStats | null,
-  statsLoading: false,
   searchQuery: "",
   firstnameFilter: "",
   lastnameFilter: "",
@@ -117,26 +108,6 @@ function buildFilters(
   return filters;
 }
 
-function decrementRoleStat(
-  stats: AccountStats,
-  roleName: string,
-): AccountStats {
-  const roles = { ...stats.roles };
-  if (roles[roleName] !== undefined) {
-    roles[roleName] = Math.max(0, roles[roleName] - 1);
-  }
-  return { ...stats, roles };
-}
-
-function incrementRoleStat(
-  stats: AccountStats,
-  roleName: string,
-): AccountStats {
-  const roles = { ...stats.roles };
-  roles[roleName] = (roles[roleName] ?? 0) + 1;
-  return { ...stats, roles };
-}
-
 export const useVerifiedAccountStore = create<VerifiedAccountState>()((set, get) => ({
   ...initialState,
 
@@ -189,20 +160,6 @@ export const useVerifiedAccountStore = create<VerifiedAccountState>()((set, get)
 
     set({ page: state.page + 1 });
     await get().fetchAccounts(false);
-  },
-
-  fetchStats: async () => {
-    set({ statsLoading: true });
-    try {
-      const response = await getAccountStats();
-      set({ stats: response.data, statsLoading: false });
-    } catch (err: unknown) {
-      const message = extractErrorMessage(
-        err,
-        "Erreur lors du chargement des statistiques",
-      );
-      set({ error: message, statsLoading: false });
-    }
   },
 
   setSearchQuery: (query: string) => {
@@ -394,54 +351,16 @@ export const useVerifiedAccountStore = create<VerifiedAccountState>()((set, get)
   },
 
   removeAccount: (id: number) => {
-    set((prev) => {
-      const accountToRemove = prev.accounts.find((a) => a.id === id);
-      if (!accountToRemove) {
-        return {
-          accounts: prev.accounts.filter((a) => a.id !== id),
-          total: prev.total - 1,
-        };
-      }
-      return {
-        accounts: prev.accounts.filter((a) => a.id !== id),
-        total: prev.total - 1,
-        stats:
-          prev.stats && accountToRemove.role
-            ? decrementRoleStat(prev.stats, accountToRemove.role.name)
-            : prev.stats,
-      };
-    });
+    set((prev) => ({
+      accounts: prev.accounts.filter((a) => a.id !== id),
+      total: prev.total - 1,
+    }));
   },
 
   updateAccount: (id: number, updatedAccount: Account) => {
-    set((prev) => {
-      const oldAccount = prev.accounts.find((a) => a.id === id);
-      if (!oldAccount) {
-        return {
-          accounts: prev.accounts.map((a) =>
-            a.id === id ? updatedAccount : a,
-          ),
-        };
-      }
-
-      let updatedStats = prev.stats;
-      if (updatedStats && oldAccount.role?.name !== updatedAccount.role?.name) {
-        if (oldAccount.role) {
-          updatedStats = decrementRoleStat(updatedStats, oldAccount.role.name);
-        }
-        if (updatedAccount.role) {
-          updatedStats = incrementRoleStat(
-            updatedStats,
-            updatedAccount.role.name,
-          );
-        }
-      }
-
-      return {
-        accounts: prev.accounts.map((a) => (a.id === id ? updatedAccount : a)),
-        stats: updatedStats,
-      };
-    });
+    set((prev) => ({
+      accounts: prev.accounts.map((a) => (a.id === id ? updatedAccount : a)),
+    }));
   },
 
   reset: () => {

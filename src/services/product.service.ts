@@ -14,20 +14,16 @@ const BASE_PATH = "/products";
 export const productClient = {
   /** POST /products — Create a new product */
   create(data: CreateProductRequest) {
-    console.log(data);
-
     return apiClient.post<ApiResponse<Product>>(BASE_PATH, data);
   },
 
   /** GET /products — Retrieve all products */
-  getAll(): Promise<ApiResponse<Product[]>> {
-    return apiClient.get(BASE_PATH);
+  getAll() {
+    return apiClient.get<ApiResponse<Product[]>>(BASE_PATH);
   },
 
   /** POST /products/list — Paginated, filtered product listing */
   getFiltered(data: ListProductRequest) {
-    console.log(data);
-
     return apiClient.post<ApiResponse<PaginatedData<Product>>>(
       `${BASE_PATH}/list`,
       data,
@@ -40,8 +36,8 @@ export const productClient = {
   },
 
   /** GET /products/:id — Retrieve a single product by ID */
-  getById(id: number): Promise<ApiResponse<Product>> {
-    return apiClient.get(`${BASE_PATH}/${id}`);
+  getById(id: number) {
+    return apiClient.get<ApiResponse<Product>>(`${BASE_PATH}/${id}`);
   },
 
   /** PATCH /products/:id — Update a product */
@@ -50,8 +46,8 @@ export const productClient = {
   },
 
   /** DELETE /products/:id — Delete a product */
-  delete(id: number): Promise<ApiResponse<null>> {
-    return apiClient.delete(`${BASE_PATH}/${id}`);
+  delete(id: number) {
+    return apiClient.delete<ApiResponse<null>>(`${BASE_PATH}/${id}`);
   },
 };
 

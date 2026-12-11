@@ -1,5 +1,5 @@
 // src/pages/ProductDetails.tsx
-import { useState, useEffect, useMemo, useCallback, ReactNode } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef, ReactNode } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -68,6 +68,7 @@ import {
 } from "date-fns";
 import { fr } from "date-fns/locale";
 import { toast } from "sonner";
+import { isAxiosError } from "axios";
 import {
   AlertCircle,
   ArrowDown,
@@ -81,6 +82,7 @@ import {
   Loader2,
   Package,
   Phone,
+  RefreshCw,
   Ruler,
   Tag,
   Truck,
@@ -98,6 +100,18 @@ import {
 } from "lucide-react";
 
 type PageTab = "analytics" | "details";
+
+function extractApiErrorMessage(err: unknown, fallback: string): string {
+  if (isAxiosError(err)) {
+    if (err.response?.data?.message) {
+      return err.response.data.message;
+    }
+    if (!err.response) {
+      return "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.";
+    }
+  }
+  return err instanceof Error ? err.message : fallback;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Analytics tab types & helpers (moved from ProductHistory)
@@ -419,6 +433,7 @@ function AnalyticsTab({ productId }: { productId: number }) {
   const [imports, setImports] = useState<ImportResponse[]>([]);
   const [importsTotal, setImportsTotal] = useState(0);
   const [importsLoading, setImportsLoading] = useState(false);
+  const [importsError, setImportsError] = useState<string | null>(null);
   const [importsPage, setImportsPage] = useState(1);
   const importsPageSize = 10;
 
@@ -426,6 +441,7 @@ function AnalyticsTab({ productId }: { productId: number }) {
   const [exports, setExports] = useState<any[]>([]);
   const [exportsTotal, setExportsTotal] = useState(0);
   const [exportsLoading, setExportsLoading] = useState(false);
+  const [exportsError, setExportsError] = useState<string | null>(null);
   const [exportsPage, setExportsPage] = useState(1);
   const exportsPageSize = 10;
 
@@ -433,6 +449,7 @@ function AnalyticsTab({ productId }: { productId: number }) {
   const [requests, setRequests] = useState<ProductRequestEntity[]>([]);
   const [requestsTotal, setRequestsTotal] = useState(0);
   const [requestsLoading, setRequestsLoading] = useState(false);
+  const [requestsError, setRequestsError] = useState<string | null>(null);
   const [requestsPage, setRequestsPage] = useState(1);
   const requestsPageSize = 10;
 
@@ -440,6 +457,7 @@ function AnalyticsTab({ productId }: { productId: number }) {
   const [returns, setReturns] = useState<ReturnEntity[]>([]);
   const [returnsTotal, setReturnsTotal] = useState(0);
   const [returnsLoading, setReturnsLoading] = useState(false);
+  const [returnsError, setReturnsError] = useState<string | null>(null);
   const [returnsPage, setReturnsPage] = useState(1);
   const returnsPageSize = 10;
 
@@ -453,6 +471,7 @@ function AnalyticsTab({ productId }: { productId: number }) {
   const fetchImports = async (page: number) => {
     if (!productId) return;
     setImportsLoading(true);
+    setImportsError(null);
     try {
       const response = await findFilteredImports({
         page,
@@ -461,9 +480,14 @@ function AnalyticsTab({ productId }: { productId: number }) {
       });
       setImports(response.data.items);
       setImportsTotal(response.data.total);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const message = extractApiErrorMessage(
+        err,
+        "Erreur lors du chargement des entrées",
+      );
+      setImportsError(message);
       toast.error("Erreur lors du chargement des entrées", {
-        description: err?.message,
+        description: message,
       });
     } finally {
       setImportsLoading(false);
@@ -473,6 +497,7 @@ function AnalyticsTab({ productId }: { productId: number }) {
   const fetchExports = async (page: number) => {
     if (!productId) return;
     setExportsLoading(true);
+    setExportsError(null);
     try {
       const response = await findFilteredExports({
         page,
@@ -481,9 +506,14 @@ function AnalyticsTab({ productId }: { productId: number }) {
       });
       setExports(response.data.items);
       setExportsTotal(response.data.total);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const message = extractApiErrorMessage(
+        err,
+        "Erreur lors du chargement des sorties",
+      );
+      setExportsError(message);
       toast.error("Erreur lors du chargement des sorties", {
-        description: err?.message,
+        description: message,
       });
     } finally {
       setExportsLoading(false);
@@ -493,6 +523,7 @@ function AnalyticsTab({ productId }: { productId: number }) {
   const fetchRequests = async (page: number) => {
     if (!productId) return;
     setRequestsLoading(true);
+    setRequestsError(null);
     try {
       const response = await findFilteredRequests({
         page,
@@ -501,9 +532,14 @@ function AnalyticsTab({ productId }: { productId: number }) {
       });
       setRequests(response.data.items);
       setRequestsTotal(response.data.total);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const message = extractApiErrorMessage(
+        err,
+        "Erreur lors du chargement des demandes",
+      );
+      setRequestsError(message);
       toast.error("Erreur lors du chargement des demandes", {
-        description: err?.message,
+        description: message,
       });
     } finally {
       setRequestsLoading(false);
@@ -513,6 +549,7 @@ function AnalyticsTab({ productId }: { productId: number }) {
   const fetchReturns = async (page: number) => {
     if (!productId) return;
     setReturnsLoading(true);
+    setReturnsError(null);
     try {
       const response = await findFilteredReturns({
         page,
@@ -521,9 +558,14 @@ function AnalyticsTab({ productId }: { productId: number }) {
       });
       setReturns(response.data.items);
       setReturnsTotal(response.data.total);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const message = extractApiErrorMessage(
+        err,
+        "Erreur lors du chargement des retours",
+      );
+      setReturnsError(message);
       toast.error("Erreur lors du chargement des retours", {
-        description: err?.message,
+        description: message,
       });
     } finally {
       setReturnsLoading(false);
@@ -558,7 +600,16 @@ function AnalyticsTab({ productId }: { productId: number }) {
   }, [calendarCurrentDate, productId]);
 
   // Load data when tab changes or page changes
+  const hasFetchedAllRef = useRef(false);
+
   useEffect(() => {
+    // The initial "load everything" effect below populates all four tables so
+    // the stat cards are accurate; skip the duplicate active-tab fetch.
+    if (!hasFetchedAllRef.current) {
+      hasFetchedAllRef.current = true;
+      return;
+    }
+
     switch (activeTab) {
       case "entrees":
         fetchImports(importsPage);
@@ -584,6 +635,16 @@ function AnalyticsTab({ productId }: { productId: number }) {
     returnsPage,
     fetchCalendarEvents,
   ]);
+
+  // Load every table once on mount so the four stat cards show real totals
+  // instead of staying at 0 until each tab is opened.
+  useEffect(() => {
+    fetchImports(1);
+    fetchExports(1);
+    fetchRequests(1);
+    fetchReturns(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productId]);
 
   const handleTabChange = (value: string) => {
     setActiveTab(value as TabValue);
@@ -652,24 +713,28 @@ function AnalyticsTab({ productId }: { productId: number }) {
           value={String(importsTotal)}
           icon={Warehouse}
           delay={0}
+          loading={importsLoading && importsTotal === 0}
         />
         <StatCard
           title="Sorties"
           value={String(exportsTotal)}
           icon={Truck}
           delay={0}
+          loading={exportsLoading && exportsTotal === 0}
         />
         <StatCard
           title="Demandes"
           value={String(requestsTotal)}
           icon={Layers}
           delay={0}
+          loading={requestsLoading && requestsTotal === 0}
         />
         <StatCard
           title="Retours"
           value={String(returnsTotal)}
           icon={AlertCircle}
           delay={0}
+          loading={returnsLoading && returnsTotal === 0}
         />
       </div>
 
@@ -702,6 +767,22 @@ function AnalyticsTab({ productId }: { productId: number }) {
           {importsLoading ? (
             <div className="flex justify-center py-12">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : importsError ? (
+            <div className="space-y-3">
+              <StatusBanner
+                variant="danger"
+                title="Erreur de chargement des entrées"
+                description={importsError}
+              />
+              <Button
+                variant="outline"
+                onClick={() => fetchImports(importsPage)}
+                className="gap-2"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Réessayer
+              </Button>
             </div>
           ) : imports.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
@@ -788,6 +869,22 @@ function AnalyticsTab({ productId }: { productId: number }) {
           {exportsLoading ? (
             <div className="flex justify-center py-12">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : exportsError ? (
+            <div className="space-y-3">
+              <StatusBanner
+                variant="danger"
+                title="Erreur de chargement des sorties"
+                description={exportsError}
+              />
+              <Button
+                variant="outline"
+                onClick={() => fetchExports(exportsPage)}
+                className="gap-2"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Réessayer
+              </Button>
             </div>
           ) : exports.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
@@ -895,6 +992,22 @@ function AnalyticsTab({ productId }: { productId: number }) {
             <div className="flex justify-center py-12">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
+          ) : requestsError ? (
+            <div className="space-y-3">
+              <StatusBanner
+                variant="danger"
+                title="Erreur de chargement des demandes"
+                description={requestsError}
+              />
+              <Button
+                variant="outline"
+                onClick={() => fetchRequests(requestsPage)}
+                className="gap-2"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Réessayer
+              </Button>
+            </div>
           ) : requests.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
               <Layers className="mx-auto h-8 w-8 mb-2 opacity-50" />
@@ -982,6 +1095,22 @@ function AnalyticsTab({ productId }: { productId: number }) {
           {returnsLoading ? (
             <div className="flex justify-center py-12">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : returnsError ? (
+            <div className="space-y-3">
+              <StatusBanner
+                variant="danger"
+                title="Erreur de chargement des retours"
+                description={returnsError}
+              />
+              <Button
+                variant="outline"
+                onClick={() => fetchReturns(returnsPage)}
+                className="gap-2"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Réessayer
+              </Button>
             </div>
           ) : returns.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
@@ -1462,17 +1591,21 @@ export function ProductDetails() {
 
   // ── Fetch product ────────────────────────────────────
   const fetchProduct = useCallback(async () => {
-    if (!productId) return;
+    if (!Number.isFinite(productId) || productId <= 0) {
+      setError("Identifiant de produit invalide.");
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       const response = await productClient.getById(productId);
       setArticle(productToArticleModel(response.data.data));
     } catch (err: unknown) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Erreur lors du chargement du produit";
+      const message = extractApiErrorMessage(
+        err,
+        "Erreur lors du chargement du produit",
+      );
       setError(message);
       toast.error("Impossible de charger le produit", {
         description: message,

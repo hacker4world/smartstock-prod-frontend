@@ -34,8 +34,23 @@ export function useConfirmedRequests() {
     }
   };
 
-  const clearAllFilters = () => {
-    useConfirmedRequestStore.getState().clearFilters();
+  const handleLoadPreviousPage = () => {
+    if (store.page > 1 && !store.isLoading) {
+      store.loadPreviousPage();
+    }
+  };
+
+  // Refresh the list (page 1, keeping active search/filters)
+  const handleRefreshRequests = () => {
+    if (!store.isLoading) {
+      store.fetchRequests(true);
+    }
+  };
+
+  // Clear filters without surfacing an unhandled rejection. The store still
+  // records the error so the page banner can display it.
+  const handleClearFilters = () => {
+    void useConfirmedRequestStore.getState().clearFilters().catch(() => {});
   };
 
   // ── Details modal ──────────────────────────────
@@ -128,11 +143,13 @@ export function useConfirmedRequests() {
 
     // Pagination
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshRequests,
 
     // Filter
     showFilterModal,
     setShowFilterModal,
-    clearAllFilters,
+    handleClearFilters,
 
     // Details modal
     showDetailsModal,

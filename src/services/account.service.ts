@@ -6,7 +6,6 @@ import {
   ListAccountDto,
   SuccessResponse,
   PaginatedAccounts,
-  AccountStats,
   LoginDto,
   LoginResponseData,
   AccountActivity,
@@ -59,15 +58,6 @@ export const deleteAccount = async (
 ): Promise<SuccessResponse<null>> => {
   const { data } = await apiClient.delete<SuccessResponse<null>>(
     `${BASE_URL}/${id}`,
-  );
-  return data;
-};
-
-export const getAccountStats = async (): Promise<
-  SuccessResponse<AccountStats>
-> => {
-  const { data } = await apiClient.get<SuccessResponse<AccountStats>>(
-    `${BASE_URL}/stats`,
   );
   return data;
 };

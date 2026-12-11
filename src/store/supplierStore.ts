@@ -267,6 +267,9 @@ export const useSupplierStore = create<SupplierState>()((set, get) => ({
         "Erreur lors de l'application des filtres",
       );
       set({ error: message, isLoading: false });
+      // Re-throw so the filter modal can show an inline error and stay open
+      // instead of reporting a false success.
+      throw err;
     }
   },
 
@@ -305,6 +308,8 @@ export const useSupplierStore = create<SupplierState>()((set, get) => ({
         "Erreur lors du chargement des fournisseurs",
       );
       set({ error: message, isLoading: false });
+      // Re-throw so callers can react to the failure (inline error/retry).
+      throw err;
     }
   },
 

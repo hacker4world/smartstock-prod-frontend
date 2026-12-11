@@ -9,7 +9,7 @@ import { useRemoteAccountOptions } from "@/hooks/accounts/useRemoteAccountOption
 import axios from "axios";
 import { toast } from "sonner";
 
-interface UseFilterPendingReturnsModalReturn {
+interface UseFilterConfirmedReturnsModalReturn {
   constructionSiteInput: string;
   setConstructionSiteInput: (value: string) => void;
   dateFromInput: string;
@@ -60,7 +60,7 @@ interface UseFilterPendingReturnsModalReturn {
 
 export function useFilterConfirmedReturnsModal(
   onClose: () => void,
-): UseFilterPendingReturnsModalReturn {
+): UseFilterConfirmedReturnsModalReturn {
   const storeFilters = useConfirmedReturnStore((s) => s.filters);
 
   const [constructionSiteInput, setConstructionSiteInput] = useState("");

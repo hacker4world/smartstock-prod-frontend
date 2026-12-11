@@ -3,6 +3,19 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useManufacturerStore } from "@/store/manufacturerStore";
 import { deleteManufacturer } from "@/services/manufacturer.service";
+import { isAxiosError } from "axios";
+
+function extractDeleteErrorMessage(err: unknown): string {
+  if (isAxiosError(err)) {
+    if (err.response?.data?.message) {
+      return err.response.data.message;
+    }
+    if (!err.response) {
+      return "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.";
+    }
+  }
+  return "Erreur lors de la suppression du fabricant";
+}
 
 export function useManufacturers() {
   const [selectedManufacturer, setSelectedManufacturer] =
@@ -10,6 +23,7 @@ export function useManufacturers() {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [filterModal, setFilterModal] = useState(false);
 
@@ -58,20 +72,29 @@ export function useManufacturers() {
   };
 
   // Handle delete
-  const handleConfirmDeleteManufacturer = async () => {
-    if (!selectedManufacturer) return;
+  const handleConfirmDeleteManufacturer = async (): Promise<boolean> => {
+    if (!selectedManufacturer) return true;
 
+    setDeleteError(null);
     try {
       await deleteManufacturer(selectedManufacturer.id);
       removeManufacturer(selectedManufacturer.id);
-      toast("Fabricant supprimé avec succès");
+      toast.success("Fabricant supprimé avec succès");
       setShowDeleteModal(false);
       setSelectedManufacturer(undefined);
+      return true;
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Erreur lors de la suppression";
-      toast(message);
+      const message = extractDeleteErrorMessage(err);
+      setDeleteError(message);
+      toast.error(message);
+      return false;
     }
+  };
+
+  const handleOpenDeleteModal = (manufacturer: ManufacturerModel) => {
+    setSelectedManufacturer(manufacturer);
+    setDeleteError(null);
+    setShowDeleteModal(true);
   };
 
   // Handle next page
@@ -121,6 +144,8 @@ export function useManufacturers() {
     // Selected
     selectedManufacturer,
     setSelectedManufacturer,
+    deleteError,
+    handleOpenDeleteModal,
 
     // Modals
     showCreateModal,

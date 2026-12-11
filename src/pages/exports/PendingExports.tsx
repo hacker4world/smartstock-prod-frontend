@@ -25,6 +25,7 @@ import {
   Eye,
   ChevronLeft,
   ChevronRight,
+  RefreshCw,
 } from "lucide-react";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { CreateExportModal } from "@/components/modals/exports/CreateExportModal";
@@ -54,10 +55,14 @@ export function PendingExports() {
     handleSearchSubmit,
     selectedExport,
     setSelectedExport,
+    deleteError,
+    handleOpenDeleteModal,
     showDeleteModal,
     setShowDeleteModal,
     handleConfirmDeleteExport,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshExports,
     deletingId,
     showCreateModal,
     setShowCreateModal,
@@ -67,7 +72,7 @@ export function PendingExports() {
     setSelectedExportForDetails,
     showFilterModal,
     setShowFilterModal,
-    clearFilters,
+    handleClearFilters,
   } = usePendingExports();
 
   const hasExports = exports.length > 0;
@@ -104,6 +109,15 @@ export function PendingExports() {
           />
         </div>
         <div className="flex gap-2">
+          <Button
+            variant="outline"
+            className="gap-2 border-border h-10 shadow-sm"
+            onClick={handleRefreshExports}
+            disabled={isLoading}
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
           <Button
             variant="outline"
             className="gap-2 border-border h-10 shadow-sm"
@@ -148,7 +162,10 @@ export function PendingExports() {
             variant="ghost"
             size="sm"
             className="h-8 text-xs"
-            onClick={() => clearFilters()}
+            onClick={() => {
+              setSearchInput("");
+              handleClearFilters();
+            }}
           >
             Réinitialiser
           </Button>
@@ -206,7 +223,7 @@ export function PendingExports() {
             </tr>
           </thead>
           <tbody className="[&_tr:last-child]:border-0">
-            {isLoading ? (
+            {isLoading && exports.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-6 py-12 text-center">
                   <div className="flex flex-col items-center gap-3">
@@ -297,8 +314,7 @@ export function PendingExports() {
                           disabled={deletingId === exp.id || isLoading}
                           className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                           onClick={() => {
-                            setSelectedExport(exp);
-                            setShowDeleteModal(true);
+                            handleOpenDeleteModal(exp);
                           }}
                         >
                           <span className="sr-only">Supprimer</span>
@@ -329,15 +345,9 @@ export function PendingExports() {
             <Button
               variant="outline"
               size="sm"
-              disabled={page <= 1}
+              disabled={page <= 1 || isLoading}
               className="gap-1"
-              onClick={() => {
-                // The store's fetchExports(true) resets to page 1,
-                // for "previous" we need a different approach.
-                // Since pagination is append-only in the current pattern,
-                // going "previous" isn't supported by the store directly.
-                // We reset and re-fetch page 1 for simplicity.
-              }}
+              onClick={handleLoadPreviousPage}
             >
               <ChevronLeft className="h-4 w-4" />
               Précédent
@@ -345,7 +355,7 @@ export function PendingExports() {
             <Button
               variant="outline"
               size="sm"
-              disabled={lastPage}
+              disabled={lastPage || isLoading}
               className="gap-1"
               onClick={handleLoadNextPage}
             >
@@ -359,10 +369,12 @@ export function PendingExports() {
       <ConfirmDeleteModal
         title="Supprimer la sortie"
         description="Voulez-vous vraiment supprimer cette sortie en attente ? Cette action est irréversible."
-        onOpenChange={setShowDeleteModal}
-        onConfirm={() => {
-          handleConfirmDeleteExport();
+        error={deleteError}
+        onOpenChange={(open) => {
+          setShowDeleteModal(open);
+          if (!open) setSelectedExport(undefined);
         }}
+        onConfirm={handleConfirmDeleteExport}
         open={showDeleteModal}
       />
 

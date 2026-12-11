@@ -3,7 +3,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
 import { getAllWarehouses } from "@/services/warehouse.service";
-import { useWarehouseStore } from "@/store/warehouseStore";
 import { useRemoteSiteOptions } from "@/hooks/sites/useRemoteSiteOptions";
 import { useRemoteProductOptions } from "@/hooks/articles/useRemoteProductOptions";
 import type { Product } from "@/models/Product.model";
@@ -243,15 +242,8 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
     }
   }, [selectedExportType, form, isInternalType, isExternalType]);
 
-  // ── Load warehouses on mount (not paginated) ────────────
+  // ── Load warehouses on mount (not paginated, always fresh) ──
   useEffect(() => {
-    const store = useWarehouseStore.getState();
-    if (store.warehouses.length > 0) {
-      setWarehouseOptions(
-        store.warehouses.map((w) => ({ value: w.id, label: w.name })),
-      );
-      return;
-    }
     loadWarehousesFromApi();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -493,8 +485,6 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
       reset();
       onSuccess();
     } catch (err: unknown) {
-      console.log(err);
-
       if (axios.isAxiosError(err)) {
         if (err.response) {
           const apiMessage = (err.response.data as { message?: string })

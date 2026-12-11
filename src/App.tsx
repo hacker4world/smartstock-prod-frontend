@@ -7,7 +7,6 @@ import { ThemeProvider } from "next-themes";
 import { VerifiedAccounts } from "./pages/accounts/VerifiedAccounts";
 import { PendingAccounts } from "./pages/accounts/PendingAccounts";
 import { Products } from "./pages/Articles";
-import { Index } from "./pages/Index";
 import { Suppliers } from "./pages/Suppliers";
 import { Manufacturers } from "./pages/Manufacturers";
 import { Warehouses } from "./pages/config/Warehouses";
@@ -48,6 +47,7 @@ import { FamilyDetails } from "./pages/classement/FamilyDetails";
 import { SubfamilyDetails } from "./pages/classement/SubfamilyDetails";
 import { CategoryDetails } from "./pages/classement/CategoryDetails";
 import { AuthGuard } from "./components/guards/AuthGuard";
+import { HomeRedirect } from "./components/guards/HomeRedirect";
 import { PermissionName } from "./models/permissions.enum";
 
 const queryClient = new QueryClient();
@@ -64,12 +64,12 @@ const App = () => (
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
 
-            {/* ── Dashboard (auth only, no specific permission) ── */}
+            {/* ── Root: redirect to the first accessible page ── */}
             <Route
               path="/"
               element={
                 <AuthGuard>
-                  <Index />
+                  <HomeRedirect />
                 </AuthGuard>
               }
             />

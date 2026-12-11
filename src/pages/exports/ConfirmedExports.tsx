@@ -22,6 +22,7 @@ import {
   Eye,
   ChevronLeft,
   ChevronRight,
+  RefreshCw,
 } from "lucide-react";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { Badge } from "@/components/ui/badge";
@@ -43,10 +44,14 @@ export function ConfirmedExports() {
     handleSearchSubmit,
     selectedExport,
     setSelectedExport,
+    deleteError,
+    handleOpenDeleteModal,
     showDeleteModal,
     setShowDeleteModal,
     handleConfirmDeleteExport,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshExports,
     deletingId,
     showDetailsModal,
     setShowDetailsModal,
@@ -54,7 +59,7 @@ export function ConfirmedExports() {
     setSelectedExportForDetails,
     showFilterModal,
     setShowFilterModal,
-    clearFilters,
+    handleClearFilters,
   } = useConfirmedExports();
 
   const totalPages = Math.ceil(total / pageSize);
@@ -95,6 +100,15 @@ export function ConfirmedExports() {
           <Button
             variant="outline"
             className="gap-2 border-border h-10 shadow-sm"
+            onClick={handleRefreshExports}
+            disabled={isLoading}
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
+          <Button
+            variant="outline"
+            className="gap-2 border-border h-10 shadow-sm"
             onClick={() => setShowFilterModal(true)}
           >
             <Filter className="h-4 w-4" />
@@ -127,7 +141,10 @@ export function ConfirmedExports() {
             variant="ghost"
             size="sm"
             className="h-8 text-xs"
-            onClick={() => clearFilters()}
+            onClick={() => {
+              setSearchInput("");
+              handleClearFilters();
+            }}
           >
             Réinitialiser
           </Button>
@@ -273,8 +290,7 @@ export function ConfirmedExports() {
                         disabled={deletingId === exp.id || isLoading}
                         className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                         onClick={() => {
-                          setSelectedExport(exp);
-                          setShowDeleteModal(true);
+                          handleOpenDeleteModal(exp);
                         }}
                       >
                         <span className="sr-only">Supprimer</span>
@@ -306,9 +322,7 @@ export function ConfirmedExports() {
               size="sm"
               disabled={page <= 1 || isLoading}
               className="gap-1"
-              onClick={() => {
-                // Reset to page 1 for simplicity (append-only pattern)
-              }}
+              onClick={handleLoadPreviousPage}
             >
               <ChevronLeft className="h-4 w-4" />
               Précédent
@@ -331,10 +345,12 @@ export function ConfirmedExports() {
       <ConfirmDeleteModal
         title="Supprimer la sortie"
         description="Voulez-vous vraiment supprimer cette sortie confirmée ? Cette action est irréversible."
-        onOpenChange={setShowDeleteModal}
-        onConfirm={() => {
-          handleConfirmDeleteExport();
+        error={deleteError}
+        onOpenChange={(open) => {
+          setShowDeleteModal(open);
+          if (!open) setSelectedExport(undefined);
         }}
+        onConfirm={handleConfirmDeleteExport}
         open={showDeleteModal}
       />
 

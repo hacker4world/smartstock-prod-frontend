@@ -84,7 +84,7 @@ export const Login = () => {
           </div>
           <CardTitle className="text-2xl font-bold">Connexion</CardTitle>
           <CardDescription>
-            Connectez-vous à votre tableau de bord SmartStock
+            Connectez-vous à votre espace SmartStock
           </CardDescription>
         </CardHeader>
 

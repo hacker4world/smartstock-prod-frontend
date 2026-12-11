@@ -5,7 +5,7 @@ import { StatusBanner } from "@/components/reusables/status-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RequestDetailsModal } from "@/components/modals/requests/RequestDetailsModal";
-import { FilterPendingRequestsModal } from "@/components/modals/requests/FilterPendingRequestsModal"; // reuse filter modal with confirmed store
+import { FilterConfirmedRequestsModal } from "@/components/modals/requests/FilterConfirmedRequestsModal";
 import { TurnIntoExportModal } from "@/components/modals/requests/TurnIntoExport";
 import { useConfirmedRequests } from "@/hooks/confirmed-requests/useConfirmedRequests";
 import { ProductRequestEntity } from "@/models/request.model";
@@ -21,6 +21,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Truck,
+  RefreshCw,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -50,8 +51,10 @@ export function ConfirmedRequests() {
     handleConvertSubmit,
     showFilterModal,
     setShowFilterModal,
-    clearAllFilters,
+    handleClearFilters,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshRequests,
   } = useConfirmedRequests();
 
   const hasRequests = requests.length > 0;
@@ -90,6 +93,15 @@ export function ConfirmedRequests() {
           <Button
             variant="outline"
             className="gap-2 border-border h-10 shadow-sm"
+            onClick={handleRefreshRequests}
+            disabled={isLoading}
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
+          <Button
+            variant="outline"
+            className="gap-2 border-border h-10 shadow-sm"
             onClick={() => setShowFilterModal(true)}
           >
             <Filter className="h-4 w-4" />
@@ -99,7 +111,14 @@ export function ConfirmedRequests() {
       </div>
 
       {error && (
-        <StatusBanner variant="danger" title="Erreur" description={error} />
+        <div className="mb-6">
+          <StatusBanner
+            variant="danger"
+            title="Erreur"
+            description={error}
+            className="mb-4 relative"
+          />
+        </div>
       )}
 
       {isFiltered && (
@@ -112,7 +131,10 @@ export function ConfirmedRequests() {
             variant="ghost"
             size="sm"
             className="h-8 text-xs"
-            onClick={clearAllFilters}
+            onClick={() => {
+              setSearchInput("");
+              handleClearFilters();
+            }}
           >
             Réinitialiser
           </Button>
@@ -162,7 +184,7 @@ export function ConfirmedRequests() {
             </tr>
           </thead>
           <tbody className="[&_tr:last-child]:border-0">
-            {isLoading ? (
+            {isLoading && requests.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-6 py-12 text-center">
                   <Loader2 className="h-8 w-8 animate-spin text-muted-foreground mx-auto mb-3" />
@@ -238,8 +260,9 @@ export function ConfirmedRequests() {
             <Button
               variant="outline"
               size="sm"
-              disabled={page <= 1}
+              disabled={page <= 1 || isLoading}
               className="gap-1"
+              onClick={handleLoadPreviousPage}
             >
               <ChevronLeft className="h-4 w-4" />
               Précédent
@@ -247,7 +270,7 @@ export function ConfirmedRequests() {
             <Button
               variant="outline"
               size="sm"
-              disabled={lastPage}
+              disabled={lastPage || isLoading}
               className="gap-1"
               onClick={handleLoadNextPage}
             >
@@ -286,12 +309,9 @@ export function ConfirmedRequests() {
       )}
 
       {/* Filter Modal */}
-      <FilterPendingRequestsModal
+      <FilterConfirmedRequestsModal
         open={showFilterModal}
         onOpenChange={setShowFilterModal}
-        // Here we need to use a filter hook that works with confirmed store.
-        // We'll create a separate filter hook for confirmed requests.
-        // For now, we can pass a store reference or create a new component.
       />
     </DashboardLayout>
   );

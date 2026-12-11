@@ -3,6 +3,19 @@ import { toast } from "sonner";
 import { ReturnEntity } from "@/models/return.model";
 import { usePendingReturnStore } from "@/store/pendingReturnsStore";
 import { removeReturn } from "@/services/return.service";
+import { isAxiosError } from "axios";
+
+function extractDeleteErrorMessage(err: unknown): string {
+  if (isAxiosError(err)) {
+    if (err.response?.data?.message) {
+      return err.response.data.message;
+    }
+    if (!err.response) {
+      return "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.";
+    }
+  }
+  return "Erreur lors de la suppression du retour";
+}
 
 export function usePendingReturns() {
   const store = usePendingReturnStore();
@@ -13,6 +26,7 @@ export function usePendingReturns() {
   >();
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Details modal
   const [showDetailsModal, setShowDetailsModal] = useState(false);
@@ -35,8 +49,10 @@ export function usePendingReturns() {
     }
   };
 
-  const handleConfirmDelete = async () => {
-    if (!selectedReturn) return;
+  const handleConfirmDelete = async (): Promise<boolean> => {
+    if (!selectedReturn) return true;
+
+    setDeleteError(null);
     setDeletingId(selectedReturn.id);
     try {
       await removeReturn(selectedReturn.id);
@@ -44,17 +60,42 @@ export function usePendingReturns() {
       toast.success("Retour supprimé avec succès");
       setShowDeleteModal(false);
       setSelectedReturn(undefined);
+      return true;
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Erreur de suppression";
+      const message = extractDeleteErrorMessage(err);
+      setDeleteError(message);
       toast.error(message);
+      return false;
     } finally {
       setDeletingId(null);
     }
   };
 
+  const handleOpenDeleteModal = (returnItem: ReturnEntity) => {
+    setSelectedReturn(returnItem);
+    setDeleteError(null);
+    setShowDeleteModal(true);
+  };
+
   const handleLoadNextPage = () => {
     if (!store.lastPage && !store.isLoading) store.loadNextPage();
+  };
+
+  const handleLoadPreviousPage = () => {
+    if (store.page > 1 && !store.isLoading) store.loadPreviousPage();
+  };
+
+  // Refresh the list (page 1, keeping active search/filters)
+  const handleRefreshReturns = () => {
+    if (!store.isLoading) {
+      store.fetchReturns(true);
+    }
+  };
+
+  // Clear filters without surfacing an unhandled rejection. The store still
+  // records the error so the page banner can display it.
+  const handleClearFilters = () => {
+    void store.clearFilters().catch(() => {});
   };
 
   return {
@@ -71,15 +112,20 @@ export function usePendingReturns() {
     handleSearchSubmit,
     selectedReturn,
     setSelectedReturn,
+    deleteError,
+    handleOpenDeleteModal,
     showDeleteModal,
     setShowDeleteModal,
     deletingId,
     handleConfirmDelete,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshReturns,
     showDetailsModal,
     setShowDetailsModal,
     selectedReturnForDetails,
     setSelectedReturnForDetails,
-    clearAllFilters: () => {}, // will be implemented later
+    clearFilters: store.clearFilters,
+    handleClearFilters,
   };
 }

@@ -31,8 +31,21 @@ export function useConfirmedReturns() {
     if (!store.lastPage && !store.isLoading) store.loadNextPage();
   };
 
-  const clearAllFilters = () => {
-    useConfirmedReturnStore.getState().clearFilters();
+  const handleLoadPreviousPage = () => {
+    if (store.page > 1 && !store.isLoading) store.loadPreviousPage();
+  };
+
+  // Refresh the list (page 1, keeping active search/filters)
+  const handleRefreshReturns = () => {
+    if (!store.isLoading) {
+      store.fetchReturns(true);
+    }
+  };
+
+  // Clear filters without surfacing an unhandled rejection. The store still
+  // records the error so the page banner can display it.
+  const handleClearFilters = () => {
+    void useConfirmedReturnStore.getState().clearFilters().catch(() => {});
   };
 
   return {
@@ -48,12 +61,15 @@ export function useConfirmedReturns() {
     setSearchInput,
     handleSearchSubmit,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshReturns,
     showDetailsModal,
     setShowDetailsModal,
     selectedReturn,
     setSelectedReturn,
     showFilterModal,
     setShowFilterModal,
-    clearAllFilters,
+    clearFilters: store.clearFilters,
+    handleClearFilters,
   };
 }

@@ -1,4 +1,4 @@
-// src/components/modals/returns/FilterPendingReturnsModal.tsx
+// src/components/modals/returns/FilterConfirmedReturnsModal.tsx
 import {
   Dialog,
   DialogContent,
@@ -81,20 +81,32 @@ export function FilterConfirmedReturnsModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Filter className="h-5 w-5" />
-            Filtrer les retours en attente
+            Filtrer les retours confirmés
           </DialogTitle>
           <DialogDescription>
             Utilisez les filtres ci-dessous pour affiner votre recherche de
-            retours en attente.
+            retours confirmés.
           </DialogDescription>
         </DialogHeader>
 
         {error && (
-          <StatusBanner
-            variant="danger"
-            title="Erreur d'application des filtres"
-            description={error}
-          />
+          <div className="relative">
+            <StatusBanner
+              variant="danger"
+              title="Erreur d'application des filtres"
+              description={error}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Fermer le message d'erreur"
+              onClick={clearError}
+              className="absolute right-2 top-2 h-7 w-7 text-destructive hover:bg-destructive/10"
+            >
+              ×
+            </Button>
+          </div>
         )}
 
         <div className="space-y-4">

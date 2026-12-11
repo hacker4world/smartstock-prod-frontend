@@ -28,6 +28,7 @@ interface ConfirmedExportState {
   // Actions
   fetchExports: (reset?: boolean) => Promise<void>;
   loadNextPage: () => Promise<void>;
+  loadPreviousPage: () => Promise<void>;
   setSearchQuery: (query: string) => void;
   searchExports: () => Promise<void>;
   clearSearch: () => Promise<void>;
@@ -152,6 +153,14 @@ export const useConfirmedExportStore = create<ConfirmedExportState>()(
       if (state.lastPage || state.isLoading) return;
 
       set({ page: state.page + 1 });
+      await get().fetchExports(false);
+    },
+
+    loadPreviousPage: async () => {
+      const state = get();
+      if (state.page <= 1 || state.isLoading) return;
+
+      set({ page: state.page - 1 });
       await get().fetchExports(false);
     },
 
@@ -293,6 +302,9 @@ export const useConfirmedExportStore = create<ConfirmedExportState>()(
           "Erreur lors de l'application des filtres",
         );
         set({ error: message, isLoading: false });
+        // Re-throw so the filter modal can show an inline error and stay open
+        // instead of reporting a false success.
+        throw err;
       }
     },
 
@@ -332,6 +344,8 @@ export const useConfirmedExportStore = create<ConfirmedExportState>()(
           "Erreur lors du chargement des sorties",
         );
         set({ error: message, isLoading: false });
+        // Re-throw so callers can react to the failure (inline error/retry).
+        throw err;
       }
     },
   }),

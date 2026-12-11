@@ -7,14 +7,20 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Loader2 } from "lucide-react";
+import { useState } from "react";
 
 interface ConfirmDeleteModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onConfirm: () => void;
+  /**
+   * Called when the user confirms. Return `false` (or throw) to signal that the
+   * action failed: the dialog stays open and `error` can be displayed.
+   */
+  onConfirm: () => boolean | void | Promise<boolean | void>;
   title?: string;
   description?: string;
+  error?: string | null;
 }
 
 export function ConfirmDeleteModal({
@@ -23,14 +29,31 @@ export function ConfirmDeleteModal({
   onConfirm,
   title = "Confirmer la suppression",
   description = "Êtes-vous sûr de vouloir supprimer cet élément ? Cette action est irréversible.",
+  error = null,
 }: ConfirmDeleteModalProps) {
-  const handleConfirm = () => {
-    onConfirm();
-    onOpenChange(false);
+  const [isPending, setIsPending] = useState(false);
+
+  const handleConfirm = async () => {
+    setIsPending(true);
+    try {
+      const result = await onConfirm();
+      if (result === false) return;
+      onOpenChange(false);
+    } catch {
+      // The caller is responsible for surfacing the error message.
+    } finally {
+      setIsPending(false);
+    }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (isPending) return;
+        onOpenChange(next);
+      }}
+    >
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader className="text-center sm:text-center flex flex-col items-center">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
@@ -42,10 +65,17 @@ export function ConfirmDeleteModal({
           </DialogDescription>
         </DialogHeader>
 
+        {error && (
+          <p className="text-sm text-destructive text-center leading-relaxed">
+            {error}
+          </p>
+        )}
+
         <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-center gap-2 mt-2">
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}
+            disabled={isPending}
             className="w-full sm:w-auto"
           >
             Annuler
@@ -53,8 +83,10 @@ export function ConfirmDeleteModal({
           <Button
             variant="destructive"
             onClick={handleConfirm}
-            className="w-full sm:w-auto"
+            disabled={isPending}
+            className="w-full sm:w-auto gap-2"
           >
+            {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
             Supprimer
           </Button>
         </DialogFooter>

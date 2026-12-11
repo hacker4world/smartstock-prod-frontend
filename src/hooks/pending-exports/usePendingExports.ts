@@ -3,6 +3,19 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { usePendingExportStore } from "@/store/pendingExportsStore";
 import { removeExport } from "@/services/export.service";
+import { isAxiosError } from "axios";
+
+function extractDeleteErrorMessage(err: unknown): string {
+  if (isAxiosError(err)) {
+    if (err.response?.data?.message) {
+      return err.response.data.message;
+    }
+    if (!err.response) {
+      return "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.";
+    }
+  }
+  return "Erreur lors de la suppression de la sortie";
+}
 
 export function usePendingExports() {
   const [selectedExport, setSelectedExport] = useState<
@@ -11,6 +24,7 @@ export function usePendingExports() {
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
 
@@ -34,6 +48,7 @@ export function usePendingExports() {
     error,
     fetchExports,
     loadNextPage,
+    loadPreviousPage,
     setSearchQuery,
     searchExports,
     clearSearch,
@@ -65,9 +80,10 @@ export function usePendingExports() {
   };
 
   // Handle delete
-  const handleConfirmDeleteExport = async () => {
-    if (!selectedExport) return;
+  const handleConfirmDeleteExport = async (): Promise<boolean> => {
+    if (!selectedExport) return true;
 
+    setDeleteError(null);
     setDeletingId(selectedExport.id);
     try {
       await removeExport(selectedExport.id);
@@ -75,15 +91,21 @@ export function usePendingExports() {
       toast.success("Sortie supprimée avec succès");
       setShowDeleteModal(false);
       setSelectedExport(undefined);
+      return true;
     } catch (err: unknown) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Erreur lors de la suppression de la sortie";
+      const message = extractDeleteErrorMessage(err);
+      setDeleteError(message);
       toast.error(message);
+      return false;
     } finally {
       setDeletingId(null);
     }
+  };
+
+  const handleOpenDeleteModal = (exportItem: ExportEntity) => {
+    setSelectedExport(exportItem);
+    setDeleteError(null);
+    setShowDeleteModal(true);
   };
 
   // Handle next page
@@ -91,6 +113,26 @@ export function usePendingExports() {
     if (!lastPage && !isLoading) {
       loadNextPage();
     }
+  };
+
+  // Handle previous page
+  const handleLoadPreviousPage = () => {
+    if (page > 1 && !isLoading) {
+      loadPreviousPage();
+    }
+  };
+
+  // Refresh the list (page 1, keeping active search/filters)
+  const handleRefreshExports = () => {
+    if (!isLoading) {
+      fetchExports(true);
+    }
+  };
+
+  // Clear filters without surfacing an unhandled rejection. The store still
+  // records the error so the page banner can display it.
+  const handleClearFilters = () => {
+    void clearFilters().catch(() => {});
   };
 
   return {
@@ -113,6 +155,8 @@ export function usePendingExports() {
     // Selected
     selectedExport,
     setSelectedExport,
+    deleteError,
+    handleOpenDeleteModal,
 
     // Modals
     showDeleteModal,
@@ -121,6 +165,8 @@ export function usePendingExports() {
     // Actions
     handleConfirmDeleteExport,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshExports,
     deletingId,
     showCreateModal,
     setShowCreateModal,
@@ -133,5 +179,6 @@ export function usePendingExports() {
     showFilterModal,
     setShowFilterModal,
     clearFilters,
+    handleClearFilters,
   };
 }

@@ -21,10 +21,7 @@ export function useVerifiedAccounts() {
     isFiltered,
     isLoading,
     error,
-    stats,
-    statsLoading,
     fetchAccounts,
-    fetchStats,
     loadNextPage,
     setSearchQuery,
     searchAccounts,
@@ -36,13 +33,10 @@ export function useVerifiedAccounts() {
   // Search input local state (only for visual display in the input field)
   const [searchInput, setSearchInput] = useState("");
 
-  // Load first page and stats on mount if empty
+  // Load first page on mount if empty
   useEffect(() => {
     if (accounts.length === 0 && !isLoading) {
       fetchAccounts(true);
-    }
-    if (!stats && !statsLoading) {
-      fetchStats();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -97,10 +91,6 @@ export function useVerifiedAccounts() {
     isLoading,
     error,
     isFiltered,
-
-    // Stats
-    stats,
-    statsLoading,
 
     // Search
     searchInput,

@@ -57,8 +57,18 @@ export function FilterSuppliersModal({
 
         {/* Error banner */}
         {error && (
-          <div className="mb-2">
+          <div className="relative">
             <StatusBanner variant="danger" title="Erreur" description={error} />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Fermer le message d'erreur"
+              onClick={clearError}
+              className="absolute right-2 top-2 h-7 w-7 text-destructive hover:bg-destructive/10"
+            >
+              ×
+            </Button>
           </div>
         )}
 

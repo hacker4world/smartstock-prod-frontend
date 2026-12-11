@@ -1,4 +1,3 @@
-import { StatCard } from "@/components/dashboard/StatCard";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { FilterVerifiedAccountsModal } from "@/components/modals/verified-accounts/FilterVerifiedAccountsModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
@@ -19,7 +18,6 @@ import {
   HardHat,
   Loader2,
   Search,
-  ShieldCheck,
   Trash2,
   User,
   UserRoundPen,
@@ -51,8 +49,6 @@ export const VerifiedAccounts = () => {
     setFilterModal,
     handleConfirmDeleteAccount,
     handleLoadNextPage,
-    stats,
-    statsLoading,
   } = useVerifiedAccounts();
 
   const navigate = useNavigate();
@@ -75,31 +71,6 @@ export const VerifiedAccounts = () => {
             Gérez les comptes utilisant l'application
           </p>
         </div>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
-        {statsLoading ? (
-          <div className="col-span-full flex items-center justify-center py-4">
-            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-            <span className="ml-2 text-sm text-muted-foreground">
-              Chargement des statistiques...
-            </span>
-          </div>
-        ) : stats && Object.keys(stats.roles).length > 0 ? (
-          Object.entries(stats.roles).map(([roleName, count]) => (
-            <StatCard
-              key={roleName}
-              title={roleName}
-              value={String(count)}
-              icon={ShieldCheck}
-              delay={0}
-            />
-          ))
-        ) : !statsLoading ? (
-          <div className="col-span-full text-center py-4 text-sm text-muted-foreground">
-            Aucune statistique disponible
-          </div>
-        ) : null}
       </div>
 
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center justify-between">

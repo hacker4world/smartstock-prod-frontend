@@ -1,8 +1,6 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState, useEffect } from "react";
-import { useUnitStore } from "@/store/unitStore";
-import { useWarehouseStore } from "@/store/warehouseStore";
 import { getAllUnits } from "@/services/unit.service";
 import { getAllWarehouses } from "@/services/warehouse.service";
 import { productClient } from "@/services/product.service";
@@ -100,30 +98,14 @@ export function useCreateProduct(
     },
   });
 
-  // ── Load units on mount ─────────────────────────────────
+  // ── Load units on mount (always fresh from the API) ─────
   useEffect(() => {
-    const store = useUnitStore.getState();
-
-    if (store.units.length > 0) {
-      setUnitOptions(store.units.map((u) => ({ value: u.id, label: u.name })));
-      return;
-    }
-
     loadUnitsFromApi();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ── Load warehouses on mount ────────────────────────────
+  // ── Load warehouses on mount (always fresh from the API)
   useEffect(() => {
-    const store = useWarehouseStore.getState();
-
-    if (store.warehouses.length > 0) {
-      setWarehouseOptions(
-        store.warehouses.map((w) => ({ value: w.id, label: w.name })),
-      );
-      return;
-    }
-
     loadWarehousesFromApi();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -209,6 +191,9 @@ export function useCreateProduct(
       useProductOptionsStore
         .getState()
         .addProductOption({ id: createdProduct.id, name: createdProduct.name });
+
+      // Keep the dashboard counters in sync with the new product.
+      void useProductStore.getState().fetchStats();
 
       toast("Produit ajouté avec succès");
       form.reset();

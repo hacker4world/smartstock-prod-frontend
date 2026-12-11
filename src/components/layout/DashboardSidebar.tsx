@@ -13,7 +13,6 @@ import {
   Filter,
   HardHat,
   Layers,
-  LayoutDashboard,
   ListChecks,
   ListRestart,
   Lock,
@@ -47,12 +46,6 @@ type NavItem = {
 
 // ── Navigation configuration ──
 const navigationItems: NavItem[] = [
-  {
-    title: "Tableau de bord",
-    url: "/",
-    icon: LayoutDashboard,
-    permission: null,
-  },
   {
     title: "Comptes",
     url: "/account-management",

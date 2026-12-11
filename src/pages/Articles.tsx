@@ -42,6 +42,8 @@ export const Products = () => {
     pageSize,
     lastPage,
     stats,
+    statsLoading,
+    statsError,
     isLoading,
     error,
     isFiltered,
@@ -50,6 +52,7 @@ export const Products = () => {
     clearSearch,
     selectedArticle,
     setSelectedArticle,
+    deleteError,
     showCreateModal,
     setShowCreateModal,
     showDeleteModal,
@@ -57,9 +60,11 @@ export const Products = () => {
     filterModal,
     setFilterModal,
     handleConfirmDeleteArticle,
+    handleOpenDeleteModal,
     handleLoadNextPage,
     handleLoadPreviousPage,
     handleRefreshArticles,
+    handleRetryStats,
     handleClearError,
     handleSearchSubmit,
   } = useArticles();
@@ -92,20 +97,46 @@ export const Products = () => {
           value={totalProducts.toString()}
           icon={Package}
           delay={0}
+          loading={statsLoading}
         />
         <StatCard
           title="Produits à quantité limitée"
           value={limitedStockCount.toString()}
           icon={PackageMinus}
           delay={0}
+          loading={statsLoading}
         />
         <StatCard
           title="Produits épuisés"
           value={outOfStockCount.toString()}
           icon={PackageX}
           delay={0}
+          loading={statsLoading}
         />
       </div>
+
+      {/* Stats error banner */}
+      {statsError && (
+        <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <StatusBanner
+            variant="warning"
+            title="Erreur de chargement des statistiques"
+            description={statsError}
+            className="flex-1"
+          />
+          <Button
+            variant="outline"
+            onClick={handleRetryStats}
+            disabled={statsLoading}
+            className="gap-2 shrink-0"
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${statsLoading ? "animate-spin" : ""}`}
+            />
+            Réessayer
+          </Button>
+        </div>
+      )}
 
       {/* Search & Actions Bar */}
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center justify-between">
@@ -367,8 +398,7 @@ export const Products = () => {
                       {canDeleteProduct && (
                         <Button
                           onClick={() => {
-                            setSelectedArticle(article);
-                            setShowDeleteModal(true);
+                            handleOpenDeleteModal(article);
                           }}
                           variant="ghost"
                           size="sm"
@@ -435,10 +465,12 @@ export const Products = () => {
       <ConfirmDeleteModal
         title="Supprimer le produit"
         description="Voulez-vous vraiment supprimer ce produit ? Cette action est irréversible."
-        onOpenChange={setShowDeleteModal}
-        onConfirm={() => {
-          handleConfirmDeleteArticle();
+        error={deleteError}
+        onOpenChange={(open) => {
+          setShowDeleteModal(open);
+          if (!open) setSelectedArticle(undefined);
         }}
+        onConfirm={handleConfirmDeleteArticle}
         open={showDeleteModal}
       />
     </DashboardLayout>

@@ -7,7 +7,6 @@ import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { ReturnDetailsModal } from "@/components/modals/returns/ReturnDetailsModal";
 import { FilterPendingReturnsModal } from "@/components/modals/returns/FilterPendingReturnsModal";
 import { usePendingReturns } from "@/hooks/pending-returns/usePendingReturns";
-import { usePendingReturnStore } from "@/store/pendingReturnsStore";
 import {
   Calendar,
   Filter,
@@ -20,6 +19,7 @@ import {
   Eye,
   ChevronLeft,
   ChevronRight,
+  RefreshCw,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -38,24 +38,25 @@ export function PendingReturns() {
     handleSearchSubmit,
     selectedReturn,
     setSelectedReturn,
+    deleteError,
+    handleOpenDeleteModal,
     showDeleteModal,
     setShowDeleteModal,
     deletingId,
     handleConfirmDelete,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshReturns,
     showDetailsModal,
     setShowDetailsModal,
     selectedReturnForDetails,
     setSelectedReturnForDetails,
+    handleClearFilters,
   } = usePendingReturns();
 
   const [showFilterModal, setShowFilterModal] = useState(false);
 
   const hasReturns = returns.length > 0;
-
-  const handleClearAllFilters = () => {
-    usePendingReturnStore.getState().clearFilters();
-  };
 
   const navigate = useNavigate();
 
@@ -90,6 +91,15 @@ export function PendingReturns() {
           <Button
             variant="outline"
             className="gap-2 border-border h-10 shadow-sm"
+            onClick={handleRefreshReturns}
+            disabled={isLoading}
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
+          <Button
+            variant="outline"
+            className="gap-2 border-border h-10 shadow-sm"
             onClick={() => setShowFilterModal(true)}
           >
             <Filter className="h-4 w-4" />
@@ -116,7 +126,10 @@ export function PendingReturns() {
             variant="ghost"
             size="sm"
             className="h-8 text-xs"
-            onClick={handleClearAllFilters}
+            onClick={() => {
+              setSearchInput("");
+              handleClearFilters();
+            }}
           >
             Réinitialiser
           </Button>
@@ -166,7 +179,7 @@ export function PendingReturns() {
             </tr>
           </thead>
           <tbody className="[&_tr:last-child]:border-0">
-            {isLoading ? (
+            {isLoading && returns.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-6 py-12 text-center">
                   <Loader2 className="h-8 w-8 animate-spin mx-auto mb-3" />
@@ -230,8 +243,7 @@ export function PendingReturns() {
                         disabled={deletingId === ret.id || isLoading}
                         className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                         onClick={() => {
-                          setSelectedReturn(ret);
-                          setShowDeleteModal(true);
+                          handleOpenDeleteModal(ret);
                         }}
                       >
                         <span className="sr-only">Supprimer</span>
@@ -261,8 +273,9 @@ export function PendingReturns() {
             <Button
               variant="outline"
               size="sm"
-              disabled={page <= 1}
+              disabled={page <= 1 || isLoading}
               className="gap-1"
+              onClick={handleLoadPreviousPage}
             >
               <ChevronLeft className="h-4 w-4" />
               Précédent
@@ -270,7 +283,7 @@ export function PendingReturns() {
             <Button
               variant="outline"
               size="sm"
-              disabled={lastPage}
+              disabled={lastPage || isLoading}
               className="gap-1"
               onClick={handleLoadNextPage}
             >
@@ -285,7 +298,11 @@ export function PendingReturns() {
       <ConfirmDeleteModal
         title="Supprimer le retour"
         description="Voulez-vous vraiment supprimer ce retour ? Cette action est irréversible."
-        onOpenChange={setShowDeleteModal}
+        error={deleteError}
+        onOpenChange={(open) => {
+          setShowDeleteModal(open);
+          if (!open) setSelectedReturn(undefined);
+        }}
         onConfirm={handleConfirmDelete}
         open={showDeleteModal}
       />

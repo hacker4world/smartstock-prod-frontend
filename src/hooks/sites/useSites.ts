@@ -3,13 +3,26 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useConstructionSiteStore } from "@/store/constructionSiteStore";
 import { deleteConstructionSite } from "@/services/construction-site.service";
-import axios from "axios";
+import { isAxiosError } from "axios";
+
+function extractDeleteErrorMessage(err: unknown): string {
+  if (isAxiosError(err)) {
+    if (err.response?.data?.message) {
+      return err.response.data.message;
+    }
+    if (!err.response) {
+      return "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.";
+    }
+  }
+  return "Erreur lors de la suppression du chantier";
+}
 
 export function useSites() {
   const [selectedSite, setSelectedSite] = useState<SiteModel>();
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [filterModal, setFilterModal] = useState(false);
 
   // Zustand store
@@ -57,30 +70,29 @@ export function useSites() {
   };
 
   // Handle delete
-  const handleConfirmDeleteSite = async () => {
-    if (!selectedSite) return;
+  const handleConfirmDeleteSite = async (): Promise<boolean> => {
+    if (!selectedSite) return true;
 
+    setDeleteError(null);
     try {
       await deleteConstructionSite(selectedSite.id);
       removeSite(selectedSite.id);
-      toast("Chantier supprimé avec succès");
+      toast.success("Chantier supprimé avec succès");
       setShowDeleteModal(false);
       setSelectedSite(undefined);
+      return true;
     } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (err.response?.data?.message) {
-          toast(err.response.data.message);
-        } else if (!err.response) {
-          toast(
-            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
-          );
-        } else {
-          toast("Erreur lors de la suppression du chantier");
-        }
-      } else {
-        toast("Erreur lors de la suppression du chantier");
-      }
+      const message = extractDeleteErrorMessage(err);
+      setDeleteError(message);
+      toast.error(message);
+      return false;
     }
+  };
+
+  const handleOpenDeleteModal = (site: SiteModel) => {
+    setSelectedSite(site);
+    setDeleteError(null);
+    setShowDeleteModal(true);
   };
 
   // Handle next page
@@ -130,6 +142,8 @@ export function useSites() {
     // Selected
     selectedSite,
     setSelectedSite,
+    deleteError,
+    handleOpenDeleteModal,
 
     // Modals
     showCreateModal,

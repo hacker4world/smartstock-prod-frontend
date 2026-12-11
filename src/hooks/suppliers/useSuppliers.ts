@@ -3,12 +3,26 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useSupplierStore } from "@/store/supplierStore";
 import { deleteSupplier } from "@/services/supplier.service";
+import { isAxiosError } from "axios";
+
+function extractDeleteErrorMessage(err: unknown): string {
+  if (isAxiosError(err)) {
+    if (err.response?.data?.message) {
+      return err.response.data.message;
+    }
+    if (!err.response) {
+      return "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.";
+    }
+  }
+  return "Erreur lors de la suppression du fournisseur";
+}
 
 export function useSuppliers() {
   const [selectedSupplier, setSelectedSupplier] = useState<SupplierModel>();
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [filterModal, setFilterModal] = useState(false);
 
@@ -57,20 +71,29 @@ export function useSuppliers() {
   };
 
   // Handle delete
-  const handleConfirmDeleteSupplier = async () => {
-    if (!selectedSupplier) return;
+  const handleConfirmDeleteSupplier = async (): Promise<boolean> => {
+    if (!selectedSupplier) return true;
 
+    setDeleteError(null);
     try {
       await deleteSupplier(selectedSupplier.id);
       removeSupplier(selectedSupplier.id);
-      toast("Fournisseur supprimé avec succès");
+      toast.success("Fournisseur supprimé avec succès");
       setShowDeleteModal(false);
       setSelectedSupplier(undefined);
+      return true;
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Erreur lors de la suppression";
-      toast(message);
+      const message = extractDeleteErrorMessage(err);
+      setDeleteError(message);
+      toast.error(message);
+      return false;
     }
+  };
+
+  const handleOpenDeleteModal = (supplier: SupplierModel) => {
+    setSelectedSupplier(supplier);
+    setDeleteError(null);
+    setShowDeleteModal(true);
   };
 
   // Handle next page
@@ -120,6 +143,8 @@ export function useSuppliers() {
     // Selected
     selectedSupplier,
     setSelectedSupplier,
+    deleteError,
+    handleOpenDeleteModal,
 
     // Modals
     showCreateModal,

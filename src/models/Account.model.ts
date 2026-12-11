@@ -55,11 +55,6 @@ export interface PaginatedAccounts {
   pageSize: number;
 }
 
-export interface AccountStats {
-  roles: Record<string, number>; // role name → count
-  unassigned: number; // accounts with no role
-}
-
 export interface LoginDto {
   username: string;
   password: string;

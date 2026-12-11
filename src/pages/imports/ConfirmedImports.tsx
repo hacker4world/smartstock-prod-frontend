@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useConfirmedImports } from "@/hooks/confirmed-imports/useConfirmedImports";
 import { ImportResponse } from "@/models/import-export.dtos";
-import { useConfirmedImportStore } from "@/store/confirmedImportsStore";
 import { useAuthStore } from "@/store/authStore";
 import { PermissionName } from "@/models/permissions.enum";
 import {
@@ -24,6 +23,7 @@ import {
   ChevronRight,
   Filter,
   Eye,
+  RefreshCw,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -48,14 +48,18 @@ export function ConfirmedImports() {
     handleSearchSubmit,
     selectedImport,
     setSelectedImport,
+    deleteError,
+    handleOpenDeleteModal,
     showDeleteModal,
     setShowDeleteModal,
     handleConfirmDeleteImport,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshImports,
     deletingId,
     showFilterModal,
     setShowFilterModal,
-    clearFilters,
+    handleClearFilters,
   } = useConfirmedImports();
 
   const totalPages = Math.ceil(total / pageSize);
@@ -99,6 +103,15 @@ export function ConfirmedImports() {
           <Button
             variant="outline"
             className="gap-2 border-border h-10 shadow-sm"
+            onClick={handleRefreshImports}
+            disabled={isLoading}
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
+          <Button
+            variant="outline"
+            className="gap-2 border-border h-10 shadow-sm"
             onClick={() => setShowFilterModal(true)}
           >
             <Filter className="h-4 w-4" />
@@ -131,7 +144,7 @@ export function ConfirmedImports() {
             size="sm"
             onClick={() => {
               setSearchInput("");
-              clearFilters();
+              handleClearFilters();
             }}
             className="h-8 text-xs"
           >
@@ -279,8 +292,7 @@ export function ConfirmedImports() {
                       {canDeleteImport && (
                         <Button
                           onClick={() => {
-                            setSelectedImport(imp);
-                            setShowDeleteModal(true);
+                            handleOpenDeleteModal(imp);
                           }}
                           variant="ghost"
                           size="sm"
@@ -316,9 +328,7 @@ export function ConfirmedImports() {
               variant="outline"
               size="sm"
               disabled={page <= 1 || isLoading}
-              onClick={() => {
-                useConfirmedImportStore.getState().fetchImports(true);
-              }}
+              onClick={handleLoadPreviousPage}
               className="gap-1"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -342,10 +352,12 @@ export function ConfirmedImports() {
       <ConfirmDeleteModal
         title="Supprimer l'entrée"
         description="Voulez-vous vraiment supprimer cette entrée confirmée ? Cette action est irréversible."
-        onOpenChange={setShowDeleteModal}
-        onConfirm={() => {
-          handleConfirmDeleteImport();
+        error={deleteError}
+        onOpenChange={(open) => {
+          setShowDeleteModal(open);
+          if (!open) setSelectedImport(undefined);
         }}
+        onConfirm={handleConfirmDeleteImport}
         open={showDeleteModal}
       />
 

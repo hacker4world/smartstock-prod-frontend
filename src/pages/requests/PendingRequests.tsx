@@ -8,7 +8,6 @@ import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { RequestDetailsModal } from "@/components/modals/requests/RequestDetailsModal";
 import { FilterPendingRequestsModal } from "@/components/modals/requests/FilterPendingRequestsModal";
 import { usePendingRequests } from "@/hooks/pending-requests/usePendingRequests";
-import { usePendingRequestStore } from "@/store/pendingRequestsStore";
 import { ProductRequestEntity } from "@/models/request.model";
 import {
   Calendar,
@@ -22,6 +21,7 @@ import {
   Eye,
   ChevronLeft,
   ChevronRight,
+  RefreshCw,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -40,11 +40,16 @@ export function PendingRequests() {
     handleSearchSubmit,
     selectedRequest,
     setSelectedRequest,
+    deleteError,
+    handleOpenDeleteModal,
     showDeleteModal,
     setShowDeleteModal,
     deletingId,
     handleConfirmDelete,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshRequests,
+    handleClearFilters,
   } = usePendingRequests();
 
   // ── Modals state ─────────────────────────────────
@@ -56,11 +61,6 @@ export function PendingRequests() {
   const [showFilterModal, setShowFilterModal] = useState(false);
 
   const hasRequests = requests.length > 0;
-
-  // ── Clear all filters from store ────────────────
-  const handleClearAllFilters = () => {
-    usePendingRequestStore.getState().clearFilters();
-  };
 
   const navigate = useNavigate();
 
@@ -98,6 +98,15 @@ export function PendingRequests() {
           <Button
             variant="outline"
             className="gap-2 border-border h-10 shadow-sm"
+            onClick={handleRefreshRequests}
+            disabled={isLoading}
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
+          <Button
+            variant="outline"
+            className="gap-2 border-border h-10 shadow-sm"
             onClick={() => setShowFilterModal(true)}
           >
             <Filter className="h-4 w-4" />
@@ -129,7 +138,10 @@ export function PendingRequests() {
             variant="ghost"
             size="sm"
             className="h-8 text-xs"
-            onClick={handleClearAllFilters}
+            onClick={() => {
+              setSearchInput("");
+              handleClearFilters();
+            }}
           >
             Réinitialiser
           </Button>
@@ -179,7 +191,7 @@ export function PendingRequests() {
             </tr>
           </thead>
           <tbody className="[&_tr:last-child]:border-0">
-            {isLoading ? (
+            {isLoading && requests.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-6 py-12 text-center">
                   <div className="flex flex-col items-center gap-3">
@@ -251,8 +263,7 @@ export function PendingRequests() {
                         disabled={deletingId === req.id || isLoading}
                         className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                         onClick={() => {
-                          setSelectedRequest(req);
-                          setShowDeleteModal(true);
+                          handleOpenDeleteModal(req);
                         }}
                       >
                         <span className="sr-only">Supprimer</span>
@@ -282,11 +293,9 @@ export function PendingRequests() {
             <Button
               variant="outline"
               size="sm"
-              disabled={page <= 1}
+              disabled={page <= 1 || isLoading}
               className="gap-1"
-              onClick={() => {
-                // Previous button placeholder – you can implement a previous page action later
-              }}
+              onClick={handleLoadPreviousPage}
             >
               <ChevronLeft className="h-4 w-4" />
               Précédent
@@ -294,7 +303,7 @@ export function PendingRequests() {
             <Button
               variant="outline"
               size="sm"
-              disabled={lastPage}
+              disabled={lastPage || isLoading}
               className="gap-1"
               onClick={handleLoadNextPage}
             >
@@ -309,7 +318,11 @@ export function PendingRequests() {
       <ConfirmDeleteModal
         title="Supprimer la demande"
         description="Voulez-vous vraiment supprimer cette demande ? Cette action est irréversible."
-        onOpenChange={setShowDeleteModal}
+        error={deleteError}
+        onOpenChange={(open) => {
+          setShowDeleteModal(open);
+          if (!open) setSelectedRequest(undefined);
+        }}
         onConfirm={handleConfirmDelete}
         open={showDeleteModal}
       />

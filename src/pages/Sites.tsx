@@ -59,6 +59,8 @@ export function Sites() {
     filterModal,
     setFilterModal,
     handleConfirmDeleteSite,
+    deleteError,
+    handleOpenDeleteModal,
     handleLoadNextPage,
     handleLoadPreviousPage,
     handleRefreshSites,
@@ -283,8 +285,7 @@ export function Sites() {
                       {canDeleteSite && (
                         <Button
                           onClick={() => {
-                            setSelectedSite(site);
-                            setShowDeleteModal(true);
+                            handleOpenDeleteModal(site);
                           }}
                           variant="ghost"
                           size="sm"
@@ -351,10 +352,12 @@ export function Sites() {
       <ConfirmDeleteModal
         title="Supprimer le chantier"
         description="Voulez-vous vraiment supprimer ce chantier ? Cette action est irréversible."
-        onOpenChange={setShowDeleteModal}
-        onConfirm={() => {
-          handleConfirmDeleteSite();
+        error={deleteError}
+        onOpenChange={(open) => {
+          setShowDeleteModal(open);
+          if (!open) setSelectedSite(undefined);
         }}
+        onConfirm={handleConfirmDeleteSite}
         open={showDeleteModal}
       />
     </DashboardLayout>

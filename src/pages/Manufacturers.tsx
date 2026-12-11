@@ -60,6 +60,8 @@ export function Manufacturers() {
     filterModal,
     setFilterModal,
     handleConfirmDeleteManufacturer,
+    deleteError,
+    handleOpenDeleteModal,
     handleLoadNextPage,
     handleLoadPreviousPage,
     handleRefreshManufacturers,
@@ -274,8 +276,7 @@ export function Manufacturers() {
                       {canDeleteManufacturer && (
                         <Button
                           onClick={() => {
-                            setSelectedManufacturer(manufacturer);
-                            setShowDeleteModal(true);
+                            handleOpenDeleteModal(manufacturer);
                           }}
                           variant="ghost"
                           size="sm"
@@ -344,10 +345,12 @@ export function Manufacturers() {
       <ConfirmDeleteModal
         title="Supprimer le fabricant"
         description="Voulez-vous vraiment supprimer ce fabricant ? Cette action est irréversible."
-        onOpenChange={setShowDeleteModal}
-        onConfirm={() => {
-          handleConfirmDeleteManufacturer();
+        error={deleteError}
+        onOpenChange={(open) => {
+          setShowDeleteModal(open);
+          if (!open) setSelectedManufacturer(undefined);
         }}
+        onConfirm={handleConfirmDeleteManufacturer}
         open={showDeleteModal}
       />
     </DashboardLayout>

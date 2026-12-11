@@ -17,6 +17,8 @@ interface ProductState {
   pageSize: number;
   lastPage: boolean;
   stats: ProductStats | null;
+  statsLoading: boolean;
+  statsError: string | null;
 
   // Search & filters
   searchQuery: string;
@@ -66,6 +68,8 @@ const initialState = {
   pageSize: 20,
   lastPage: false,
   stats: null as ProductStats | null,
+  statsLoading: false,
+  statsError: null,
   searchQuery: "",
   isFiltered: false,
   currentStockFilter: "",
@@ -195,11 +199,21 @@ export const useProductStore = create<ProductState>()((set, get) => ({
   },
 
   fetchStats: async () => {
+    set({ statsLoading: true, statsError: null });
     try {
       const response = await productClient.getStats();
       set({ stats: response.data.data });
-    } catch {
-      // Stats are supplementary: keep the last known values on failure.
+    } catch (err: unknown) {
+      // Keep the last known values, but surface the failure so the UI can
+      // offer a retry instead of silently showing stale/zero counters.
+      set({
+        statsError: extractErrorMessage(
+          err,
+          "Impossible de charger les statistiques",
+        ),
+      });
+    } finally {
+      set({ statsLoading: false });
     }
   },
 
@@ -358,6 +372,9 @@ export const useProductStore = create<ProductState>()((set, get) => ({
         "Erreur lors de l'application des filtres",
       );
       set({ error: message, isLoading: false });
+      // Re-throw so callers (e.g. the filter modal) can show an inline error
+      // and keep the dialog open instead of reporting a false success.
+      throw err;
     }
   },
 
@@ -401,6 +418,8 @@ export const useProductStore = create<ProductState>()((set, get) => ({
         "Erreur lors du chargement des produits",
       );
       set({ error: message, isLoading: false });
+      // Re-throw so callers can react to the failure (inline error/retry).
+      throw err;
     }
   },
 

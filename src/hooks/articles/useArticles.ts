@@ -3,6 +3,19 @@ import { productClient } from "@/services/product.service";
 import { useProductStore } from "@/store/productStore";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { isAxiosError } from "axios";
+
+function extractDeleteErrorMessage(err: unknown): string {
+  if (isAxiosError(err)) {
+    if (err.response?.data?.message) {
+      return err.response.data.message;
+    }
+    if (!err.response) {
+      return "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.";
+    }
+  }
+  return "Erreur lors de la suppression";
+}
 
 export function useArticles() {
   const [selectedArticle, setSelectedArticle] = useState<ArticleModel>();
@@ -10,6 +23,7 @@ export function useArticles() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [filterModal, setFilterModal] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Zustand store
   const {
@@ -19,6 +33,8 @@ export function useArticles() {
     pageSize,
     lastPage,
     stats,
+    statsLoading,
+    statsError,
     searchQuery,
     isFiltered,
     isLoading,
@@ -66,20 +82,36 @@ export function useArticles() {
   };
 
   // Handle delete
-  const handleConfirmDeleteArticle = async () => {
-    if (!selectedArticle) return;
+  const handleConfirmDeleteArticle = async (): Promise<boolean> => {
+    if (!selectedArticle) return true;
+
+    setDeleteError(null);
 
     try {
       await productClient.delete(selectedArticle.id);
       removeArticle(selectedArticle.id);
+      // Keep the dashboard counters in sync with the deletion.
+      await fetchStats();
       toast("Produit supprimé avec succès");
       setShowDeleteModal(false);
       setSelectedArticle(undefined);
+      return true;
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Erreur lors de la suppression";
+      const message = extractDeleteErrorMessage(err);
+      setDeleteError(message);
       toast(message);
+      return false;
     }
+  };
+
+  const handleOpenDeleteModal = (article: ArticleModel) => {
+    setSelectedArticle(article);
+    setDeleteError(null);
+    setShowDeleteModal(true);
+  };
+
+  const handleClearDeleteError = () => {
+    setDeleteError(null);
   };
 
   // Handle next page
@@ -103,6 +135,13 @@ export function useArticles() {
     }
   };
 
+  // Retry the dashboard stats after a failure
+  const handleRetryStats = () => {
+    if (!statsLoading) {
+      fetchStats();
+    }
+  };
+
   // Clear error
   const handleClearError = () => {
     clearError();
@@ -116,6 +155,8 @@ export function useArticles() {
     pageSize,
     lastPage,
     stats,
+    statsLoading,
+    statsError,
     isLoading,
     error,
     isFiltered,
@@ -130,6 +171,8 @@ export function useArticles() {
     // Selected
     selectedArticle,
     setSelectedArticle,
+    deleteError,
+    handleClearDeleteError,
 
     // Modals
     showCreateModal,
@@ -141,9 +184,11 @@ export function useArticles() {
 
     // Actions
     handleConfirmDeleteArticle,
+    handleOpenDeleteModal,
     handleLoadNextPage,
     handleLoadPreviousPage,
     handleRefreshArticles,
+    handleRetryStats,
     handleClearError,
   };
 }

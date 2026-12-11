@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { ConfirmedReturnDetailsModal } from "@/components/modals/returns/ConfirmedReturnDetailsModal";
 import { FilterConfirmedReturnsModal } from "@/components/modals/returns/FilterConfirmedReturnsModal";
 import { useConfirmedReturns } from "@/hooks/confirmed-returns/useConfirmedReturns";
-import { useConfirmedReturnStore } from "@/store/confirmedReturnsStore";
 import {
   Calendar,
   Filter,
@@ -19,6 +18,7 @@ import {
   Eye,
   ChevronLeft,
   ChevronRight,
+  RefreshCw,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -41,8 +41,10 @@ export function ConfirmedReturns() {
     setSelectedReturn,
     showFilterModal,
     setShowFilterModal,
-    clearAllFilters,
+    handleClearFilters,
     handleLoadNextPage,
+    handleLoadPreviousPage,
+    handleRefreshReturns,
   } = useConfirmedReturns();
 
   const hasReturns = returns.length > 0;
@@ -80,6 +82,15 @@ export function ConfirmedReturns() {
           <Button
             variant="outline"
             className="gap-2 border-border h-10 shadow-sm"
+            onClick={handleRefreshReturns}
+            disabled={isLoading}
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
+          <Button
+            variant="outline"
+            className="gap-2 border-border h-10 shadow-sm"
             onClick={() => setShowFilterModal(true)}
           >
             <Filter className="h-4 w-4" />
@@ -89,7 +100,14 @@ export function ConfirmedReturns() {
       </div>
 
       {error && (
-        <StatusBanner variant="danger" title="Erreur" description={error} />
+        <div className="mb-6">
+          <StatusBanner
+            variant="danger"
+            title="Erreur"
+            description={error}
+            className="mb-4 relative"
+          />
+        </div>
       )}
       {isFiltered && (
         <div className="mb-4 flex items-center justify-between rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
@@ -101,7 +119,10 @@ export function ConfirmedReturns() {
             variant="ghost"
             size="sm"
             className="h-8 text-xs"
-            onClick={clearAllFilters}
+            onClick={() => {
+              setSearchInput("");
+              handleClearFilters();
+            }}
           >
             Réinitialiser
           </Button>
@@ -151,7 +172,7 @@ export function ConfirmedReturns() {
             </tr>
           </thead>
           <tbody className="[&_tr:last-child]:border-0">
-            {isLoading ? (
+            {isLoading && returns.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-6 py-12 text-center">
                   <Loader2 className="h-8 w-8 animate-spin mx-auto mb-3" />
@@ -217,8 +238,9 @@ export function ConfirmedReturns() {
             <Button
               variant="outline"
               size="sm"
-              disabled={page <= 1}
+              disabled={page <= 1 || isLoading}
               className="gap-1"
+              onClick={handleLoadPreviousPage}
             >
               <ChevronLeft className="h-4 w-4" />
               Précédent
@@ -226,7 +248,7 @@ export function ConfirmedReturns() {
             <Button
               variant="outline"
               size="sm"
-              disabled={lastPage}
+              disabled={lastPage || isLoading}
               className="gap-1"
               onClick={handleLoadNextPage}
             >

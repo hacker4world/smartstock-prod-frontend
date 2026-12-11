@@ -56,6 +56,8 @@ export function Suppliers() {
     filterModal,
     setFilterModal,
     handleConfirmDeleteSupplier,
+    deleteError,
+    handleOpenDeleteModal,
     handleLoadNextPage,
     handleLoadPreviousPage,
     handleRefreshSuppliers,
@@ -256,8 +258,7 @@ export function Suppliers() {
                       {canDeleteSupplier && (
                         <Button
                           onClick={() => {
-                            setSelectedSupplier(supplier);
-                            setShowDeleteModal(true);
+                            handleOpenDeleteModal(supplier);
                           }}
                           variant="ghost"
                           size="sm"
@@ -331,10 +332,12 @@ export function Suppliers() {
       <ConfirmDeleteModal
         title="Supprimer le fournisseur"
         description="Voulez-vous vraiment supprimer ce fournisseur ? Cette action est irréversible."
-        onOpenChange={setShowDeleteModal}
-        onConfirm={() => {
-          handleConfirmDeleteSupplier();
+        error={deleteError}
+        onOpenChange={(open) => {
+          setShowDeleteModal(open);
+          if (!open) setSelectedSupplier(undefined);
         }}
+        onConfirm={handleConfirmDeleteSupplier}
         open={showDeleteModal}
       />
     </DashboardLayout>
