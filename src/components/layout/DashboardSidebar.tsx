@@ -250,22 +250,21 @@ const navIconClass = (isActive: boolean) =>
 function SidebarLogo({ collapsed }: { collapsed: boolean }) {
   return (
     <div className="flex h-20 flex-shrink-0 items-center justify-between border-b border-sidebar-border px-6">
-      {!collapsed && (
-        <div className="flex items-center gap-3 animate-fade-in">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary overflow-hidden">
-            <Package />
-          </div>
-          <div>
-            <h1 className="text-lg font-semibold text-foreground">SmartStock</h1>
-            <p className="text-xs text-muted-foreground">Stock management solution</p>
-          </div>
+      <div className={cn("flex items-center gap-3", collapsed && "mx-auto")}>
+        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground overflow-hidden">
+          <Package className="h-5 w-5" />
         </div>
-      )}
-      {collapsed && (
-        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-primary overflow-hidden">
-          <img src={logo} alt="AutoRent Logo" className="h-full w-full object-cover" />
-        </div>
-      )}
+        {!collapsed && (
+          <div className="animate-fade-in">
+            <h1 className="text-lg font-semibold text-foreground">
+              SmartStock
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Solution du management stock
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
