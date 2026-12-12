@@ -10,6 +10,7 @@ import { CategoryModel } from "@/models/Category.model";
 import {
   ChevronLeft,
   ChevronRight,
+  Download,
   Eye,
   Filter,
   FolderTree,
@@ -44,6 +45,7 @@ export function Categories() {
     isLoading,
     error,
     isFiltered,
+    isExporting,
     searchInput,
     setSearchInput,
     clearSearch,
@@ -61,6 +63,7 @@ export function Categories() {
     handleLoadNextPage,
     handleLoadPreviousPage,
     handleRefreshCategories,
+    handleExportExcel,
     handleClearError,
     handleSearchSubmit,
   } = useCategories();
@@ -79,6 +82,19 @@ export function Categories() {
             Gérez les catégories d'articles enregistrées
           </p>
         </div>
+        <Button
+          onClick={handleExportExcel}
+          variant="outline"
+          disabled={isExporting}
+          className="gap-2 border-border h-10 shadow-sm shrink-0"
+        >
+          {isExporting ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Download className="h-4 w-4" />
+          )}
+          Exporter Excel
+        </Button>
       </div>
 
       {/* Search & Actions Bar */}

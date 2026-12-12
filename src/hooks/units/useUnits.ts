@@ -2,7 +2,11 @@ import { UnitModel } from "@/models/Unit.model";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useUnitStore } from "@/store/unitStore";
-import { deleteUnit } from "@/services/unit.service";
+import { deleteUnit, exportUnitsToExcel } from "@/services/unit.service";
+import {
+  getExcelExportErrorMessage,
+  saveExcelResponse,
+} from "@/lib/excel-download";
 import { isAxiosError } from "axios";
 
 function extractDeleteErrorMessage(err: unknown): string {
@@ -24,6 +28,7 @@ export function useUnits() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   // Zustand store
   const {
@@ -98,6 +103,30 @@ export function useUnits() {
     clearError();
   };
 
+  // Download every unit (all pages) as an Excel workbook.
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+
+    setIsExporting(true);
+    try {
+      const response = await exportUnitsToExcel();
+      saveExcelResponse(
+        response,
+        `unites-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      );
+      toast.success("Export Excel généré avec succès");
+    } catch (err: unknown) {
+      toast.error(
+        await getExcelExportErrorMessage(
+          err,
+          "Erreur lors de l'export des unités",
+        ),
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return {
     // Data
     units,
@@ -105,6 +134,7 @@ export function useUnits() {
     isLoading,
     error,
     isFiltered,
+    isExporting,
 
     // Search
     searchInput,
@@ -130,6 +160,7 @@ export function useUnits() {
     // Actions
     refreshUnits,
     handleConfirmDeleteUnit,
+    handleExportExcel,
     handleClearError,
   };
 }

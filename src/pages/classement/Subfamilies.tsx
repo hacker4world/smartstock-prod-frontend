@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useSubfamilies } from "@/hooks/subfamilies/useSubfamilies";
 import {
+  Download,
   Eye,
   Filter,
   FolderTree,
@@ -40,6 +41,7 @@ export function Subfamilies() {
     isLoading,
     error,
     isFiltered,
+    isExporting,
     searchInput,
     setSearchInput,
     clearSearch,
@@ -61,6 +63,7 @@ export function Subfamilies() {
     deleteError,
     handleOpenDeleteModal,
     handleSearchSubmit,
+    handleExportExcel,
   } = useSubfamilies();
   const hasSubfamilies = subfamilies.length > 0;
 
@@ -77,6 +80,19 @@ export function Subfamilies() {
             Gérez les sous-familles d'articles enregistrées
           </p>
         </div>
+        <Button
+          onClick={handleExportExcel}
+          variant="outline"
+          disabled={isExporting}
+          className="gap-2 border-border h-10 shadow-sm shrink-0"
+        >
+          {isExporting ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Download className="h-4 w-4" />
+          )}
+          Exporter Excel
+        </Button>
       </div>
 
       {/* Search & Actions Bar */}

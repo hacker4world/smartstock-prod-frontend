@@ -21,6 +21,7 @@ import {
   XCircle,
   AlertCircle,
   Info,
+  CalendarClock,
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -61,6 +62,11 @@ const typeConfig: Record<
     icon: TriangleAlert,
     color: "text-red-500",
     bg: "bg-red-500/10",
+  },
+  "event-reminder": {
+    icon: CalendarClock,
+    color: "text-sky-500",
+    bg: "bg-sky-500/10",
   },
 };
 
@@ -203,6 +209,7 @@ function NotificationCard({ notification }: { notification: Notification }) {
               {notification.type === "new-request" && "Demande d'article :"}
               {notification.type === "new-return" && "Retour d'article :"}
               {notification.type === "stock-alert" && "Alerte du stock :"}
+              {notification.type === "event-reminder" && "Rappel d'événement :"}
             </h3>
             <p
               className={cn(

@@ -26,6 +26,14 @@ export async function getAllWarehouses(): Promise<
   return response.data;
 }
 
+/** GET /configuration/warehouses/export/excel — Download every warehouse as an Excel file */
+export function exportWarehousesToExcel() {
+  return apiClient.get<Blob>("/configuration/warehouses/export/excel", {
+    responseType: "blob",
+    timeout: 60000,
+  });
+}
+
 /**
  * Retrieve a single warehouse by its ID.
  */

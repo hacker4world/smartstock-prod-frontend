@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFamilies } from "@/hooks/families/useFamilies";
 import {
+  Download,
   Eye,
   FolderTree,
   Loader2,
@@ -32,6 +33,7 @@ export function Families() {
     isLoading,
     error,
     isFiltered,
+    isExporting,
     searchInput,
     setSearchInput,
     clearSearch,
@@ -49,6 +51,7 @@ export function Families() {
     handleClearError,
     handleSearchSubmit,
     refreshFamilies,
+    handleExportExcel,
   } = useFamilies();
 
   const hasFamilies = families.length > 0;
@@ -66,6 +69,19 @@ export function Families() {
             Gérez les familles d'articles enregistrées
           </p>
         </div>
+        <Button
+          onClick={handleExportExcel}
+          variant="outline"
+          disabled={isExporting}
+          className="gap-2 border-border h-10 shadow-sm shrink-0"
+        >
+          {isExporting ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Download className="h-4 w-4" />
+          )}
+          Exporter Excel
+        </Button>
       </div>
 
       {/* Search & Actions Bar */}

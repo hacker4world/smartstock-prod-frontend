@@ -2,7 +2,14 @@ import { FamilyModel } from "@/models/Family.model";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useFamilyStore } from "@/store/familyStore";
-import { deleteFamily } from "@/services/family.service";
+import {
+  deleteFamily,
+  exportFamiliesToExcel,
+} from "@/services/family.service";
+import {
+  getExcelExportErrorMessage,
+  saveExcelResponse,
+} from "@/lib/excel-download";
 import { isAxiosError } from "axios";
 
 function extractDeleteErrorMessage(err: unknown): string {
@@ -24,6 +31,7 @@ export function useFamilies() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   // Zustand store
   const {
@@ -97,6 +105,30 @@ export function useFamilies() {
     clearError();
   };
 
+  // Download every family (all pages) as an Excel workbook.
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+
+    setIsExporting(true);
+    try {
+      const response = await exportFamiliesToExcel();
+      saveExcelResponse(
+        response,
+        `familles-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      );
+      toast.success("Export Excel généré avec succès");
+    } catch (err: unknown) {
+      toast.error(
+        await getExcelExportErrorMessage(
+          err,
+          "Erreur lors de l'export des familles",
+        ),
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return {
     // Data
     families,
@@ -104,6 +136,7 @@ export function useFamilies() {
     isLoading,
     error,
     isFiltered,
+    isExporting,
 
     // Search
     searchInput,
@@ -128,6 +161,7 @@ export function useFamilies() {
     // Actions
     refreshFamilies,
     handleConfirmDeleteFamily,
+    handleExportExcel,
     handleClearError,
   };
 }

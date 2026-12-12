@@ -11,7 +11,18 @@ import {
   Truck,
   HardHat,
   TriangleAlert,
+  CalendarClock,
 } from "lucide-react";
+
+interface StockAlertPayload {
+  notificationId?: number;
+  productId: number;
+  productName: string;
+  stock: number;
+  minimumStock: number;
+  outOfStock: boolean;
+  message: string;
+}
 
 const typeMeta: Record<string, { icon: React.ElementType; label: string }> = {
   "new-account": { icon: CircleUser, label: "Nouveau compte" },
@@ -20,6 +31,7 @@ const typeMeta: Record<string, { icon: React.ElementType; label: string }> = {
   "new-request": { icon: HardHat, label: "Demande d'article" },
   "new-return": { icon: HardHat, label: "Retour d'article" },
   "stock-alert": { icon: TriangleAlert, label: "Alerte stock" },
+  "event-reminder": { icon: CalendarClock, label: "Rappel d'événement" },
 };
 
 export function useWebSocketNotification() {
@@ -47,25 +59,42 @@ export function useWebSocketNotification() {
         console.log("WS addNotification ok");
 
         // Bump the green counter on the related list page (unless already there)
-        useNavBadgeStore.getState().incrementForType(data.type);
+        useNavBadgeStore.getState().incrementForType(data.type, data.date);
         // eslint-disable-next-line no-console
         console.log("WS badge ok");
         (window as any).__hookToast = toast;
 
-        // Show a toast
-        const meta = typeMeta[data.type];
-        if (meta) {
-          toast(data.message, {
-            description: meta.label,
-          });
-        } else {
-          toast(data.message);
+        // Show a toast. Stock alerts get a dedicated warning toast from the
+        // `stock-alert` event below, so avoid showing a duplicate one here.
+        if (data.type !== NotificationType.STOCK_ALERT) {
+          const meta = typeMeta[data.type];
+          if (meta) {
+            toast(data.message, {
+              description: meta.label,
+            });
+          } else {
+            toast(data.message);
+          }
         }
-        // eslint-disable-next-line no-console
-        console.log("WS toast called", { meta: !!meta, message: data.message });
       } catch (e) {
         // eslint-disable-next-line no-console
         console.error("WS handler failed", e);
+      }
+    });
+
+    socket.on("stock-alert", (data: StockAlertPayload) => {
+      try {
+        toast.warning(data.message, {
+          // Deduplicate if the same alert is re-delivered.
+          id: `stock-alert-${data.notificationId ?? data.productId}`,
+          description: data.outOfStock
+            ? "Rupture de stock"
+            : `Stock restant : ${data.stock} (minimum : ${data.minimumStock})`,
+          duration: 8000,
+        });
+      } catch (e) {
+        // eslint-disable-next-line no-console
+        console.error("WS stock-alert handler failed", e);
       }
     });
 

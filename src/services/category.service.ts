@@ -36,6 +36,14 @@ export async function getCategoryOptions(): Promise<
   return response.data;
 }
 
+/** GET /classification/categories/export/excel — Download every category as an Excel file */
+export function exportCategoriesToExcel() {
+  return apiClient.get<Blob>("/classification/categories/export/excel", {
+    responseType: "blob",
+    timeout: 60000,
+  });
+}
+
 /** Get paginated and filtered categories */
 export async function getFilteredCategories(
   params?: ListCategoryRequest,

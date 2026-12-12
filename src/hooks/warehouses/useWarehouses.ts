@@ -2,7 +2,14 @@ import { WarehouseModel } from "@/models/Warehouse.model";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useWarehouseStore } from "@/store/warehouseStore";
-import { deleteWarehouse } from "@/services/warehouse.service";
+import {
+  deleteWarehouse,
+  exportWarehousesToExcel,
+} from "@/services/warehouse.service";
+import {
+  getExcelExportErrorMessage,
+  saveExcelResponse,
+} from "@/lib/excel-download";
 import { isAxiosError } from "axios";
 
 function extractDeleteErrorMessage(err: unknown): string {
@@ -24,6 +31,7 @@ export function useWarehouses() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   // Zustand store
   const {
@@ -98,6 +106,30 @@ export function useWarehouses() {
     clearError();
   };
 
+  // Download every warehouse (all pages) as an Excel workbook.
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+
+    setIsExporting(true);
+    try {
+      const response = await exportWarehousesToExcel();
+      saveExcelResponse(
+        response,
+        `depots-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      );
+      toast.success("Export Excel généré avec succès");
+    } catch (err: unknown) {
+      toast.error(
+        await getExcelExportErrorMessage(
+          err,
+          "Erreur lors de l'export des dépôts",
+        ),
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return {
     // Data
     warehouses,
@@ -105,6 +137,7 @@ export function useWarehouses() {
     isLoading,
     error,
     isFiltered,
+    isExporting,
 
     // Search
     searchInput,
@@ -130,6 +163,7 @@ export function useWarehouses() {
     // Actions
     refreshWarehouses,
     handleConfirmDeleteWarehouse,
+    handleExportExcel,
     handleClearError,
   };
 }

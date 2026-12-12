@@ -2,7 +2,14 @@ import { SubfamilyModel } from "@/models/Subfamily.model";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useSubfamilyStore } from "@/store/subfamilyStore";
-import { deleteSubfamily } from "@/services/subfamily.service";
+import {
+  deleteSubfamily,
+  exportSubfamiliesToExcel,
+} from "@/services/subfamily.service";
+import {
+  getExcelExportErrorMessage,
+  saveExcelResponse,
+} from "@/lib/excel-download";
 import { isAxiosError } from "axios";
 
 function extractDeleteErrorMessage(err: unknown): string {
@@ -25,6 +32,7 @@ export function useSubfamilies() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [filterModal, setFilterModal] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   // Zustand store
   const {
@@ -118,6 +126,30 @@ export function useSubfamilies() {
     refreshSubfamilies();
   };
 
+  // Download every subfamily (all pages) as an Excel workbook.
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+
+    setIsExporting(true);
+    try {
+      const response = await exportSubfamiliesToExcel();
+      saveExcelResponse(
+        response,
+        `sous-familles-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      );
+      toast.success("Export Excel généré avec succès");
+    } catch (err: unknown) {
+      toast.error(
+        await getExcelExportErrorMessage(
+          err,
+          "Erreur lors de l'export des sous-familles",
+        ),
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return {
     // Data
     subfamilies,
@@ -125,6 +157,7 @@ export function useSubfamilies() {
     isLoading,
     error,
     isFiltered,
+    isExporting,
 
     // Pagination
     loadNextPage: handleLoadNextPage,
@@ -156,6 +189,7 @@ export function useSubfamilies() {
 
     // Actions
     handleConfirmDeleteSubfamily,
+    handleExportExcel,
     handleClearError,
     fetchSubfamilies,
     page,

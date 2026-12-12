@@ -2,7 +2,14 @@ import { CategoryModel } from "@/models/Category.model";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useCategoryStore } from "@/store/categoryStore";
-import { deleteCategory } from "@/services/category.service";
+import {
+  deleteCategory,
+  exportCategoriesToExcel,
+} from "@/services/category.service";
+import {
+  getExcelExportErrorMessage,
+  saveExcelResponse,
+} from "@/lib/excel-download";
 import { isAxiosError } from "axios";
 
 function extractDeleteErrorMessage(err: unknown): string {
@@ -25,6 +32,7 @@ export function useCategories() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [filterModal, setFilterModal] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   // Zustand store
   const {
@@ -125,6 +133,30 @@ export function useCategories() {
     clearError();
   };
 
+  // Download every category (all pages) as an Excel workbook.
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+
+    setIsExporting(true);
+    try {
+      const response = await exportCategoriesToExcel();
+      saveExcelResponse(
+        response,
+        `categories-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      );
+      toast.success("Export Excel généré avec succès");
+    } catch (err: unknown) {
+      toast.error(
+        await getExcelExportErrorMessage(
+          err,
+          "Erreur lors de l'export des catégories",
+        ),
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return {
     // Data
     categories,
@@ -135,6 +167,7 @@ export function useCategories() {
     isLoading,
     error,
     isFiltered,
+    isExporting,
 
     // Search
     searchInput,
@@ -164,6 +197,7 @@ export function useCategories() {
     handleLoadNextPage,
     handleLoadPreviousPage,
     handleRefreshCategories,
+    handleExportExcel,
     handleClearError,
   };
 }

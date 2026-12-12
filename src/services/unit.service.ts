@@ -24,6 +24,14 @@ export async function getAllUnits(): Promise<ApiResponse<UnitResponse[]>> {
   return response.data;
 }
 
+/** GET /configuration/units/export/excel — Download every unit as an Excel file */
+export function exportUnitsToExcel() {
+  return apiClient.get<Blob>("/configuration/units/export/excel", {
+    responseType: "blob",
+    timeout: 60000,
+  });
+}
+
 /**
  * Retrieve a single unit by its ID.
  */

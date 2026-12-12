@@ -16,6 +16,7 @@ import {
   HardHat,
   Clock,
   Inbox,
+  CalendarClock,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -86,6 +87,7 @@ export function DashboardHeader() {
     "new-request": HardHat,
     "new-return": HardHat,
     "stock-alert": TriangleAlert,
+    "event-reminder": CalendarClock,
   };
 
   return (

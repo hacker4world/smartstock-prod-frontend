@@ -10,6 +10,7 @@ export enum NotificationType {
   NEW_REQUEST = "new-request",
   NEW_RETURN = "new-return",
   STOCK_ALERT = "stock-alert",
+  EVENT_REMINDER = "event-reminder",
 }
 
 export interface Notification {
@@ -28,6 +29,7 @@ export const notificationTypes = [
   { value: "new-request", label: "Demandes d'articles" },
   { value: "new-return", label: "Retours d'articles" },
   { value: "stock-alert", label: "Alertes du stock" },
+  { value: "event-reminder", label: "Rappels d'événements" },
 ];
 
 export function useNotifications() {

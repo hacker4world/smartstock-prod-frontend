@@ -25,6 +25,14 @@ export async function getAllFamilies(): Promise<ApiResponse<Family[]>> {
   return response.data;
 }
 
+/** GET /classification/families/export/excel — Download every family as an Excel file */
+export function exportFamiliesToExcel() {
+  return apiClient.get<Blob>("/classification/families/export/excel", {
+    responseType: "blob",
+    timeout: 60000,
+  });
+}
+
 /** Get paginated and filtered families */
 export async function getFilteredFamilies(
   params?: ListFamilyRequest,

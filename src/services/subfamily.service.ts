@@ -25,6 +25,14 @@ export async function getAllSubfamilies(): Promise<ApiResponse<Subfamily[]>> {
   return response.data;
 }
 
+/** GET /classification/subfamilies/export/excel — Download every subfamily as an Excel file */
+export function exportSubfamiliesToExcel() {
+  return apiClient.get<Blob>("/classification/subfamilies/export/excel", {
+    responseType: "blob",
+    timeout: 60000,
+  });
+}
+
 /** Get paginated and filtered subfamilies */
 export async function getFilteredSubfamilies(
   params?: ListSubfamilyRequest,

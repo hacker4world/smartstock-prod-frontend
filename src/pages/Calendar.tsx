@@ -205,7 +205,6 @@ function NewEventModal({ open, onOpenChange, onSuccess }: NewEventModalProps) {
         description: description.trim(),
         date: date, // ISO date string yyyy-MM-dd
       });
-      toast.success("Événement créé avec succès");
       setName("");
       setDescription("");
       setDate(format(new Date(), "yyyy-MM-dd"));

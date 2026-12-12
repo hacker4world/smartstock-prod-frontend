@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { useUnits } from "@/hooks/units/useUnits";
 import { UnitModel } from "@/models/Unit.model";
 import {
+  Download,
   Eye,
   Loader2,
   Plus,
@@ -33,6 +34,7 @@ export function Units() {
     isLoading,
     error,
     isFiltered,
+    isExporting,
     searchInput,
     setSearchInput,
     clearSearch,
@@ -49,6 +51,7 @@ export function Units() {
     handleOpenDeleteModal,
     handleSearchSubmit,
     refreshUnits,
+    handleExportExcel,
   } = useUnits();
 
   const hasUnits = units.length > 0;
@@ -66,6 +69,19 @@ export function Units() {
             Gérez les unités de mesure enregistrées
           </p>
         </div>
+        <Button
+          onClick={handleExportExcel}
+          variant="outline"
+          disabled={isExporting}
+          className="gap-2 border-border h-10 shadow-sm shrink-0"
+        >
+          {isExporting ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Download className="h-4 w-4" />
+          )}
+          Exporter Excel
+        </Button>
       </div>
 
       {/* Search & Actions Bar */}

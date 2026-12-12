@@ -9,7 +9,11 @@ export const NOTIFICATION_BADGE_ROUTES: Record<string, string> = {
   "new-export": "/exports/pending",
   "new-request": "/article-requests/pending-requests",
   "new-return": "/article-returns/pending-returns",
-  "stock-alert": "/products",
+  // Stock alerts are not tied to a creation flow, so they count on the
+  // Notifications page instead of the Products page.
+  "stock-alert": "/notifications",
+  // Event reminders point to the calendar where the event is displayed.
+  "event-reminder": "/calendar",
 };
 
 export function badgeRouteForType(type: string): string | null {
