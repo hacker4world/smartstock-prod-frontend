@@ -29,6 +29,14 @@ export async function getAllManufacturers(): Promise<
   return response.data;
 }
 
+/** GET /manufacturers/export/excel — Download every manufacturer as an Excel file */
+export function exportManufacturersToExcel() {
+  return apiClient.get<Blob>("/manufacturers/export/excel", {
+    responseType: "blob",
+    timeout: 60000,
+  });
+}
+
 /** Get all manufacturer options (id + name only), no pagination, no relationships */
 export async function getManufacturerOptions(): Promise<
   ApiResponse<ManufacturerOption[]>

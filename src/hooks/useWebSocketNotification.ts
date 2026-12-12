@@ -3,6 +3,7 @@ import { io } from "socket.io-client";
 import { base_url } from "@/services/axios.client";
 import { toast } from "sonner";
 import { useNotificationStore } from "@/store/notificationStore";
+import { useNavBadgeStore } from "@/store/navBadgeStore";
 import { Notification, NotificationType } from "@/hooks/useNotifications";
 import {
   CircleUser,
@@ -23,7 +24,6 @@ const typeMeta: Record<string, { icon: React.ElementType; label: string }> = {
 
 export function useWebSocketNotification() {
   const addNotification = useNotificationStore((s) => s.addNotification);
-
   useEffect(() => {
     const socket = io(base_url, {
       transports: ["websocket"],
@@ -38,17 +38,34 @@ export function useWebSocketNotification() {
     });
 
     socket.on("notification", (data: Notification) => {
-      // Add to Zustand store
-      addNotification(data);
+      // eslint-disable-next-line no-console
+      console.log("WS notification received", data?.type, data?.id);
+      try {
+        // Add to Zustand store
+        addNotification(data);
+        // eslint-disable-next-line no-console
+        console.log("WS addNotification ok");
 
-      // Show a toast
-      const meta = typeMeta[data.type];
-      if (meta) {
-        toast(data.message, {
-          description: meta.label,
-        });
-      } else {
-        toast(data.message);
+        // Bump the green counter on the related list page (unless already there)
+        useNavBadgeStore.getState().incrementForType(data.type);
+        // eslint-disable-next-line no-console
+        console.log("WS badge ok");
+        (window as any).__hookToast = toast;
+
+        // Show a toast
+        const meta = typeMeta[data.type];
+        if (meta) {
+          toast(data.message, {
+            description: meta.label,
+          });
+        } else {
+          toast(data.message);
+        }
+        // eslint-disable-next-line no-console
+        console.log("WS toast called", { meta: !!meta, message: data.message });
+      } catch (e) {
+        // eslint-disable-next-line no-console
+        console.error("WS handler failed", e);
       }
     });
 

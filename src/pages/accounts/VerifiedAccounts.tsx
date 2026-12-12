@@ -56,6 +56,7 @@ export const VerifiedAccounts = () => {
   const navigate = useNavigate();
 
   const permissions = useAuthStore((state) => state.permissions);
+  const currentAccount = useAuthStore((state) => state.account);
   const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
   const canViewAccount = permissionSet.has(PermissionName.VIEW_CONFIRMED_ACCOUNT);
   const canDeleteAccount = permissionSet.has(PermissionName.DELETE_CONFIRMED_ACCOUNT);
@@ -243,39 +244,42 @@ export const VerifiedAccounts = () => {
                   </td>
 
                   <td className="px-6 py-4 text-right align-middle">
-                    <div className="flex items-center justify-end gap-2">
-                      {/* View Button */}
-                      {canViewAccount && (
-                        <Button
-                          onClick={() => {
-                            navigate(
-                              `/account-management/confirmed/${account.id}`,
-                            );
-                          }}
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                        >
-                          <span className="sr-only">Voir détails</span>
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                      )}
+                    {/* No actions on your own account row. */}
+                    {currentAccount?.id !== account.id && (
+                      <div className="flex items-center justify-end gap-2">
+                        {/* View Button */}
+                        {canViewAccount && (
+                          <Button
+                            onClick={() => {
+                              navigate(
+                                `/account-management/confirmed/${account.id}`,
+                              );
+                            }}
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                          >
+                            <span className="sr-only">Voir détails</span>
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        )}
 
-                      {/* Delete Button */}
-                      {canDeleteAccount && (
-                        <Button
-                          onClick={() => {
-                            handleOpenDeleteModal(account);
-                          }}
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                        >
-                          <span className="sr-only">Supprimer</span>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
+                        {/* Delete Button */}
+                        {canDeleteAccount && (
+                          <Button
+                            onClick={() => {
+                              handleOpenDeleteModal(account);
+                            }}
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          >
+                            <span className="sr-only">Supprimer</span>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))

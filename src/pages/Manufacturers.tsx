@@ -11,6 +11,7 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
+  Download,
   Eye,
   Filter,
   Loader2,
@@ -46,6 +47,7 @@ export function Manufacturers() {
     isLoading,
     error,
     isFiltered,
+    isExporting,
     searchInput,
     setSearchInput,
     clearSearch,
@@ -65,6 +67,7 @@ export function Manufacturers() {
     handleLoadNextPage,
     handleLoadPreviousPage,
     handleRefreshManufacturers,
+    handleExportExcel,
     handleClearError,
     handleSearchSubmit,
   } = useManufacturers();
@@ -85,6 +88,19 @@ export function Manufacturers() {
             Gérez les fabricants enregistrés
           </p>
         </div>
+        <Button
+          onClick={handleExportExcel}
+          variant="outline"
+          disabled={isExporting}
+          className="gap-2 border-border h-10 shadow-sm shrink-0"
+        >
+          {isExporting ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Download className="h-4 w-4" />
+          )}
+          Exporter Excel
+        </Button>
       </div>
 
       {/* Search & Actions Bar */}

@@ -27,6 +27,14 @@ export async function getAllSuppliers(): Promise<ApiResponse<SupplierModel[]>> {
   return response.data;
 }
 
+/** GET /suppliers/export/excel — Download every supplier as an Excel file */
+export function exportSuppliersToExcel() {
+  return apiClient.get<Blob>("/suppliers/export/excel", {
+    responseType: "blob",
+    timeout: 60000,
+  });
+}
+
 /** Get all supplier options (id + name only), no pagination, no relationships */
 export async function getSupplierOptions(): Promise<
   ApiResponse<SupplierOption[]>

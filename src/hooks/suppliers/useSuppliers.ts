@@ -2,7 +2,14 @@ import { SupplierModel } from "@/models/Supplier.model";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useSupplierStore } from "@/store/supplierStore";
-import { deleteSupplier } from "@/services/supplier.service";
+import {
+  deleteSupplier,
+  exportSuppliersToExcel,
+} from "@/services/supplier.service";
+import {
+  getExcelExportErrorMessage,
+  saveExcelResponse,
+} from "@/lib/excel-download";
 import { isAxiosError } from "axios";
 
 function extractDeleteErrorMessage(err: unknown): string {
@@ -25,6 +32,7 @@ export function useSuppliers() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [filterModal, setFilterModal] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   // Zustand store
   const {
@@ -133,6 +141,30 @@ export function useSuppliers() {
     clearError();
   };
 
+  // Download every supplier (all pages) as an Excel workbook.
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+
+    setIsExporting(true);
+    try {
+      const response = await exportSuppliersToExcel();
+      saveExcelResponse(
+        response,
+        `fournisseurs-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      );
+      toast.success("Export Excel généré avec succès");
+    } catch (err: unknown) {
+      toast.error(
+        await getExcelExportErrorMessage(
+          err,
+          "Erreur lors de l'export des fournisseurs",
+        ),
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   // Full reset: clear the search and every advanced filter, then reload page 1.
   const handleResetFilters = () => {
     setSearchInput("");
@@ -149,6 +181,7 @@ export function useSuppliers() {
     isLoading,
     error,
     isFiltered,
+    isExporting,
 
     // Search
     searchInput,
@@ -178,6 +211,7 @@ export function useSuppliers() {
     handleLoadNextPage,
     handleLoadPreviousPage,
     handleRefreshSuppliers,
+    handleExportExcel,
     handleClearError,
     handleResetFilters,
   };

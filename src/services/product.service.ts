@@ -35,6 +35,14 @@ export const productClient = {
     return apiClient.get<ApiResponse<ProductStats>>(`${BASE_PATH}/stats`);
   },
 
+  /** GET /products/export/excel — Download every product as an Excel file */
+  exportToExcel() {
+    return apiClient.get<Blob>(`${BASE_PATH}/export/excel`, {
+      responseType: "blob",
+      timeout: 60000,
+    });
+  },
+
   /** GET /products/:id — Retrieve a single product by ID */
   getById(id: number) {
     return apiClient.get<ApiResponse<Product>>(`${BASE_PATH}/${id}`);

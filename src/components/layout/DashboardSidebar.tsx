@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import logo from "@/assets/logo.jfif";
 import { useAuthStore } from "@/store/authStore";
+import { useNavBadgeStore } from "@/store/navBadgeStore";
 import { PermissionName } from "@/models/permissions.enum";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout } from "@/services/account.service";
@@ -269,7 +270,26 @@ function SidebarLogo({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-function SidebarChildItem({ child }: { child: NavItem }) {
+function NavBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+
+  return (
+    <span
+      title={`${count} nouvelle${count > 1 ? "s" : ""} notification${count > 1 ? "s" : ""}`}
+      className="animate-badge-glow flex h-5 min-w-5 flex-shrink-0 items-center justify-center rounded-full bg-emerald-500 px-1.5 text-[11px] font-semibold leading-none text-white shadow-sm"
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
+function SidebarChildItem({
+  child,
+  badgeCount,
+}: {
+  child: NavItem;
+  badgeCount: number;
+}) {
   const location = useLocation();
   const isActive = location.pathname === child.url;
 
@@ -284,9 +304,12 @@ function SidebarChildItem({ child }: { child: NavItem }) {
     >
       <child.icon className="h-4 w-4 flex-shrink-0" />
       <span className="truncate">{child.title}</span>
-      {isActive && (
-        <div className="ml-auto h-2 w-2 rounded-full bg-primary animate-pulse-glow" />
-      )}
+      <span className="ml-auto flex items-center gap-2">
+        <NavBadge count={badgeCount} />
+        {isActive && (
+          <span className="h-2 w-2 rounded-full bg-primary animate-pulse-glow" />
+        )}
+      </span>
     </NavLink>
   );
 }
@@ -294,6 +317,8 @@ function SidebarChildItem({ child }: { child: NavItem }) {
 function SidebarNavItem({
   item,
   childItems,
+  badges,
+  childBadgeCount,
   collapsed,
   isExpanded,
   isActive,
@@ -301,6 +326,8 @@ function SidebarNavItem({
 }: {
   item: NavItem;
   childItems: NavItem[];
+  badges: Record<string, number>;
+  childBadgeCount: number;
   collapsed: boolean;
   isExpanded: boolean;
   isActive: boolean;
@@ -310,6 +337,8 @@ function SidebarNavItem({
 
   // Leaf item → plain link
   if (!hasChildren) {
+    const badgeCount = badges[item.url] ?? 0;
+
     return (
       <NavLink
         to={item.url}
@@ -319,16 +348,34 @@ function SidebarNavItem({
           collapsed && "justify-center px-3",
         )}
       >
-        <item.icon className={navIconClass(isActive)} />
-        {!collapsed && <span className="truncate">{item.title}</span>}
-        {isActive && !collapsed && (
-          <div className="ml-auto h-2 w-2 rounded-full bg-primary animate-pulse-glow" />
+        {collapsed ? (
+          <span className="relative flex items-center justify-center">
+            <item.icon className={navIconClass(isActive)} />
+            {badgeCount > 0 && (
+              <span className="animate-badge-glow absolute -right-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-sidebar" />
+            )}
+          </span>
+        ) : (
+          <item.icon className={navIconClass(isActive)} />
+        )}
+        {!collapsed && (
+          <>
+            <span className="truncate">{item.title}</span>
+            <span className="ml-auto flex items-center gap-2">
+              <NavBadge count={badgeCount} />
+              {isActive && (
+                <span className="h-2 w-2 rounded-full bg-primary animate-pulse-glow" />
+              )}
+            </span>
+          </>
         )}
       </NavLink>
     );
   }
 
   // Parent item → toggle button + expandable children
+  const showAggregateBadge = !isExpanded || collapsed;
+
   return (
     <>
       <button
@@ -339,10 +386,20 @@ function SidebarNavItem({
           collapsed && "justify-center px-3",
         )}
       >
-        <item.icon className={navIconClass(isActive)} />
+        {collapsed ? (
+          <span className="relative flex items-center justify-center">
+            <item.icon className={navIconClass(isActive)} />
+            {showAggregateBadge && childBadgeCount > 0 && (
+              <span className="animate-badge-glow absolute -right-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-sidebar" />
+            )}
+          </span>
+        ) : (
+          <item.icon className={navIconClass(isActive)} />
+        )}
         {!collapsed && (
           <>
             <span className="flex-1 text-left truncate">{item.title}</span>
+            {showAggregateBadge && <NavBadge count={childBadgeCount} />}
             <ChevronRight
               className={cn(
                 "h-4 w-4 flex-shrink-0 transition-transform duration-200",
@@ -355,7 +412,11 @@ function SidebarNavItem({
       {!collapsed && isExpanded && (
         <div className="ml-4 mt-1 flex flex-col gap-1 border-l border-sidebar-border pl-4">
           {childItems.map((child) => (
-            <SidebarChildItem key={child.title} child={child} />
+            <SidebarChildItem
+              key={child.title}
+              child={child}
+              badgeCount={badges[child.url] ?? 0}
+            />
           ))}
         </div>
       )}
@@ -437,6 +498,13 @@ function SidebarNav({
   onLogout: () => void;
 }) {
   const location = useLocation();
+  const badges = useNavBadgeStore((state) => state.badges);
+  const clearForPath = useNavBadgeStore((state) => state.clearForPath);
+
+  // Opening a page resets its counter
+  useEffect(() => {
+    clearForPath(location.pathname);
+  }, [location.pathname, clearForPath]);
 
   return (
     <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-4">
@@ -445,12 +513,18 @@ function SidebarNav({
         const isChildActive = childItems.some((child) => location.pathname === child.url);
         const isActive = location.pathname === item.url || isChildActive;
         const isExpanded = expandedItem === item.title;
+        const childBadgeCount = childItems.reduce(
+          (sum, child) => sum + (badges[child.url] ?? 0),
+          0,
+        );
 
         return (
           <div key={item.title}>
             <SidebarNavItem
               item={item}
               childItems={childItems}
+              badges={badges}
+              childBadgeCount={childBadgeCount}
               collapsed={collapsed}
               isExpanded={isExpanded}
               isActive={isActive}
@@ -519,6 +593,7 @@ export function DashboardSidebar() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const clearAuth = useAuthStore((state) => state.clearAuth);
+  const clearBadges = useNavBadgeStore((state) => state.clearAll);
 
   const handleLogout = async () => {
     try {
@@ -527,6 +602,7 @@ export function DashboardSidebar() {
       // Even if the API call fails, we still log out locally
     }
     clearAuth();
+    clearBadges();
     queryClient.clear(); // Clear all React Query cache
     navigate("/login");
   };

@@ -25,8 +25,10 @@ import { CreateRoleModal } from "@/components/modals/roles/CreateRoleModal";
 import { UpdateRoleModal } from "@/components/modals/roles/UpdateRoleModal"; // <-- Import ajouté
 import { getAllRoles, deleteRole } from "@/services/role.service";
 import { RoleResponse } from "@/models/Role.model";
+import { useAuthStore } from "@/store/authStore";
 
 export function Permissions() {
+  const currentRole = useAuthStore((state) => state.role);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [roles, setRoles] = useState<RoleResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -184,27 +186,30 @@ export function Permissions() {
                     </div>
                   </td>
                   <td className="p-6 text-right align-middle">
-                    <div className="flex justify-end gap-2">
-                      {/* Bouton Modifier */}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                        onClick={() => handleEditClick(role)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
+                    {/* No actions on your own role row. */}
+                    {currentRole?.id !== role.id && (
+                      <div className="flex justify-end gap-2">
+                        {/* Bouton Modifier */}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                          onClick={() => handleEditClick(role)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
 
-                      {/* Bouton Supprimer */}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                        onClick={() => setRoleToDelete(role)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
+                        {/* Bouton Supprimer */}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          onClick={() => setRoleToDelete(role)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))

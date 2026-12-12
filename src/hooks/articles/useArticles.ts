@@ -1,6 +1,10 @@
 import { ArticleModel } from "@/models/Product.model";
 import { productClient } from "@/services/product.service";
 import { useProductStore } from "@/store/productStore";
+import {
+  getExcelExportErrorMessage,
+  saveExcelResponse,
+} from "@/lib/excel-download";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { isAxiosError } from "axios";
@@ -24,6 +28,7 @@ export function useArticles() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [filterModal, setFilterModal] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
 
   // Zustand store
   const {
@@ -125,6 +130,31 @@ export function useArticles() {
     setDeleteError(null);
   };
 
+  // Download every product (all pages, not just the visible one) as an
+  // Excel workbook built by the backend.
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+
+    setIsExporting(true);
+    try {
+      const response = await productClient.exportToExcel();
+      saveExcelResponse(
+        response,
+        `produits-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      );
+      toast("Export Excel généré avec succès");
+    } catch (err: unknown) {
+      toast(
+        await getExcelExportErrorMessage(
+          err,
+          "Erreur lors de l'export des produits",
+        ),
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   // Handle next page
   const handleLoadNextPage = () => {
     if (!lastPage && !isLoading) {
@@ -179,6 +209,7 @@ export function useArticles() {
     isLoading,
     error,
     isFiltered,
+    isExporting,
 
     // Search
     searchInput,
@@ -208,6 +239,7 @@ export function useArticles() {
     handleLoadPreviousPage,
     handleRefreshArticles,
     handleRetryStats,
+    handleExportExcel,
     handleClearError,
     handleResetFilters,
   };

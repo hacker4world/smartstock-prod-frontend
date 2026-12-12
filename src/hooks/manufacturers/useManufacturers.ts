@@ -2,7 +2,14 @@ import { ManufacturerModel } from "@/models/Manufacturer.model";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useManufacturerStore } from "@/store/manufacturerStore";
-import { deleteManufacturer } from "@/services/manufacturer.service";
+import {
+  deleteManufacturer,
+  exportManufacturersToExcel,
+} from "@/services/manufacturer.service";
+import {
+  getExcelExportErrorMessage,
+  saveExcelResponse,
+} from "@/lib/excel-download";
 import { isAxiosError } from "axios";
 
 function extractDeleteErrorMessage(err: unknown): string {
@@ -26,6 +33,7 @@ export function useManufacturers() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [filterModal, setFilterModal] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   // Zustand store
   const {
@@ -134,6 +142,30 @@ export function useManufacturers() {
     clearError();
   };
 
+  // Download every manufacturer (all pages) as an Excel workbook.
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+
+    setIsExporting(true);
+    try {
+      const response = await exportManufacturersToExcel();
+      saveExcelResponse(
+        response,
+        `fabricants-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      );
+      toast.success("Export Excel généré avec succès");
+    } catch (err: unknown) {
+      toast.error(
+        await getExcelExportErrorMessage(
+          err,
+          "Erreur lors de l'export des fabricants",
+        ),
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   // Full reset: clear the search and every advanced filter, then reload page 1.
   const handleResetFilters = () => {
     setSearchInput("");
@@ -150,6 +182,7 @@ export function useManufacturers() {
     isLoading,
     error,
     isFiltered,
+    isExporting,
 
     // Search
     searchInput,
@@ -179,6 +212,7 @@ export function useManufacturers() {
     handleLoadNextPage,
     handleLoadPreviousPage,
     handleRefreshManufacturers,
+    handleExportExcel,
     handleClearError,
     handleResetFilters,
   };

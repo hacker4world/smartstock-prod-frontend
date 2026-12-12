@@ -2,7 +2,14 @@ import { SiteModel } from "@/models/Site.model";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useConstructionSiteStore } from "@/store/constructionSiteStore";
-import { deleteConstructionSite } from "@/services/construction-site.service";
+import {
+  deleteConstructionSite,
+  exportConstructionSitesToExcel,
+} from "@/services/construction-site.service";
+import {
+  getExcelExportErrorMessage,
+  saveExcelResponse,
+} from "@/lib/excel-download";
 import { isAxiosError } from "axios";
 
 function extractDeleteErrorMessage(err: unknown): string {
@@ -24,6 +31,7 @@ export function useSites() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [filterModal, setFilterModal] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   // Zustand store
   const {
@@ -124,6 +132,30 @@ export function useSites() {
     clearError();
   };
 
+  // Download every construction site (all pages) as an Excel workbook.
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+
+    setIsExporting(true);
+    try {
+      const response = await exportConstructionSitesToExcel();
+      saveExcelResponse(
+        response,
+        `chantiers-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      );
+      toast.success("Export Excel généré avec succès");
+    } catch (err: unknown) {
+      toast.error(
+        await getExcelExportErrorMessage(
+          err,
+          "Erreur lors de l'export des chantiers",
+        ),
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return {
     // Data
     sites,
@@ -134,6 +166,7 @@ export function useSites() {
     isLoading,
     error,
     isFiltered,
+    isExporting,
 
     // Search
     searchInput,
@@ -161,6 +194,7 @@ export function useSites() {
     handleLoadNextPage,
     handleLoadPreviousPage,
     handleRefreshSites,
+    handleExportExcel,
     handleClearError,
   };
 }

@@ -34,6 +34,17 @@ export async function getAllConstructionSites(): Promise<
 }
 
 /**
+ * GET /construction-sites/export/excel
+ * Download every construction site as an Excel file.
+ */
+export function exportConstructionSitesToExcel() {
+  return apiClient.get<Blob>("/construction-sites/export/excel", {
+    responseType: "blob",
+    timeout: 60000,
+  });
+}
+
+/**
  * Get a paginated, filtered list of construction sites.
  * POST /construction-sites/list
  */
