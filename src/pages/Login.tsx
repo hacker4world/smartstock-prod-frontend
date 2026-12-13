@@ -19,11 +19,13 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { login } from "@/services/account.service";
 import { useAuthStore } from "@/store/authStore";
+import { useNotificationStore } from "@/store/notificationStore";
 import { AccountRole } from "@/models/Account.model";
 
 export const Login = () => {
   const navigate = useNavigate();
   const setAuth = useAuthStore((state) => state.setAuth);
+  const resetNotifications = useNotificationStore((state) => state.reset);
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -41,6 +43,9 @@ export const Login = () => {
       const { account, token } = response.data;
 
       setAuth(account, token);
+      // Force a fresh unseen fetch for this session, even when the same
+      // account logs back in without a full page reload.
+      resetNotifications();
       toast.success(response.message || "Connexion réussie");
       navigate("/");
     } catch (err: unknown) {

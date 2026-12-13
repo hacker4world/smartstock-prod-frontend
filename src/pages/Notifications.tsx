@@ -68,13 +68,17 @@ const typeConfig: Record<
     color: "text-sky-500",
     bg: "bg-sky-500/10",
   },
+  "task-completed": {
+    icon: CheckCircle2,
+    color: "text-emerald-500",
+    bg: "bg-emerald-500/10",
+  },
 };
 
 export function Notifications() {
   const {
     notifications,
     filteredNotifications,
-    setFilteredNotifications,
     activeFilter,
     setActiveFilter,
     isLoading,
@@ -210,6 +214,7 @@ function NotificationCard({ notification }: { notification: Notification }) {
               {notification.type === "new-return" && "Retour d'article :"}
               {notification.type === "stock-alert" && "Alerte du stock :"}
               {notification.type === "event-reminder" && "Rappel d'événement :"}
+              {notification.type === "task-completed" && "Tâche terminée :"}
             </h3>
             <p
               className={cn(

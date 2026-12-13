@@ -2,8 +2,10 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { FilterVerifiedAccountsModal } from "@/components/modals/verified-accounts/FilterVerifiedAccountsModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { StatusBanner } from "@/components/reusables/status-banner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useMemo } from "react";
 import { useVerifiedAccounts } from "@/hooks/verified-accounts/useVerifiedAccounts";
 import { useAuthStore } from "@/store/authStore";
 import { PermissionName } from "@/models/permissions.enum";
@@ -63,6 +65,16 @@ export const VerifiedAccounts = () => {
 
   const totalPages = Math.ceil(total / pageSize);
   const hasAccounts = accounts.length > 0;
+  const orderedAccounts = useMemo(() => {
+    if (!currentAccount?.id) return accounts;
+    const ownIndex = accounts.findIndex((a) => a.id === currentAccount.id);
+    if (ownIndex <= 0) return accounts;
+    return [
+      accounts[ownIndex],
+      ...accounts.slice(0, ownIndex),
+      ...accounts.slice(ownIndex + 1),
+    ];
+  }, [accounts, currentAccount?.id]);
   return (
     <DashboardLayout>
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -212,7 +224,7 @@ export const VerifiedAccounts = () => {
                 </td>
               </tr>
             ) : (
-              accounts.map((account: Account) => (
+              orderedAccounts.map((account: Account) => (
                 <tr
                   key={account.id}
                   className="border-b border-border/50 transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
@@ -225,6 +237,11 @@ export const VerifiedAccounts = () => {
                       <span className="font-medium text-foreground">
                         {account.firstname}
                       </span>
+                      {currentAccount?.id === account.id && (
+                        <Badge variant="secondary" className="text-xs">
+                          Votre compte
+                        </Badge>
+                      )}
                     </div>
                   </td>
                   <td className="px-6 py-4 align-middle">

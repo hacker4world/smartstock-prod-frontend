@@ -12,6 +12,7 @@ import { useConfirmedExports } from "@/hooks/confirmed-exports/useConfirmedExpor
 import {
   ArrowUpDown,
   Calendar,
+  Download,
   Filter,
   Loader2,
   MessageSquare,
@@ -60,6 +61,8 @@ export function ConfirmedExports() {
     showFilterModal,
     setShowFilterModal,
     handleClearFilters,
+    isExporting,
+    handleExportExcel,
   } = useConfirmedExports();
 
   const totalPages = Math.ceil(total / pageSize);
@@ -78,6 +81,19 @@ export function ConfirmedExports() {
             Gérez les sorties confirmées enregistrées
           </p>
         </div>
+        <Button
+          onClick={handleExportExcel}
+          variant="outline"
+          disabled={isExporting}
+          className="gap-2 border-border h-10 shadow-sm shrink-0"
+        >
+          {isExporting ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Download className="h-4 w-4" />
+          )}
+          Exporter Excel
+        </Button>
       </div>
 
       {/* Search & Actions Bar */}

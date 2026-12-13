@@ -72,7 +72,8 @@ export function DashboardHeader() {
   };
 
   const navigate = useNavigate();
-  const { notifications, unreadCountByType } = useNotificationStore();
+  const { notifications, unseenCountByType: unreadCountByType } =
+    useNotificationStore();
 
   // Recent notifications by type for the tabs
   const getNotificationsByType = (type: string) => {

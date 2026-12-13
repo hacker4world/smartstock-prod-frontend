@@ -66,3 +66,11 @@ export async function findRequestById(
   );
   return data;
 }
+
+/** GET /product-request/export/excel — Download every request as an Excel file */
+export function exportRequestsToExcel() {
+  return apiClient.get<Blob>(`${BASE_PATH}/export/excel`, {
+    responseType: "blob",
+    timeout: 60000,
+  });
+}

@@ -11,6 +11,7 @@ import { useConfirmedRequests } from "@/hooks/confirmed-requests/useConfirmedReq
 import { ProductRequestEntity } from "@/models/request.model";
 import {
   Calendar,
+  Download,
   Filter,
   HardHat,
   Loader2,
@@ -55,6 +56,8 @@ export function ConfirmedRequests() {
     handleLoadNextPage,
     handleLoadPreviousPage,
     handleRefreshRequests,
+    isExporting,
+    handleExportExcel,
   } = useConfirmedRequests();
 
   const hasRequests = requests.length > 0;
@@ -73,6 +76,19 @@ export function ConfirmedRequests() {
             exportations.
           </p>
         </div>
+        <Button
+          onClick={handleExportExcel}
+          variant="outline"
+          disabled={isExporting}
+          className="gap-2 border-border h-10 shadow-sm shrink-0"
+        >
+          {isExporting ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Download className="h-4 w-4" />
+          )}
+          Exporter Excel
+        </Button>
       </div>
 
       {/* Search & Actions */}

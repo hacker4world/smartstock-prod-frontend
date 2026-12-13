@@ -65,10 +65,23 @@ export interface LoginResponseData {
   token: string;
 }
 
+export const ACCOUNT_ACTIVITY_TYPES = [
+  "imports",
+  "exports",
+  "requests",
+  "returns",
+  "constructionSites",
+] as const;
+
+export type AccountActivityType = (typeof ACCOUNT_ACTIVITY_TYPES)[number];
+
+export type AccountActivityCounts = Record<AccountActivityType, number>;
+
 export interface AccountActivity {
   imports: any[]; // Replace 'any' with Import model if available
   exports: any[]; // Replace 'any' with Export model if available
   requests: any[]; // Replace 'any' with ProductRequest model if available
   returns: any[]; // Replace 'any' with Return model if available
   constructionSites: any[]; // Replace 'any' with ConstructionSite model if available
+  counts: AccountActivityCounts;
 }

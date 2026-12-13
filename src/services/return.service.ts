@@ -50,3 +50,11 @@ export async function findOneReturn(
   );
   return data;
 }
+
+/** GET /product-return/export/excel — Download every return as an Excel file */
+export function exportReturnsToExcel() {
+  return apiClient.get<Blob>(`${BASE_PATH}/export/excel`, {
+    responseType: "blob",
+    timeout: 60000,
+  });
+}

@@ -30,10 +30,12 @@ import { cn } from "@/lib/utils";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import logo from "@/assets/logo.jfif";
 import { useAuthStore } from "@/store/authStore";
-import { useNavBadgeStore } from "@/store/navBadgeStore";
+import { useNotificationStore } from "@/store/notificationStore";
+import { badgeRouteForType, typesForRoute } from "@/lib/notificationBadges";
 import { PermissionName } from "@/models/permissions.enum";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout } from "@/services/account.service";
+import { markAllNotificationsSeen } from "@/services/notifications.service";
 import type { Account } from "@/models/Account.model";
 
 // ── Type for navigation items with optional permission ──
@@ -498,13 +500,36 @@ function SidebarNav({
   onLogout: () => void;
 }) {
   const location = useLocation();
-  const badges = useNavBadgeStore((state) => state.badges);
-  const clearForPath = useNavBadgeStore((state) => state.clearForPath);
+  const notifications = useNotificationStore((state) => state.notifications);
+  const markTypesAsSeen = useNotificationStore((state) => state.markTypesAsSeen);
 
-  // Opening a page resets its counter
+  // Badge counts are derived from the per-user unseen notifications.
+  const badges = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const notification of notifications) {
+      if (notification.isSeen) continue;
+      const route = badgeRouteForType(notification.type);
+      if (!route) continue;
+      counts[route] = (counts[route] ?? 0) + 1;
+    }
+    return counts;
+  }, [notifications]);
+
+  // Opening a page marks its notification type(s) as seen for this user.
   useEffect(() => {
-    clearForPath(location.pathname);
-  }, [location.pathname, clearForPath]);
+    const types = typesForRoute(location.pathname);
+    if (types.length === 0) return;
+
+    const unseenCounts = useNotificationStore.getState().unseenCountByType;
+    const typesToMark = types.filter((type) => (unseenCounts[type] ?? 0) > 0);
+    if (typesToMark.length === 0) return;
+
+    Promise.all(typesToMark.map((type) => markAllNotificationsSeen(type)))
+      .then(() => markTypesAsSeen(typesToMark))
+      .catch(() => {
+        // Keep the badges on failure; the next visit retries.
+      });
+  }, [location.pathname, markTypesAsSeen]);
 
   return (
     <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-4">
@@ -593,7 +618,7 @@ export function DashboardSidebar() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const clearAuth = useAuthStore((state) => state.clearAuth);
-  const clearBadges = useNavBadgeStore((state) => state.clearAll);
+  const resetNotifications = useNotificationStore((state) => state.reset);
 
   const handleLogout = async () => {
     try {
@@ -602,7 +627,7 @@ export function DashboardSidebar() {
       // Even if the API call fails, we still log out locally
     }
     clearAuth();
-    clearBadges();
+    resetNotifications();
     queryClient.clear(); // Clear all React Query cache
     navigate("/login");
   };

@@ -3,7 +3,11 @@ import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 import { ProductRequestEntity } from "@/models/request.model";
 import { useConfirmedRequestStore } from "@/store/confirmedRequestsStore";
-import { turnRequestIntoExport } from "@/services/request.service";
+import {
+  exportRequestsToExcel,
+  turnRequestIntoExport,
+} from "@/services/request.service";
+import { useExcelExport } from "@/hooks/useExcelExport";
 import { useAuthStore } from "@/store/authStore"; // adjust the import path to your actual auth store
 import axios from "axios";
 
@@ -12,6 +16,11 @@ export function useConfirmedRequests() {
 
   // ── Search & Pagination ─────────────────────────
   const [searchInput, setSearchInput] = useState("");
+  const { isExporting, handleExportExcel } = useExcelExport(
+    exportRequestsToExcel,
+    "demandes",
+    "Erreur lors de l'export des demandes",
+  );
 
   // Load the first page on mount and drop the listing data on leave.
   useEffect(() => {
@@ -168,5 +177,7 @@ export function useConfirmedRequests() {
     openConvertModal,
     closeConvertModal,
     handleConvertSubmit,
+    isExporting,
+    handleExportExcel,
   };
 }

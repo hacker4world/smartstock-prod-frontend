@@ -3,7 +3,8 @@ import { io } from "socket.io-client";
 import { base_url } from "@/services/axios.client";
 import { toast } from "sonner";
 import { useNotificationStore } from "@/store/notificationStore";
-import { useNavBadgeStore } from "@/store/navBadgeStore";
+import { typesForRoute } from "@/lib/notificationBadges";
+import { markNotificationSeen } from "@/services/notifications.service";
 import { Notification, NotificationType } from "@/hooks/useNotifications";
 import {
   CircleUser,
@@ -12,6 +13,7 @@ import {
   HardHat,
   TriangleAlert,
   CalendarClock,
+  CheckCircle2,
 } from "lucide-react";
 
 interface StockAlertPayload {
@@ -32,6 +34,7 @@ const typeMeta: Record<string, { icon: React.ElementType; label: string }> = {
   "new-return": { icon: HardHat, label: "Retour d'article" },
   "stock-alert": { icon: TriangleAlert, label: "Alerte stock" },
   "event-reminder": { icon: CalendarClock, label: "Rappel d'événement" },
+  "task-completed": { icon: CheckCircle2, label: "Tâche terminée" },
 };
 
 export function useWebSocketNotification() {
@@ -49,19 +52,22 @@ export function useWebSocketNotification() {
       console.log("Socket.IO connecté");
     });
 
-    socket.on("notification", (data: Notification) => {
-      // eslint-disable-next-line no-console
-      console.log("WS notification received", data?.type, data?.id);
+    socket.on("notification", (data: Omit<Notification, "isSeen">) => {
       try {
-        // Add to Zustand store
-        addNotification(data);
-        // eslint-disable-next-line no-console
-        console.log("WS addNotification ok");
+        // A freshly broadcast notification is unseen for every connected user
+        // unless they are already looking at the page it points to.
+        const alreadyOnTargetPage = typesForRoute(
+          window.location.pathname,
+        ).includes(data.type);
+        addNotification({ ...data, isSeen: alreadyOnTargetPage });
 
-        // Bump the green counter on the related list page (unless already there)
-        useNavBadgeStore.getState().incrementForType(data.type, data.date);
-        // eslint-disable-next-line no-console
-        console.log("WS badge ok");
+        if (alreadyOnTargetPage) {
+          markNotificationSeen(data.id).catch(() => {
+            // The notification will stay unseen server-side and reappear at
+            // the next login; the local UI stays consistent for now.
+          });
+        }
+
         (window as any).__hookToast = toast;
 
         // Show a toast. Stock alerts get a dedicated warning toast from the

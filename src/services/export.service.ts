@@ -74,3 +74,11 @@ export async function removeExport(id: number): Promise<SuccessResponse<null>> {
   );
   return data;
 }
+
+/** GET /exports/export/excel — Download every export as an Excel file */
+export function exportExportsToExcel() {
+  return apiClient.get<Blob>(`${BASE_PATH}/export/excel`, {
+    responseType: "blob",
+    timeout: 60000,
+  });
+}

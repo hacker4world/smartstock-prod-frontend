@@ -264,7 +264,7 @@ const permissionGroups = [
   {
     entity: "Application mobile",
     icon: Smartphone,
-    permissions: ["ACCESS_MOBILE_APP"],
+    permissions: ["ACCESS_MOBILE_APP", "MANAGE_ALL_CONSTRUCTION_SITES"],
   },
 ];
 
@@ -364,6 +364,7 @@ const permissionLabels: Record<string, string> = {
   DELETE_TASK: "Supprimer",
   // Mobile app
   ACCESS_MOBILE_APP: "Accéder à l'application mobile",
+  MANAGE_ALL_CONSTRUCTION_SITES: "Gérer tous les chantiers",
 };
 
 interface CreateRoleModalProps {

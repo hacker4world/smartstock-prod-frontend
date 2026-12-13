@@ -121,3 +121,11 @@ export async function deleteImport(id: number): Promise<SuccessResponse<null>> {
   );
   return response.data;
 }
+
+/** GET /imports/export/excel — Download every import as an Excel file */
+export function exportImportsToExcel() {
+  return apiClient.get<Blob>(`${BASE_URL}/export/excel`, {
+    responseType: "blob",
+    timeout: 60000,
+  });
+}

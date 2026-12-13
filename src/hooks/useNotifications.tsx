@@ -11,6 +11,7 @@ export enum NotificationType {
   NEW_RETURN = "new-return",
   STOCK_ALERT = "stock-alert",
   EVENT_REMINDER = "event-reminder",
+  TASK_COMPLETED = "task-completed",
 }
 
 export interface Notification {
@@ -18,7 +19,8 @@ export interface Notification {
   date: string;
   message: string;
   type: NotificationType;
-  isRead: boolean;
+  /** Whether the logged-in account has seen this notification. */
+  isSeen: boolean;
 }
 
 export const notificationTypes = [
@@ -30,10 +32,11 @@ export const notificationTypes = [
   { value: "new-return", label: "Retours d'articles" },
   { value: "stock-alert", label: "Alertes du stock" },
   { value: "event-reminder", label: "Rappels d'événements" },
+  { value: "task-completed", label: "Tâches terminées" },
 ];
 
 export function useNotifications() {
-  const { notifications, setNotifications, addNotification, markAllAsRead } =
+  const { notifications, setNotifications, addNotification, markOneAsSeen } =
     useNotificationStore();
 
   const [activeFilter, setActiveFilter] = useState("all");
@@ -47,7 +50,7 @@ export function useNotifications() {
         setNotifications(response.data.data.items);
       })
       .finally(() => setIsLoading(false));
-  }, []);
+  }, [setNotifications]);
 
   // Derive filtered list reactively (re-runs when notifications or filter change)
   const filteredNotifications = useMemo(() => {
@@ -63,6 +66,6 @@ export function useNotifications() {
     isLoading,
     setIsLoading,
     addNotification,
-    markAllAsRead,
+    markOneAsSeen,
   };
 }

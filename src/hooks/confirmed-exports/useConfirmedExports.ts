@@ -2,7 +2,11 @@ import { ExportEntity } from "@/models/export.model";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useConfirmedExportStore } from "@/store/confirmedExportsStore";
-import { removeExport } from "@/services/export.service";
+import {
+  exportExportsToExcel,
+  removeExport,
+} from "@/services/export.service";
+import { useExcelExport } from "@/hooks/useExcelExport";
 import { isAxiosError } from "axios";
 
 function extractDeleteErrorMessage(err: unknown): string {
@@ -33,6 +37,11 @@ export function useConfirmedExports() {
 
   // Filter modal state
   const [showFilterModal, setShowFilterModal] = useState(false);
+  const { isExporting, handleExportExcel } = useExcelExport(
+    exportExportsToExcel,
+    "sorties",
+    "Erreur lors de l'export des sorties",
+  );
 
   // Zustand store
   const {
@@ -179,5 +188,7 @@ export function useConfirmedExports() {
     clearFilters,
     handleClearFilters,
     clearError,
+    isExporting,
+    handleExportExcel,
   };
 }

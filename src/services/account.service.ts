@@ -9,6 +9,7 @@ import {
   LoginDto,
   LoginResponseData,
   AccountActivity,
+  AccountActivityType,
 } from "../models/Account.model";
 
 const BASE_URL = "/accounts";
@@ -74,9 +75,11 @@ export const login = async (
 
 export const getAccountActivity = async (
   id: number,
+  type?: AccountActivityType,
 ): Promise<SuccessResponse<AccountActivity>> => {
   const { data } = await apiClient.get<SuccessResponse<AccountActivity>>(
     `${BASE_URL}/${id}/activity`,
+    { params: type ? { type } : undefined },
   );
   return data;
 };

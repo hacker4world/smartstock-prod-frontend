@@ -2,6 +2,8 @@
 import { useState, useEffect } from "react";
 import { useConfirmedReturnStore } from "@/store/confirmedReturnsStore";
 import { ReturnEntity } from "@/models/return.model";
+import { exportReturnsToExcel } from "@/services/return.service";
+import { useExcelExport } from "@/hooks/useExcelExport";
 
 export function useConfirmedReturns() {
   const store = useConfirmedReturnStore();
@@ -11,6 +13,11 @@ export function useConfirmedReturns() {
     ReturnEntity | undefined
   >();
   const [showFilterModal, setShowFilterModal] = useState(false);
+  const { isExporting, handleExportExcel } = useExcelExport(
+    exportReturnsToExcel,
+    "retours",
+    "Erreur lors de l'export des retours",
+  );
 
   useEffect(() => {
     store.fetchReturns(true);
@@ -73,5 +80,7 @@ export function useConfirmedReturns() {
     setShowFilterModal,
     clearFilters: store.clearFilters,
     handleClearFilters,
+    isExporting,
+    handleExportExcel,
   };
 }

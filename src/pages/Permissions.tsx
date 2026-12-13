@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -58,9 +59,15 @@ export function Permissions() {
     fetchRoles();
   }, [fetchRoles]);
 
-  const filteredRoles = roles.filter((role) =>
-    role.name.toLowerCase().includes(searchQuery.toLowerCase()),
-  );
+  const filteredRoles = roles
+    .filter((role) =>
+      role.name.toLowerCase().includes(searchQuery.toLowerCase()),
+    )
+    .sort((a, b) => {
+      if (a.id === currentRole?.id) return -1;
+      if (b.id === currentRole?.id) return 1;
+      return 0;
+    });
 
   const handleConfirmDelete = async () => {
     if (!roleToDelete) return;
@@ -174,8 +181,13 @@ export function Permissions() {
                   className="border-b border-border/50 transition-colors hover:bg-muted/30"
                 >
                   <td className="p-6 align-middle">
-                    <div className="font-medium text-foreground">
-                      {role.name}
+                    <div className="flex items-center gap-2 font-medium text-foreground">
+                      <span>{role.name}</span>
+                      {currentRole?.id === role.id && (
+                        <Badge variant="secondary" className="text-xs">
+                          Votre rôle
+                        </Badge>
+                      )}
                     </div>
                   </td>
                   <td className="p-6 align-middle">
