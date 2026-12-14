@@ -75,6 +75,13 @@ const typeConfig: Record<
   },
 };
 
+/** Used when the API returns a type the frontend does not know (yet). */
+const fallbackTypeConfig: (typeof typeConfig)[NotificationType] = {
+  icon: Bell,
+  color: "text-muted-foreground",
+  bg: "bg-muted",
+};
+
 export function Notifications() {
   const {
     notifications,
@@ -181,7 +188,7 @@ export function Notifications() {
 }
 
 function NotificationCard({ notification }: { notification: Notification }) {
-  const config = typeConfig[notification.type];
+  const config = typeConfig[notification.type] ?? fallbackTypeConfig;
   const Icon = config.icon;
 
   return (
@@ -215,6 +222,7 @@ function NotificationCard({ notification }: { notification: Notification }) {
               {notification.type === "stock-alert" && "Alerte du stock :"}
               {notification.type === "event-reminder" && "Rappel d'événement :"}
               {notification.type === "task-completed" && "Tâche terminée :"}
+              {!(notification.type in typeConfig) && "Notification :"}
             </h3>
             <p
               className={cn(
@@ -243,7 +251,7 @@ function NotificationCard({ notification }: { notification: Notification }) {
           >
             {
               notificationTypes.find((t) => t.value === notification.type)
-                ?.label
+                ?.label ?? "Notification"
             }
           </Badge>
         </div>
