@@ -51,6 +51,7 @@ export function useSites() {
     setSearchQuery,
     searchSites,
     clearSearch,
+    clearFilters,
     removeSite,
     clearError,
     reset,
@@ -68,6 +69,13 @@ export function useSites() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Keep the visible search box aligned with the store. This clears the input
+  // when the search or the filters are reset from outside this hook (e.g. the
+  // filter modal calls `clearFilters`, which also clears the search query).
+  useEffect(() => {
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
 
   // Triggered on Enter key press — performs the actual search API call
   const handleSearchSubmit = () => {
@@ -156,6 +164,12 @@ export function useSites() {
     }
   };
 
+  // Full reset: clear the search and every advanced filter, then reload page 1.
+  const handleResetFilters = () => {
+    setSearchInput("");
+    void clearFilters().catch(() => {});
+  };
+
   return {
     // Data
     sites,
@@ -174,6 +188,7 @@ export function useSites() {
     searchQuery,
     clearSearch,
     handleSearchSubmit,
+    handleResetFilters,
 
     // Selected
     selectedSite,

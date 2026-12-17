@@ -3,7 +3,7 @@ import { Subfamily } from "./Subfamily.model";
 export interface Category {
   id: number;
   name: string;
-  subfamily?: Subfamily;
+  subfamily?: Subfamily | null;
   createdAt: string;
   updatedAt: string;
 }

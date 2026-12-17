@@ -50,7 +50,7 @@ export function Manufacturers() {
     isExporting,
     searchInput,
     setSearchInput,
-    clearSearch,
+    handleResetFilters,
     selectedManufacturer,
     setSelectedManufacturer,
     showCreateModal,
@@ -175,10 +175,7 @@ export function Manufacturers() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
-              setSearchInput("");
-              clearSearch();
-            }}
+            onClick={handleResetFilters}
             className="h-8 text-xs"
           >
             Réinitialiser

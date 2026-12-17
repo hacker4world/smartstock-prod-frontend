@@ -223,7 +223,7 @@ export function ConfirmedRequests() {
                   className="border-b border-border/50 hover:bg-muted/50"
                 >
                   <td className="px-6 py-4">
-                    {req.constructionSite?.name || "—"}
+                    {req.constructionSite?.name || req.constructionSiteName || "—"}
                   </td>
                   <td className="px-6 py-4">
                     {req.date

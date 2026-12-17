@@ -92,7 +92,11 @@ export function ConfirmedReturnDetailsModal({
                 Chantier
               </label>
               <Input
-                value={returnData.constructionSite?.name ?? "—"}
+                value={
+                  returnData.constructionSite?.name ??
+                  returnData.constructionSiteName ??
+                  "—"
+                }
                 readOnly
                 disabled
                 className="bg-muted/30 cursor-default"

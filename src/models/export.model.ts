@@ -93,8 +93,9 @@ export interface ExportEntity {
   observation: string | null;
   confirmed: boolean;
   exportType: ExportType;
-  warehouse: WarehouseModel;
-  constructionSite: ConstructionSite;
+  warehouse: WarehouseModel | null;
+  constructionSite: ConstructionSite | null;
+  constructionSiteName?: string | null;
   entrepriseName: string | null;
   address: string | null;
   matriculeFiscale: string | null;
@@ -103,7 +104,7 @@ export interface ExportEntity {
   transporterName: string | null;
   transporterMatricule: string | null;
   exportItems: ExportItem[];
-  account: Account;
+  account: Account | null;
   createdAt: string;
   updatedAt: string;
   ficheExpedition: string;

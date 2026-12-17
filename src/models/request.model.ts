@@ -7,12 +7,13 @@ export interface ProductRequestEntity {
   constructionSite?: {
     id: number;
     name: string; // display name
-  };
+  } | null;
+  constructionSiteName?: string | null;
   account?: {
     id: number;
     firstname: string;
     lastname: string;
-  };
+  } | null;
   requestItems?: Array<{
     id: number;
     requestedStock: number;

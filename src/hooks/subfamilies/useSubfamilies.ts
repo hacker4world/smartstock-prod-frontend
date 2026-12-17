@@ -41,6 +41,7 @@ export function useSubfamilies() {
     page,
     pageSize,
     lastPage,
+    searchQuery,
     isFiltered,
     isLoading,
     error,
@@ -51,6 +52,7 @@ export function useSubfamilies() {
     setSearchQuery,
     searchSubfamilies,
     clearSearch,
+    clearFilters,
     removeSubfamily,
     clearError,
     reset,
@@ -68,6 +70,13 @@ export function useSubfamilies() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Keep the visible search box aligned with the store. This clears the input
+  // when the search or the filters are reset from outside this hook (e.g. the
+  // filter modal calls `clearFilters`, which also clears the search query).
+  useEffect(() => {
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
 
   // Triggered on Enter key press — performs the actual search
   const handleSearchSubmit = () => {
@@ -150,6 +159,12 @@ export function useSubfamilies() {
     }
   };
 
+  // Full reset: clear the search and every advanced filter, then reload page 1.
+  const handleResetFilters = () => {
+    setSearchInput("");
+    void clearFilters().catch(() => {});
+  };
+
   return {
     // Data
     subfamilies,
@@ -168,8 +183,10 @@ export function useSubfamilies() {
     // Search
     searchInput,
     setSearchInput,
+    searchQuery,
     clearSearch,
     handleSearchSubmit,
+    handleResetFilters,
 
     // Selected
     selectedSubfamily,

@@ -268,7 +268,11 @@ export function ConfirmedExportDetails() {
                   Chantier
                 </label>
                 <Input
-                  value={exportData.constructionSite?.name ?? "—"}
+                  value={
+                  exportData.constructionSite?.name ??
+                  exportData.constructionSiteName ??
+                  "—"
+                }
                   readOnly
                   disabled
                   className="bg-muted/30 cursor-default"

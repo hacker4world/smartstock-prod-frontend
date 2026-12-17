@@ -4,8 +4,8 @@ import { Family } from "./family.model";
 export interface Subfamily {
   id: number;
   name: string;
-  familyId?: number;
-  family?: Family; // <-- The API returns the full family object
+  familyId?: number | null;
+  family?: Family | null; // <-- The API returns the full family object
   categories?: Category[];
   createdAt: string;
   updatedAt: string;
@@ -15,7 +15,7 @@ export interface Subfamily {
 export interface SubfamilyModel {
   id: number;
   name: string;
-  familyId?: number;
+  familyId?: number | null;
   familyName?: string;
   categories?: Category[];
   createdAt: string;

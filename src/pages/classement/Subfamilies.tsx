@@ -44,7 +44,7 @@ export function Subfamilies() {
     isExporting,
     searchInput,
     setSearchInput,
-    clearSearch,
+    handleResetFilters,
     selectedSubfamily,
     setSelectedSubfamily,
     showCreateModal,
@@ -167,10 +167,7 @@ export function Subfamilies() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
-              setSearchInput("");
-              clearSearch();
-            }}
+            onClick={handleResetFilters}
             className="h-8 text-xs"
           >
             Réinitialiser

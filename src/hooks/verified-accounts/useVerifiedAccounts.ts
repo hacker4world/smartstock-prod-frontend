@@ -32,6 +32,7 @@ export function useVerifiedAccounts() {
     page,
     pageSize,
     lastPage,
+    searchQuery,
     isFiltered,
     isLoading,
     error,
@@ -42,6 +43,7 @@ export function useVerifiedAccounts() {
     setSearchQuery,
     searchAccounts,
     clearSearch,
+    clearFilters,
     removeAccount,
     clearError,
     reset,
@@ -58,6 +60,13 @@ export function useVerifiedAccounts() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Keep the visible search box aligned with the store. This clears the input
+  // when the search or the filters are reset from outside this hook (e.g. the
+  // filter modal calls `clearFilters`, which also clears the search query).
+  useEffect(() => {
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
 
   // Triggered on Enter key press — performs the actual search API call
   const handleSearchSubmit = () => {
@@ -122,6 +131,12 @@ export function useVerifiedAccounts() {
     clearError();
   };
 
+  // Full reset: clear the search and every advanced filter, then reload page 1.
+  const handleResetFilters = () => {
+    setSearchInput("");
+    void clearFilters().catch(() => {});
+  };
+
   return {
     // Data
     accounts,
@@ -136,8 +151,10 @@ export function useVerifiedAccounts() {
     // Search
     searchInput,
     setSearchInput,
+    searchQuery,
     clearSearch,
     handleSearchSubmit,
+    handleResetFilters,
 
     // Selected
     selectedAccount,

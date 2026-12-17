@@ -108,11 +108,11 @@ export interface ImportResponse {
   bonDeCommande: string;
   bonDeLivraison: string;
   supplier: SupplierResponse | null;
-  manufacturer: ManufacturerResponse;
+  manufacturer: ManufacturerResponse | null;
   importItems: ImportItemResponse[];
   createdAt: string;
   updatedAt: string;
-  account: Account;
+  account: Account | null;
 }
 
 export interface PaginatedImportsResponse {

@@ -190,7 +190,11 @@ export function ConfirmedReturnDetails() {
                 <HardHat className="h-4 w-4" /> Chantier
               </label>
               <Input
-                value={returnData.constructionSite?.name ?? "—"}
+                value={
+                  returnData.constructionSite?.name ??
+                  returnData.constructionSiteName ??
+                  "—"
+                }
                 readOnly
                 disabled
                 className="bg-muted/50"

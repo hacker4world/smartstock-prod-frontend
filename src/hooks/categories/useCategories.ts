@@ -52,6 +52,7 @@ export function useCategories() {
     setSearchQuery,
     searchCategories,
     clearSearch,
+    clearFilters,
     removeCategory,
     clearError,
     reset,
@@ -69,6 +70,13 @@ export function useCategories() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Keep the visible search box aligned with the store. This clears the input
+  // when the search or the filters are reset from outside this hook (e.g. the
+  // filter modal calls `clearFilters`, which also clears the search query).
+  useEffect(() => {
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
 
   // Triggered on Enter key press — performs the actual search API call
   const handleSearchSubmit = () => {
@@ -157,6 +165,12 @@ export function useCategories() {
     }
   };
 
+  // Full reset: clear the search and every advanced filter, then reload page 1.
+  const handleResetFilters = () => {
+    setSearchInput("");
+    void clearFilters().catch(() => {});
+  };
+
   return {
     // Data
     categories,
@@ -175,6 +189,7 @@ export function useCategories() {
     searchQuery,
     clearSearch,
     handleSearchSubmit,
+    handleResetFilters,
 
     // Selected
     selectedCategory,

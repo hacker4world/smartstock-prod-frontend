@@ -37,7 +37,7 @@ export const VerifiedAccounts = () => {
     isFiltered,
     searchInput,
     setSearchInput,
-    clearSearch,
+    handleResetFilters,
     handleSearchSubmit,
     selectedAccount,
     setSelectedAccount,
@@ -149,10 +149,7 @@ export const VerifiedAccounts = () => {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
-              setSearchInput("");
-              clearSearch();
-            }}
+            onClick={handleResetFilters}
             className="h-8 text-xs"
           >
             Réinitialiser

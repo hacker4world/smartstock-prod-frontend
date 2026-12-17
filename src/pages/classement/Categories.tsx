@@ -48,7 +48,7 @@ export function Categories() {
     isExporting,
     searchInput,
     setSearchInput,
-    clearSearch,
+    handleResetFilters,
     selectedCategory,
     setSelectedCategory,
     showCreateModal,
@@ -169,10 +169,7 @@ export function Categories() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
-              setSearchInput("");
-              clearSearch();
-            }}
+            onClick={handleResetFilters}
             className="h-8 text-xs"
           >
             Réinitialiser

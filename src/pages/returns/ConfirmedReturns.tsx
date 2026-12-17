@@ -209,7 +209,7 @@ export function ConfirmedReturns() {
                   className="border-b border-border/50 hover:bg-muted/50"
                 >
                   <td className="px-6 py-4">
-                    {ret.constructionSite?.name || "—"}
+                    {ret.constructionSite?.name || ret.constructionSiteName || "—"}
                   </td>
                   <td className="px-6 py-4">
                     {ret.date

@@ -149,7 +149,11 @@ export function RequestDetailsModal({
                   Chantier
                 </label>
                 <Input
-                  value={requestData.constructionSite?.name ?? "—"}
+                  value={
+                    requestData.constructionSite?.name ??
+                    requestData.constructionSiteName ??
+                    "—"
+                  }
                   readOnly
                   disabled
                   className="bg-muted/30 cursor-default"

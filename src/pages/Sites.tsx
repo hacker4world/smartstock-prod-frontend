@@ -51,7 +51,7 @@ export function Sites() {
     isExporting,
     searchInput,
     setSearchInput,
-    clearSearch,
+    handleResetFilters,
     selectedSite,
     setSelectedSite,
     showCreateModal,
@@ -173,10 +173,7 @@ export function Sites() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
-              setSearchInput("");
-              clearSearch();
-            }}
+            onClick={handleResetFilters}
             className="h-8 text-xs"
           >
             Réinitialiser

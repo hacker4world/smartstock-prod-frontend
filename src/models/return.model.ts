@@ -6,12 +6,13 @@ export interface ReturnEntity {
   constructionSite?: {
     id: number;
     name: string;
-  };
+  } | null;
+  constructionSiteName?: string | null;
   account?: {
     id: number;
     firstname: string;
     lastname: string;
-  };
+  } | null;
   transporterName: string;
   transporterMatricule: string;
   bonRetour: string;

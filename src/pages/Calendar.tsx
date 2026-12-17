@@ -81,8 +81,8 @@ function mapApiDataToEvents(data: CalendarMonthData): CalendarEvent[] {
           ? (exp.clientName ?? "Client externe")
           : exp.warehouse
             ? `Dépôt: ${exp.warehouse.name}`
-            : exp.constructionSite
-              ? `Chantier: ${exp.constructionSite.name}`
+            : (exp.constructionSite?.name ?? exp.constructionSiteName)
+              ? `Chantier: ${exp.constructionSite?.name ?? exp.constructionSiteName}`
               : undefined,
     });
   });
@@ -94,7 +94,7 @@ function mapApiDataToEvents(data: CalendarMonthData): CalendarEvent[] {
       date: parseISO(req.date),
       type: "request",
       confirmed: req.confirmed, // <-- NEW
-      details: req.constructionSite?.name ?? "",
+      details: req.constructionSite?.name ?? req.constructionSiteName ?? "",
     });
   });
 
@@ -105,7 +105,7 @@ function mapApiDataToEvents(data: CalendarMonthData): CalendarEvent[] {
       date: parseISO(ret.date),
       type: "retour",
       confirmed: ret.confirmed, // <-- NEW
-      details: ret.constructionSite?.name ?? "",
+      details: ret.constructionSite?.name ?? ret.constructionSiteName ?? "",
     });
   });
 

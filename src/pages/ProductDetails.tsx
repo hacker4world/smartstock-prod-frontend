@@ -155,8 +155,8 @@ function mapApiDataToEvents(data: CalendarMonthData): CalendarEvent[] {
           ? (exp.clientName ?? "Client externe")
           : exp.warehouse
             ? `Dépôt: ${exp.warehouse.name}`
-            : exp.constructionSite
-              ? `Chantier: ${exp.constructionSite.name}`
+            : (exp.constructionSite?.name ?? exp.constructionSiteName)
+              ? `Chantier: ${exp.constructionSite?.name ?? exp.constructionSiteName}`
               : undefined,
     });
   });
@@ -911,8 +911,9 @@ function AnalyticsTab({ productId }: { productId: number }) {
                         ? (exp.clientName ?? "Client externe")
                         : exp.warehouse
                           ? `Dépôt: ${exp.warehouse.name}`
-                          : exp.constructionSite
-                            ? `Chantier: ${exp.constructionSite.name}`
+                          : (exp.constructionSite?.name ??
+                              exp.constructionSiteName)
+                            ? `Chantier: ${exp.constructionSite?.name ?? exp.constructionSiteName}`
                             : "—";
                     return (
                       <TableRow key={exp.id}>
@@ -1034,7 +1035,7 @@ function AnalyticsTab({ productId }: { productId: number }) {
                           locale: fr,
                         })}
                       </TableCell>
-                      <TableCell>{req.constructionSite?.name ?? "—"}</TableCell>
+                      <TableCell>{req.constructionSite?.name ?? req.constructionSiteName ?? "—"}</TableCell>
                       <TableCell>
                         {req.account
                           ? `${req.account.firstname} ${req.account.lastname}`
@@ -1139,7 +1140,7 @@ function AnalyticsTab({ productId }: { productId: number }) {
                           locale: fr,
                         })}
                       </TableCell>
-                      <TableCell>{ret.constructionSite?.name ?? "—"}</TableCell>
+                      <TableCell>{ret.constructionSite?.name ?? ret.constructionSiteName ?? "—"}</TableCell>
                       <TableCell>
                         {ret.account
                           ? `${ret.account.firstname} ${ret.account.lastname}`

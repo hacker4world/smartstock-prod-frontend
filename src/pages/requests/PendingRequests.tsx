@@ -221,7 +221,7 @@ export function PendingRequests() {
                 >
                   <td className="px-6 py-4 align-middle">
                     <span className="font-medium text-foreground">
-                      {req.constructionSite?.name || "—"}
+                      {req.constructionSite?.name || req.constructionSiteName || "—"}
                     </span>
                   </td>
                   <td className="px-6 py-4 align-middle">

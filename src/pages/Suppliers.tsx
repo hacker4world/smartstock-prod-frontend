@@ -46,7 +46,7 @@ export function Suppliers() {
     isExporting,
     searchInput,
     setSearchInput,
-    clearSearch,
+    handleResetFilters,
     selectedSupplier,
     setSelectedSupplier,
     showCreateModal,
@@ -171,10 +171,7 @@ export function Suppliers() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
-              setSearchInput("");
-              clearSearch();
-            }}
+            onClick={handleResetFilters}
             className="h-8 text-xs"
           >
             Réinitialiser

@@ -203,7 +203,7 @@ export function PendingReturns() {
                 >
                   <td className="px-6 py-4 align-middle">
                     <span className="font-medium text-foreground">
-                      {ret.constructionSite?.name || "—"}
+                      {ret.constructionSite?.name || ret.constructionSiteName || "—"}
                     </span>
                   </td>
                   <td className="px-6 py-4 align-middle">

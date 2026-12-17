@@ -175,7 +175,11 @@ export function ConfirmedRequestDetails() {
               <HardHat className="h-4 w-4" /> Chantier
             </label>
             <Input
-              value={requestData.constructionSite?.name ?? "—"}
+              value={
+                requestData.constructionSite?.name ??
+                requestData.constructionSiteName ??
+                "—"
+              }
               readOnly
               disabled
               className="bg-muted/50"
