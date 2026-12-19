@@ -74,6 +74,7 @@ import { PermissionName } from "@/models/permissions.enum";
 import { toast } from "sonner";
 import axios from "axios";
 import { CreateTaskModal } from "@/components/modals/sites/CreateTaskModal";
+import { EditTaskNameModal } from "@/components/modals/sites/EditTaskNameModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { ConfirmActionModal } from "@/components/reusables/ConfirmActionModal";
 import { TasksTable } from "@/components/dashboard/TasksTable";
@@ -213,6 +214,7 @@ export function ConstructionSiteHistory() {
   );
   const canViewTask = permissionSet.has(PermissionName.VIEW_TASK);
   const canCreateTask = permissionSet.has(PermissionName.CREATE_TASK);
+  const canUpdateTask = permissionSet.has(PermissionName.UPDATE_TASK);
   const canUpdateTaskStatus = permissionSet.has(
     PermissionName.UPDATE_TASK_STATUS,
   );
@@ -243,6 +245,7 @@ export function ConstructionSiteHistory() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [tasksLoading, setTasksLoading] = useState(false);
   const [createTaskOpen, setCreateTaskOpen] = useState(false);
+  const [editTask, setEditTask] = useState<Task | null>(null);
   const [deleteTaskId, setDeleteTaskId] = useState<number | null>(null);
   const [statusUpdatingIds, setStatusUpdatingIds] = useState<Set<number>>(
     new Set(),
@@ -338,6 +341,12 @@ export function ConstructionSiteHistory() {
         return next;
       });
     }
+  };
+
+  const handleTaskRenamed = (updatedTask: Task) => {
+    setTasks((prev) =>
+      prev.map((t) => (t.id === updatedTask.id ? updatedTask : t)),
+    );
   };
 
   const handleDeleteTask = async () => {
@@ -870,6 +879,7 @@ export function ConstructionSiteHistory() {
           <TasksTable
             tasks={tasks}
             loading={tasksLoading}
+            canUpdateTask={canUpdateTask && site?.status !== "completed"}
             canUpdateTaskStatus={
               canUpdateTaskStatus && site?.status !== "completed"
             }
@@ -877,6 +887,10 @@ export function ConstructionSiteHistory() {
             canCreateTask={canCreateTask && site?.status !== "completed"}
             statusUpdatingIds={statusUpdatingIds}
             onUpdateStatus={handleUpdateTaskStatus}
+            onEdit={(task) => {
+              if (site?.status === "completed") return;
+              setEditTask(task);
+            }}
             onDelete={setDeleteTaskId}
             onCreate={() => {
               if (site?.status === "completed") return;
@@ -889,6 +903,15 @@ export function ConstructionSiteHistory() {
             onOpenChange={setCreateTaskOpen}
             constructionSiteId={siteId}
             onSuccess={fetchTasks}
+          />
+
+          <EditTaskNameModal
+            open={editTask !== null && site?.status !== "completed"}
+            onOpenChange={(open) => {
+              if (!open) setEditTask(null);
+            }}
+            task={editTask}
+            onSuccess={handleTaskRenamed}
           />
 
           <ConfirmDeleteModal

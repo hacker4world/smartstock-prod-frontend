@@ -7,6 +7,7 @@ import {
   ChevronUp,
   ClipboardList,
   Clock,
+  Pencil,
   Plus,
   Search,
   Trash2,
@@ -45,11 +46,13 @@ type SortDirection = "asc" | "desc";
 interface TasksTableProps {
   tasks: Task[];
   loading?: boolean;
+  canUpdateTask?: boolean;
   canUpdateTaskStatus?: boolean;
   canDeleteTask?: boolean;
   canCreateTask?: boolean;
   statusUpdatingIds?: Set<number>;
   onUpdateStatus?: (taskId: number, status: TaskStatus) => void;
+  onEdit?: (task: Task) => void;
   onDelete?: (taskId: number) => void;
   onCreate?: () => void;
 }
@@ -63,11 +66,13 @@ const STATUS_ORDER: Record<TaskStatus, number> = {
 export function TasksTable({
   tasks,
   loading = false,
+  canUpdateTask = false,
   canUpdateTaskStatus = false,
   canDeleteTask = false,
   canCreateTask = false,
   statusUpdatingIds,
   onUpdateStatus,
+  onEdit,
   onDelete,
   onCreate,
 }: TasksTableProps) {
@@ -258,6 +263,11 @@ export function TasksTable({
                 </button>
               </TableHead>
               <TableHead className="h-11 px-4">
+                <span className="uppercase text-[11px] tracking-wider">
+                  Début
+                </span>
+              </TableHead>
+              <TableHead className="h-11 px-4">
                 <button
                   type="button"
                   onClick={() => handleSort("deadline")}
@@ -309,6 +319,9 @@ export function TasksTable({
                     <Skeleton className="h-4 w-24" />
                   </TableCell>
                   <TableCell className="py-4 px-4">
+                    <Skeleton className="h-4 w-24" />
+                  </TableCell>
+                  <TableCell className="py-4 px-4">
                     <Skeleton className="h-8 w-[150px] rounded-md" />
                   </TableCell>
                   <TableCell className="py-4 px-4 pr-5">
@@ -320,7 +333,7 @@ export function TasksTable({
               ))
             ) : filteredTasks.length === 0 ? (
               <TableRow className="border-0 hover:bg-transparent">
-                <TableCell colSpan={6} className="py-14">
+                <TableCell colSpan={7} className="py-14">
                   <div className="flex flex-col items-center gap-3 text-center">
                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
                       {hasFilters ? (
@@ -371,10 +384,12 @@ export function TasksTable({
                 <TaskRow
                   key={task.id}
                   task={task}
+                  canUpdateTask={canUpdateTask}
                   canUpdateTaskStatus={canUpdateTaskStatus}
                   canDeleteTask={canDeleteTask}
                   isUpdating={statusUpdatingIds?.has(task.id) ?? false}
                   onUpdateStatus={onUpdateStatus}
+                  onEdit={onEdit}
                   onDelete={onDelete}
                 />
               ))
@@ -415,19 +430,23 @@ export function TasksTable({
 // ── Row ──────────────────────────────────────────────
 interface TaskRowProps {
   task: Task;
+  canUpdateTask: boolean;
   canUpdateTaskStatus: boolean;
   canDeleteTask: boolean;
   isUpdating: boolean;
   onUpdateStatus?: (taskId: number, status: TaskStatus) => void;
+  onEdit?: (task: Task) => void;
   onDelete?: (taskId: number) => void;
 }
 
 function TaskRow({
   task,
+  canUpdateTask,
   canUpdateTaskStatus,
   canDeleteTask,
   isUpdating,
   onUpdateStatus,
+  onEdit,
   onDelete,
 }: TaskRowProps) {
   const deadline = parseISO(task.deadline);
@@ -503,6 +522,14 @@ function TaskRow({
       </TableCell>
 
       <TableCell className="py-3.5 px-4 whitespace-nowrap">
+        <span className="text-sm text-muted-foreground">
+          {task.startDate
+            ? format(parseISO(task.startDate), "dd MMM yyyy", { locale: fr })
+            : "—"}
+        </span>
+      </TableCell>
+
+      <TableCell className="py-3.5 px-4 whitespace-nowrap">
         <div className="flex flex-col gap-0.5">
           <span
             className={cn(
@@ -550,6 +577,22 @@ function TaskRow({
 
       <TableCell className="py-3.5 px-4 pr-5">
         <div className="flex items-center justify-end gap-2">
+          {canUpdateTask && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => onEdit?.(task)}
+                  className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted"
+                >
+                  <span className="sr-only">Modifier le nom de la tâche</span>
+                  <Pencil className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Modifier le nom de la tâche</TooltipContent>
+            </Tooltip>
+          )}
           {canDeleteTask && (
             <Tooltip>
               <TooltipTrigger asChild>

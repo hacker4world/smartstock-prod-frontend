@@ -49,6 +49,7 @@ export const Products = () => {
     error,
     isFiltered,
     isExporting,
+    stockTypeFilter,
     searchInput,
     setSearchInput,
     handleResetFilters,
@@ -70,6 +71,7 @@ export const Products = () => {
     handleExportExcel,
     handleClearError,
     handleSearchSubmit,
+    handleStockTypeFilterChange,
   } = useArticles();
 
   const totalPages = Math.ceil(total / pageSize);
@@ -114,6 +116,8 @@ export const Products = () => {
           icon={Package}
           delay={0}
           loading={statsLoading}
+          active={stockTypeFilter === ""}
+          onClick={() => handleStockTypeFilterChange("")}
         />
         <StatCard
           title="Produits à quantité limitée"
@@ -121,6 +125,8 @@ export const Products = () => {
           icon={PackageMinus}
           delay={0}
           loading={statsLoading}
+          active={stockTypeFilter === "limited"}
+          onClick={() => handleStockTypeFilterChange("limited")}
         />
         <StatCard
           title="Produits épuisés"
@@ -128,6 +134,8 @@ export const Products = () => {
           icon={PackageX}
           delay={0}
           loading={statsLoading}
+          active={stockTypeFilter === "out_of_stock"}
+          onClick={() => handleStockTypeFilterChange("out_of_stock")}
         />
       </div>
 

@@ -9,12 +9,47 @@ interface StatCardProps {
   icon: LucideIcon;
   delay?: number;
   loading?: boolean;
+  onClick?: () => void;
+  active?: boolean;
+  className?: string;
 }
 
-export function StatCard({ title, value, change, changeType = "neutral", icon: Icon, delay = 0, loading = false }: StatCardProps) {
+export function StatCard({
+  title,
+  value,
+  change,
+  changeType = "neutral",
+  icon: Icon,
+  delay = 0,
+  loading = false,
+  onClick,
+  active = false,
+  className,
+}: StatCardProps) {
+  const isInteractive = typeof onClick === "function";
+
   return (
-    <div 
-      className="group relative overflow-hidden rounded-xl border border-border bg-card p-6 transition-all duration-300 hover:border-primary/30 hover:shadow-lg animate-fade-in"
+    <div
+      role={isInteractive ? "button" : undefined}
+      tabIndex={isInteractive ? 0 : undefined}
+      aria-pressed={isInteractive ? active : undefined}
+      onClick={onClick}
+      onKeyDown={
+        isInteractive
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick?.();
+              }
+            }
+          : undefined
+      }
+      className={cn(
+        "group relative overflow-hidden rounded-xl border border-border bg-card p-6 transition-all duration-300 hover:border-primary/30 hover:shadow-lg animate-fade-in",
+        isInteractive && "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+        active && "border-primary ring-1 ring-primary/40",
+        className,
+      )}
       style={{ animationDelay: `${delay}ms` }}
     >
       {/* Gradient overlay on hover */}

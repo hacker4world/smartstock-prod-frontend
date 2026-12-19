@@ -36,6 +36,7 @@ import {
   ListChecks,
   ChevronDown,
   Package,
+  Percent,
   Building2,
   Factory,
   HardHat,
@@ -257,8 +258,20 @@ const permissionGroups = [
     permissions: [
       "VIEW_TASK",
       "CREATE_TASK",
+      "UPDATE_TASK",
       "UPDATE_TASK_STATUS",
       "DELETE_TASK",
+    ],
+  },
+  {
+    entity: "TVA",
+    icon: Percent,
+    permissions: [
+      "ACCESS_TVA_PAGE",
+      "VIEW_TVA",
+      "CREATE_TVA",
+      "UPDATE_TVA",
+      "DELETE_TVA",
     ],
   },
   {
@@ -360,8 +373,15 @@ const permissionLabels: Record<string, string> = {
   ACCESS_TASKS_PAGE: "Accès à la page",
   VIEW_TASK: "Voir",
   CREATE_TASK: "Créer",
+  UPDATE_TASK: "Modifier",
   UPDATE_TASK_STATUS: "Modifier le statut",
   DELETE_TASK: "Supprimer",
+  // TVA
+  ACCESS_TVA_PAGE: "Accès à la page",
+  VIEW_TVA: "Voir",
+  CREATE_TVA: "Créer",
+  UPDATE_TVA: "Modifier",
+  DELETE_TVA: "Supprimer",
   // Mobile app
   ACCESS_MOBILE_APP: "Accéder à l'application mobile",
   MANAGE_ALL_CONSTRUCTION_SITES: "Gérer tous les chantiers",

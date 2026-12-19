@@ -50,6 +50,7 @@ export function CreateTaskModal({
     defaultValues: {
       name: "",
       description: "",
+      startDate: "",
       deadline: "",
     },
   });
@@ -62,6 +63,7 @@ export function CreateTaskModal({
       await createTask({
         name: data.name,
         description: data.description || undefined,
+        startDate: data.startDate,
         deadline: data.deadline,
         constructionSiteId,
       });
@@ -145,6 +147,27 @@ export function CreateTaskModal({
                       <Textarea
                         placeholder="Entrez une description (optionnel)"
                         rows={3}
+                        disabled={isLoading}
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="startDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
+                      Date de début
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        type="date"
                         disabled={isLoading}
                         {...field}
                       />

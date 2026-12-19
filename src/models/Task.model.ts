@@ -5,6 +5,7 @@ export interface Task {
   id: number;
   name: string;
   description?: string;
+  startDate: string;
   deadline: string;
   status: TaskStatus;
   constructionSiteId: number;
@@ -14,8 +15,13 @@ export interface Task {
 export interface CreateTaskRequest {
   name: string;
   description?: string;
+  startDate: string;
   deadline: string;
   constructionSiteId: number;
+}
+
+export interface UpdateTaskRequest {
+  name: string;
 }
 
 export interface UpdateTaskStatusRequest {

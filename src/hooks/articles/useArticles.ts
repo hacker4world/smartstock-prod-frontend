@@ -1,4 +1,4 @@
-import { ArticleModel } from "@/models/Product.model";
+import { ArticleModel, StockTypeFilter } from "@/models/Product.model";
 import { productClient } from "@/services/product.service";
 import { useProductStore } from "@/store/productStore";
 import {
@@ -41,6 +41,7 @@ export function useArticles() {
     statsLoading,
     statsError,
     searchQuery,
+    stockTypeFilter,
     isFiltered,
     isLoading,
     error,
@@ -50,9 +51,11 @@ export function useArticles() {
     loadPreviousPage,
     refreshArticles,
     setSearchQuery,
+    setStockTypeFilter,
     searchArticles,
     clearSearch,
     clearFilters,
+    applyFilters,
     removeArticle,
     clearError,
     reset,
@@ -196,6 +199,14 @@ export function useArticles() {
     void clearFilters().catch(() => {});
   };
 
+  // Apply or clear the stock-type filter from the analytics cards while
+  // keeping the search query and advanced modal filters intact.
+  const handleStockTypeFilterChange = (value: StockTypeFilter) => {
+    if (stockTypeFilter === value) return;
+    setStockTypeFilter(value);
+    void applyFilters().catch(() => {});
+  };
+
   return {
     // Data
     articles,
@@ -210,6 +221,7 @@ export function useArticles() {
     error,
     isFiltered,
     isExporting,
+    stockTypeFilter,
 
     // Search
     searchInput,
@@ -242,5 +254,6 @@ export function useArticles() {
     handleExportExcel,
     handleClearError,
     handleResetFilters,
+    handleStockTypeFilterChange,
   };
 }

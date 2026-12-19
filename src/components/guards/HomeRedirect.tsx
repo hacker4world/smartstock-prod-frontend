@@ -31,6 +31,7 @@ const destinations: { path: string; permission: PermissionName }[] = [
     permission: PermissionName.ACCESS_WAREHOUSES_PAGE,
   },
   { path: "/config/units", permission: PermissionName.ACCESS_UNITS_PAGE },
+  { path: "/config/tva", permission: PermissionName.ACCESS_TVA_PAGE },
   { path: "/classement/families", permission: PermissionName.ACCESS_FAMILIES_PAGE },
   {
     path: "/classement/subfamilies",

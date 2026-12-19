@@ -18,6 +18,7 @@ import {
   Package,
   PackageCheck,
   PackageX,
+  Percent,
   Power,
   TriangleAlert,
   Truck,
@@ -171,6 +172,12 @@ const navigationItems: NavItem[] = [
         url: "/config/units",
         icon: Bolt,
         permission: PermissionName.ACCESS_UNITS_PAGE, // no dedicated ACCESS_UNITS_PAGE exists; all auth users can view
+      },
+      {
+        title: "TVA",
+        url: "/config/tva",
+        icon: Percent,
+        permission: PermissionName.ACCESS_TVA_PAGE,
       },
       {
         title: "Familles",

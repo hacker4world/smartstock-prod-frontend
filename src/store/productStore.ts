@@ -3,6 +3,7 @@ import {
   ListProductRequest,
   ProductFilters,
   ProductStats,
+  StockTypeFilter,
   productToArticleModel,
 } from "@/models/Product.model";
 import { productClient } from "@/services/product.service";
@@ -32,6 +33,7 @@ interface ProductState {
   unitFilter: string;
   warehouseFilter: string;
   categoryFilter: string;
+  stockTypeFilter: StockTypeFilter;
 
   // UI state
   isLoading: boolean;
@@ -53,6 +55,7 @@ interface ProductState {
   setUnitFilter: (value: string) => void;
   setWarehouseFilter: (value: string) => void;
   setCategoryFilter: (value: string) => void;
+  setStockTypeFilter: (value: StockTypeFilter) => void;
   applyFilters: () => Promise<void>;
   clearFilters: () => Promise<void>;
   addArticle: (article: ArticleModel) => void;
@@ -79,6 +82,7 @@ const initialState = {
   unitFilter: "",
   warehouseFilter: "",
   categoryFilter: "",
+  stockTypeFilter: "" as StockTypeFilter,
   isLoading: false,
   error: null,
 };
@@ -113,6 +117,7 @@ function buildFilters(
   unitFilter: string,
   warehouseFilter: string,
   categoryFilter: string,
+  stockTypeFilter: StockTypeFilter,
 ): ProductFilters | undefined {
   const filters: ProductFilters = {};
   if (searchQuery.trim()) filters.name = searchQuery.trim();
@@ -126,6 +131,7 @@ function buildFilters(
   if (warehouseFilter.trim())
     filters.warehouseId = Number(warehouseFilter.trim());
   if (categoryFilter.trim()) filters.categoryId = Number(categoryFilter.trim());
+  if (stockTypeFilter) filters.stockType = stockTypeFilter;
   return Object.keys(filters).length > 0 ? filters : undefined;
 }
 
@@ -176,6 +182,7 @@ export const useProductStore = create<ProductState>()((set, get) => ({
         state.unitFilter,
         state.warehouseFilter,
         state.categoryFilter,
+        state.stockTypeFilter,
       ),
     };
 
@@ -281,7 +288,8 @@ export const useProductStore = create<ProductState>()((set, get) => ({
         state.averagePriceFilter.trim() ||
         state.unitFilter.trim() ||
         state.warehouseFilter.trim() ||
-        state.categoryFilter.trim(),
+        state.categoryFilter.trim() ||
+        state.stockTypeFilter,
     );
 
     set({
@@ -320,13 +328,28 @@ export const useProductStore = create<ProductState>()((set, get) => ({
     set({ categoryFilter: value });
   },
 
+  setStockTypeFilter: (value: StockTypeFilter) => {
+    set({ stockTypeFilter: value });
+  },
+
   // ── Apply / Clear filters ────────────────────────────────
 
   applyFilters: async () => {
     pageCache.clear();
+    const state = get();
+    const hasActiveFilters = Boolean(
+      state.searchQuery.trim() ||
+        state.currentStockFilter.trim() ||
+        state.minimumStockFilter.trim() ||
+        state.averagePriceFilter.trim() ||
+        state.unitFilter.trim() ||
+        state.warehouseFilter.trim() ||
+        state.categoryFilter.trim() ||
+        state.stockTypeFilter,
+    );
     set({
       page: 1,
-      isFiltered: true,
+      isFiltered: hasActiveFilters,
       error: null,
     });
 
@@ -343,6 +366,7 @@ export const useProductStore = create<ProductState>()((set, get) => ({
       unitFilter: "",
       warehouseFilter: "",
       categoryFilter: "",
+      stockTypeFilter: "",
       isFiltered: false,
       page: 1,
       error: null,

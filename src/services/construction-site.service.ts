@@ -11,6 +11,7 @@ import { PaginatedAccounts } from "@/models/Account.model";
 import {
   Task,
   CreateTaskRequest,
+  UpdateTaskRequest,
   UpdateTaskStatusRequest,
 } from "@/models/Task.model";
 
@@ -165,6 +166,21 @@ export async function createTask(
 ): Promise<SuccessResponse<Task>> {
   const response = await apiClient.post<SuccessResponse<Task>>(
     "/tasks",
+    data,
+  );
+  return response.data;
+}
+
+/**
+ * Update a task's name.
+ * PATCH /tasks/:id
+ */
+export async function updateTask(
+  id: number,
+  data: UpdateTaskRequest,
+): Promise<SuccessResponse<Task>> {
+  const response = await apiClient.patch<SuccessResponse<Task>>(
+    `/tasks/${id}`,
     data,
   );
   return response.data;

@@ -36,6 +36,8 @@ export interface ProductStats {
 // ──────────────────────────────────────────────
 // Filters (matches backend ProductFilters DTO)
 // ──────────────────────────────────────────────
+export type StockTypeFilter = "" | "limited" | "out_of_stock";
+
 export interface ProductFilters {
   name?: string;
   stock?: number;
@@ -45,6 +47,7 @@ export interface ProductFilters {
   warehouseId?: number;
   categoryId?: number;
   supplierId?;
+  stockType?: "limited" | "out_of_stock";
 }
 
 export interface ArticleModel {

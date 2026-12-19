@@ -11,6 +11,7 @@ import { Suppliers } from "./pages/Suppliers";
 import { Manufacturers } from "./pages/Manufacturers";
 import { Warehouses } from "./pages/config/Warehouses";
 import { Units } from "./pages/config/Unit";
+import { Tva } from "./pages/config/Tva";
 import { Login } from "./pages/Login";
 import { Signup } from "./pages/Signup";
 import { Families } from "./pages/classement/Families";
@@ -364,6 +365,14 @@ const App = () => (
               element={
                 <AuthGuard permission={PermissionName.VIEW_UNIT}>
                   <UnitDetails />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/config/tva"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_TVA_PAGE}>
+                  <Tva />
                 </AuthGuard>
               }
             />

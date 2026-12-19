@@ -1,6 +1,7 @@
-- design tweaks
+- design tweaks, modals -> dedicated pages
 - product stock by depot
 - closing a construction site (mobile)
 - construction site multiple managers
 - responsive design
 - relationship cascade tweaks
+- fix export to excel
