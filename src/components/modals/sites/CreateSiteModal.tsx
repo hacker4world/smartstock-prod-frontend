@@ -15,6 +15,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { AddressModeInput } from "@/components/reusables/AddressModeInput";
 import { CustomSelect } from "@/components/reusables/CustomSelect";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { useCreateSite } from "@/hooks/sites/useCreateSite";
@@ -50,7 +51,7 @@ export function CreateSiteModal({ open, onOpenChange }: CreateSiteModalProps) {
         onOpenChange(newOpen);
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
             <Plus className="h-5 w-5" />
@@ -100,10 +101,30 @@ export function CreateSiteModal({ open, onOpenChange }: CreateSiteModalProps) {
                       Adresse
                     </FormLabel>
                     <FormControl>
-                      <Input
+                      <AddressModeInput
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        locationType={form.watch("locationType")}
+                        onLocationTypeChange={(type) =>
+                          form.setValue("locationType", type, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          })
+                        }
+                        lat={form.watch("lat")}
+                        long={form.watch("long")}
+                        onCoordinatesChange={(coords) => {
+                          form.setValue("lat", coords?.lat ?? null, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          });
+                          form.setValue("long", coords?.lng ?? null, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          });
+                        }}
                         placeholder="Entrez l'adresse du chantier"
                         disabled={isLoading}
-                        {...field}
                       />
                     </FormControl>
                     <FormMessage />
@@ -129,6 +150,8 @@ export function CreateSiteModal({ open, onOpenChange }: CreateSiteModalProps) {
                         onSearch={handleManagerSearch}
                         hasMore={hasMoreManagers}
                         isLoadingMore={loadingMoreManagers}
+                        isLoading={loadingManagers}
+                        error={managerError}
                         onLoadMore={handleManagerLoadMore}
                         placeholder={
                           loadingManagers

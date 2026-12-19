@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AddressModeInput } from "@/components/reusables/AddressModeInput";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -51,6 +52,9 @@ export function ManufacturerDetailsModal({
     id: 0,
     name: "",
     address: "",
+    locationType: "manual",
+    lat: null,
+    long: null,
     contact: "",
     createdAt: "",
     updatedAt: "",
@@ -74,8 +78,11 @@ export function ManufacturerDetailsModal({
     if (open && manufacturer) {
       form.reset({
         name: manufacturer.name,
-        address: manufacturer.address,
-        contact: manufacturer.contact,
+        address: manufacturer.address ?? "",
+        locationType: manufacturer.locationType ?? "manual",
+        lat: manufacturer.lat ?? null,
+        long: manufacturer.long ?? null,
+        contact: manufacturer.contact ?? "",
       });
       setError(null);
       setIsEditMode(false);
@@ -98,8 +105,11 @@ export function ManufacturerDetailsModal({
     if (editMode && manufacturer) {
       form.reset({
         name: manufacturer.name,
-        address: manufacturer.address,
-        contact: manufacturer.contact,
+        address: manufacturer.address ?? "",
+        locationType: manufacturer.locationType ?? "manual",
+        lat: manufacturer.lat ?? null,
+        long: manufacturer.long ?? null,
+        contact: manufacturer.contact ?? "",
       });
       setError(null);
     }
@@ -191,24 +201,6 @@ export function ManufacturerDetailsModal({
                     />
                     <FormField
                       control={form.control}
-                      name="address"
-                      render={({ field }) => (
-                        <FormItem className="space-y-2">
-                          <FormLabel className="flex items-center gap-2">
-                            <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
-                            Adresse :
-                          </FormLabel>
-                          <FormControl>
-                            <Input {...field} disabled={isLoading} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
-                    <FormField
-                      control={form.control}
                       name="contact"
                       render={({ field }) => (
                         <FormItem className="space-y-2">
@@ -224,6 +216,46 @@ export function ManufacturerDetailsModal({
                       )}
                     />
                   </div>
+                  <FormField
+                    control={form.control}
+                    name="address"
+                    render={({ field }) => (
+                      <FormItem className="space-y-2">
+                        <FormLabel className="flex items-center gap-2">
+                          <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                          Adresse :
+                        </FormLabel>
+                        <FormControl>
+                          <AddressModeInput
+                            value={field.value ?? ""}
+                            onChange={field.onChange}
+                            locationType={form.watch("locationType")}
+                            onLocationTypeChange={(type) =>
+                              form.setValue("locationType", type, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              })
+                            }
+                            lat={form.watch("lat")}
+                            long={form.watch("long")}
+                            onCoordinatesChange={(coords) => {
+                              form.setValue("lat", coords?.lat ?? null, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              });
+                              form.setValue("long", coords?.lng ?? null, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              });
+                            }}
+                            placeholder="Entrez l'adresse du fabricant"
+                            disabled={isLoading}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                 </form>
               </Form>
             ) : (

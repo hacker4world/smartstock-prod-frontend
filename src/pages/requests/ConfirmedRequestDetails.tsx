@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import {
   Table,
@@ -25,6 +26,7 @@ import {
   ArrowLeft,
   Truck,
   ExternalLink,
+  Boxes,
 } from "lucide-react";
 import { findRequestById } from "@/services/request.service";
 import { ProductRequestEntity } from "@/models/request.model";
@@ -41,6 +43,9 @@ export function ConfirmedRequestDetails() {
   );
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<
+    "basic" | "products" | "documents"
+  >("basic");
 
   // 2. Hook for handling actions
   const {
@@ -151,148 +156,166 @@ export function ConfirmedRequestDetails() {
         />
       )}
 
-      {/* General Information */}
-      <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-border bg-muted/30 flex items-center gap-2 font-semibold">
-          <Info className="h-4 w-4 text-primary" />
-          Informations générales
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6">
-          <div className="space-y-2">
-            <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
-              <Calendar className="h-4 w-4" /> Date
-            </label>
-            <Input
-              type="date"
-              value={requestData.date}
-              readOnly
-              disabled
-              className="bg-muted/50"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
-              <HardHat className="h-4 w-4" /> Chantier
-            </label>
-            <Input
-              value={
-                requestData.constructionSite?.name ??
-                requestData.constructionSiteName ??
-                "—"
-              }
-              readOnly
-              disabled
-              className="bg-muted/50"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
-              <User className="h-4 w-4" /> Demandeur
-            </label>
-            <Input
-              value={
-                requestData.account
-                  ? `${requestData.account.firstname} ${requestData.account.lastname}`
-                  : "—"
-              }
-              readOnly
-              disabled
-              className="bg-muted/50"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
-              <MessageSquare className="h-4 w-4" /> Observation
-            </label>
-            <Input
-              value={requestData.observation || "—"}
-              readOnly
-              disabled
-              className="bg-muted/50"
-            />
-          </div>
-        </div>
-      </div>
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) =>
+          setActiveTab(v as "basic" | "products" | "documents")
+        }
+        className="mx-auto w-full max-w-5xl"
+      >
+        <TabsList className="grid w-full max-w-lg grid-cols-3">
+          <TabsTrigger value="basic" className="gap-2">
+            <Info className="h-4 w-4" /> Informations
+          </TabsTrigger>
+          <TabsTrigger value="products" className="gap-2">
+            <Boxes className="h-4 w-4" /> Produits
+          </TabsTrigger>
+          <TabsTrigger value="documents" className="gap-2">
+            <FileText className="h-4 w-4" /> Documents
+          </TabsTrigger>
+        </TabsList>
 
-      {/* Products */}
-      <div className="mt-6 rounded-xl border border-border bg-card shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-border bg-muted/30 flex items-center gap-2 font-semibold">
-          <Package className="h-4 w-4 text-primary" />
-          Produits demandés
-        </div>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Produit</TableHead>
-              <TableHead className="text-right">Quantité demandée</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {!requestData.requestItems ||
-            requestData.requestItems.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={2}
-                  className="text-center py-8 text-muted-foreground"
-                >
-                  Aucun produit associé
-                </TableCell>
-              </TableRow>
-            ) : (
-              requestData.requestItems.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell className="font-medium">
-                    {item.product?.name ?? "—"}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {item.requestedStock}
-                  </TableCell>
+        {/* General Information */}
+        <TabsContent value="basic" className="mt-6">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-5 rounded-xl border border-border bg-card p-6 shadow-sm sm:grid-cols-2 lg:grid-cols-3">
+            <div className="space-y-2">
+              <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
+                <Calendar className="h-4 w-4" /> Date
+              </label>
+              <Input
+                type="date"
+                value={requestData.date}
+                readOnly
+                disabled
+                className="bg-muted/50"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
+                <HardHat className="h-4 w-4" /> Chantier
+              </label>
+              <Input
+                value={
+                  requestData.constructionSite?.name ??
+                  requestData.constructionSiteName ??
+                  "—"
+                }
+                readOnly
+                disabled
+                className="bg-muted/50"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
+                <User className="h-4 w-4" /> Demandeur
+              </label>
+              <Input
+                value={
+                  requestData.account
+                    ? `${requestData.account.firstname} ${requestData.account.lastname}`
+                    : "—"
+                }
+                readOnly
+                disabled
+                className="bg-muted/50"
+              />
+            </div>
+            <div className="space-y-2 sm:col-span-2 lg:col-span-3">
+              <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
+                <MessageSquare className="h-4 w-4" /> Observation
+              </label>
+              <Input
+                value={requestData.observation || "—"}
+                readOnly
+                disabled
+                className="bg-muted/50"
+              />
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* Products */}
+        <TabsContent value="products" className="mt-6">
+          <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+            <div className="p-4 border-b border-border bg-muted/30 flex items-center gap-2 font-semibold">
+              <Package className="h-4 w-4 text-primary" />
+              Produits demandés
+            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Produit</TableHead>
+                  <TableHead className="text-right">Quantité demandée</TableHead>
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
+              </TableHeader>
+              <TableBody>
+                {!requestData.requestItems ||
+                requestData.requestItems.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={2}
+                      className="text-center py-8 text-muted-foreground"
+                    >
+                      Aucun produit associé
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  requestData.requestItems.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell className="font-medium">
+                        {item.product?.name ?? "—"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {Math.trunc(Number(item.requestedStock))}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
 
-      {/* Documents (only if confirmed) */}
-      {requestData.confirmed && (
-        <div className="mt-6 rounded-xl border border-border bg-card shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-border bg-muted/30 flex items-center gap-2 font-semibold">
-            <FileText className="h-4 w-4 text-primary" />
-            Documents
-          </div>
-          <div className="p-6">
-            {docUrl ? (
-              <div className="rounded-lg border p-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <FileText className="h-5 w-5 text-blue-600" />
-                  <div>
-                    <p className="text-sm font-medium">
-                      Fiche d&apos;expédition
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {ficheExpedition}
-                    </p>
+        {/* Documents */}
+        <TabsContent value="documents" className="mt-6">
+          <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+            <div className="p-4 border-b border-border bg-muted/30 flex items-center gap-2 font-semibold">
+              <FileText className="h-4 w-4 text-primary" />
+              Documents
+            </div>
+            <div className="p-6">
+              {docUrl ? (
+                <div className="rounded-lg border p-4 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <FileText className="h-5 w-5 text-blue-600" />
+                    <div>
+                      <p className="text-sm font-medium">
+                        Fiche d&apos;expédition
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {ficheExpedition}
+                      </p>
+                    </div>
                   </div>
+                  <a
+                    href={docUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800 underline"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                    Ouvrir le PDF
+                  </a>
                 </div>
-                <a
-                  href={docUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800 underline"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  Ouvrir le PDF
-                </a>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Aucun document disponible pour le moment.
-              </p>
-            )}
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Aucun document disponible pour le moment.
+                </p>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        </TabsContent>
+      </Tabs>
 
       {/* Convert to Export Modal */}
       {showConvertModal && (

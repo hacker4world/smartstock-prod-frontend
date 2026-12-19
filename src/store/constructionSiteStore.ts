@@ -1,5 +1,6 @@
 import {
   ConstructionSiteFilters,
+  ConstructionSiteStatus,
   ListConstructionSiteRequest,
 } from "@/models/ConstructionSite.model";
 import { SiteModel, mapToSiteModel } from "@/models/Site.model";
@@ -20,6 +21,7 @@ interface ConstructionSiteState {
   searchQuery: string;
   addressFilter: string;
   managerIdFilter: number | undefined;
+  statusFilter: ConstructionSiteStatus | undefined;
   isFiltered: boolean;
 
   // UI state
@@ -37,6 +39,7 @@ interface ConstructionSiteState {
   clearSearch: () => Promise<void>;
   setAddressFilter: (address: string) => void;
   setManagerIdFilter: (managerId: number | undefined) => void;
+  setStatusFilter: (status: ConstructionSiteStatus | undefined) => void;
   applyFilters: () => Promise<void>;
   clearFilters: () => Promise<void>;
   addSite: (site: SiteModel) => void;
@@ -55,6 +58,7 @@ const initialState = {
   searchQuery: "",
   addressFilter: "",
   managerIdFilter: undefined as number | undefined,
+  statusFilter: undefined as ConstructionSiteStatus | undefined,
   isFiltered: false,
   isLoading: false,
   error: null,
@@ -76,12 +80,16 @@ function buildFilters(
   searchQuery: string,
   addressFilter: string,
   managerIdFilter: number | undefined,
+  statusFilter: ConstructionSiteStatus | undefined,
 ): ConstructionSiteFilters | undefined {
   const filters: ConstructionSiteFilters = {};
   if (searchQuery.trim()) filters.name = searchQuery.trim();
   if (addressFilter.trim()) filters.address = addressFilter.trim();
   if (managerIdFilter !== undefined && managerIdFilter !== null) {
     filters.managerId = managerIdFilter;
+  }
+  if (statusFilter) {
+    filters.status = statusFilter;
   }
   return Object.keys(filters).length > 0 ? filters : undefined;
 }
@@ -130,6 +138,7 @@ export const useConstructionSiteStore = create<ConstructionSiteState>()(
           state.searchQuery,
           state.addressFilter,
           state.managerIdFilter,
+          state.statusFilter,
         ),
       };
 
@@ -212,7 +221,9 @@ export const useConstructionSiteStore = create<ConstructionSiteState>()(
       // active and only recompute the "filtered" indicator.
       const state = get();
       const hasAdvancedFilters = Boolean(
-        state.addressFilter.trim() || state.managerIdFilter !== undefined,
+        state.addressFilter.trim() ||
+          state.managerIdFilter !== undefined ||
+          state.statusFilter !== undefined,
       );
 
       set({
@@ -233,6 +244,10 @@ export const useConstructionSiteStore = create<ConstructionSiteState>()(
       set({ managerIdFilter: managerId });
     },
 
+    setStatusFilter: (status: ConstructionSiteStatus | undefined) => {
+      set({ statusFilter: status });
+    },
+
     applyFilters: async () => {
       set({
         page: 1,
@@ -249,6 +264,7 @@ export const useConstructionSiteStore = create<ConstructionSiteState>()(
         searchQuery: "",
         addressFilter: "",
         managerIdFilter: undefined,
+        statusFilter: undefined,
         isFiltered: false,
         page: 1,
         error: null,

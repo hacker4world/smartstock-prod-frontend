@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import {
   Table,
@@ -19,13 +20,13 @@ import {
   CheckCircle,
   Trash2,
   Package,
-  FileText,
   Info,
   Calendar,
   User,
   MessageSquare,
   HardHat,
   ArrowLeft,
+  Boxes,
 } from "lucide-react";
 import { findRequestById } from "@/services/request.service";
 import { ProductRequestEntity } from "@/models/request.model";
@@ -41,6 +42,7 @@ export function PendingRequestDetails() {
   );
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"basic" | "products">("basic");
 
   // 2. Hook for handling actions
   const {
@@ -166,105 +168,118 @@ export function PendingRequestDetails() {
         />
       )}
 
-      <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-border bg-muted/30 flex items-center gap-2 font-semibold">
-          <Info className="h-4 w-4 text-primary" />
-          Informations générales
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6">
-          <div className="space-y-2">
-            <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
-              <Calendar className="h-4 w-4" /> Date
-            </label>
-            <Input
-              type="date"
-              value={requestData.date}
-              readOnly
-              disabled
-              className="bg-muted/50"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
-              <HardHat className="h-4 w-4" /> Chantier
-            </label>
-            <Input
-              value={
-                requestData.constructionSite?.name ??
-                requestData.constructionSiteName ??
-                "—"
-              }
-              readOnly
-              disabled
-              className="bg-muted/50"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
-              <User className="h-4 w-4" /> Demandeur
-            </label>
-            <Input
-              value={
-                requestData.account
-                  ? `${requestData.account.firstname} ${requestData.account.lastname}`
-                  : "—"
-              }
-              readOnly
-              disabled
-              className="bg-muted/50"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
-              <MessageSquare className="h-4 w-4" /> Observation
-            </label>
-            <Input
-              value={requestData.observation || "—"}
-              readOnly
-              disabled
-              className="bg-muted/50"
-            />
-          </div>
-        </div>
-      </div>
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as "basic" | "products")}
+        className="mx-auto w-full max-w-5xl"
+      >
+        <TabsList className="grid w-full max-w-md grid-cols-2">
+          <TabsTrigger value="basic" className="gap-2">
+            <Info className="h-4 w-4" /> Informations
+          </TabsTrigger>
+          <TabsTrigger value="products" className="gap-2">
+            <Boxes className="h-4 w-4" /> Produits
+          </TabsTrigger>
+        </TabsList>
 
-      <div className="mt-6 rounded-xl border border-border bg-card shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-border bg-muted/30 flex items-center gap-2 font-semibold">
-          <Package className="h-4 w-4 text-primary" />
-          Produits demandés
-        </div>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Produit</TableHead>
-              <TableHead className="text-right">Quantité demandée</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {requestData.requestItems?.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={2}
-                  className="text-center py-8 text-muted-foreground"
-                >
-                  Aucun produit associé
-                </TableCell>
-              </TableRow>
-            ) : (
-              requestData.requestItems.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell className="font-medium">
-                    {item.product?.name ?? "—"}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {item.requestedStock}
-                  </TableCell>
+        <TabsContent value="basic" className="mt-6">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-5 rounded-xl border border-border bg-card p-6 shadow-sm sm:grid-cols-2 lg:grid-cols-3">
+            <div className="space-y-2">
+              <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
+                <Calendar className="h-4 w-4" /> Date
+              </label>
+              <Input
+                type="date"
+                value={requestData.date}
+                readOnly
+                disabled
+                className="bg-muted/50"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
+                <HardHat className="h-4 w-4" /> Chantier
+              </label>
+              <Input
+                value={
+                  requestData.constructionSite?.name ??
+                  requestData.constructionSiteName ??
+                  "—"
+                }
+                readOnly
+                disabled
+                className="bg-muted/50"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
+                <User className="h-4 w-4" /> Demandeur
+              </label>
+              <Input
+                value={
+                  requestData.account
+                    ? `${requestData.account.firstname} ${requestData.account.lastname}`
+                    : "—"
+                }
+                readOnly
+                disabled
+                className="bg-muted/50"
+              />
+            </div>
+            <div className="space-y-2 sm:col-span-2 lg:col-span-3">
+              <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
+                <MessageSquare className="h-4 w-4" /> Observation
+              </label>
+              <Input
+                value={requestData.observation || "—"}
+                readOnly
+                disabled
+                className="bg-muted/50"
+              />
+            </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="products" className="mt-6">
+          <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+            <div className="p-4 border-b border-border bg-muted/30 flex items-center gap-2 font-semibold">
+              <Package className="h-4 w-4 text-primary" /> Produits demandés
+            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Produit</TableHead>
+                  <TableHead className="text-right">Quantité demandée</TableHead>
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
+              </TableHeader>
+              <TableBody>
+                {!requestData.requestItems ||
+                requestData.requestItems.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={2}
+                      className="text-center py-8 text-muted-foreground"
+                    >
+                      Aucun produit associé
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  requestData.requestItems.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell className="font-medium">
+                        {item.product?.name ?? "—"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {Math.trunc(Number(item.requestedStock))}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
+      </Tabs>
 
       <ConfirmDeleteModal
         title="Supprimer la demande"

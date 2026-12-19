@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import {
@@ -35,6 +36,8 @@ import {
   IdCard,
   ArrowLeft,
   ExternalLink,
+  Info,
+  Boxes,
 } from "lucide-react";
 import { findOneExport, removeExport } from "@/services/export.service";
 import {
@@ -54,6 +57,9 @@ export function ConfirmedExportDetails() {
   const [exportData, setExportData] = useState<ExportEntity | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<
+    "basic" | "type-details" | "products"
+  >("basic");
 
   // 2. Hooks
   const {
@@ -180,56 +186,109 @@ export function ConfirmedExportDetails() {
         />
       )}
 
-      <div className="space-y-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 rounded-xl border border-border p-6 bg-card shadow-sm">
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-              Date
-            </label>
-            <Input
-              type="date"
-              value={exportData.date}
-              readOnly
-              disabled
-              className="bg-muted/30 cursor-default"
-            />
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) =>
+          setActiveTab(v as "basic" | "type-details" | "products")
+        }
+        className="mx-auto w-full max-w-5xl"
+      >
+        <TabsList className="grid w-full max-w-lg grid-cols-3">
+          <TabsTrigger value="basic" className="gap-2">
+            <Info className="h-4 w-4" /> Informations
+          </TabsTrigger>
+          <TabsTrigger value="type-details" className="gap-2">
+            <MapPin className="h-4 w-4" /> Destination
+          </TabsTrigger>
+          <TabsTrigger value="products" className="gap-2">
+            <Boxes className="h-4 w-4" /> Produits
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="basic" className="mt-6 space-y-6">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-5 rounded-xl border border-border bg-card p-6 shadow-sm sm:grid-cols-2">
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
+                <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
+                Date
+              </label>
+              <Input
+                type="date"
+                value={exportData.date}
+                readOnly
+                disabled
+                className="bg-muted/30 cursor-default"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
+                <User className="h-3.5 w-3.5 text-muted-foreground" />
+                Magasinier
+              </label>
+              <Input
+                value={
+                  exportData.account
+                    ? `${exportData.account.firstname} ${exportData.account.lastname}`
+                    : "—"
+                }
+                readOnly
+                disabled
+                className="bg-muted/30 cursor-default"
+              />
+            </div>
+
+            <div className="space-y-2 sm:col-span-2">
+              <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
+                <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />
+                Observation
+              </label>
+              <Textarea
+                value={exportData.observation || "—"}
+                readOnly
+                disabled
+                rows={3}
+                className="bg-muted/30 cursor-default resize-none"
+              />
+            </div>
           </div>
 
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
-              <User className="h-3.5 w-3.5 text-muted-foreground" />
-              Magasinier
-            </label>
-            <Input
-              value={
-                exportData.account
-                  ? `${exportData.account.firstname} ${exportData.account.lastname}`
-                  : "—"
-              }
-              readOnly
-              disabled
-              className="bg-muted/30 cursor-default"
-            />
-          </div>
+          {/* Documents section */}
+          {docUrl && (
+            <div className="rounded-xl border border-border p-6 bg-card shadow-sm">
+              <div className="flex items-center gap-2 mb-4">
+                <FileText className="h-5 w-5 text-blue-600" />
+                <h3 className="text-base font-semibold text-foreground">
+                  Documents générés
+                </h3>
+              </div>
+              <div className="rounded-lg border p-4 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <FileText className="h-5 w-5 text-blue-600" />
+                  <div>
+                    <p className="text-sm font-medium">Fiche d'expédition</p>
+                    <p className="text-xs text-muted-foreground">
+                      {ficheExpedition}
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href={docUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800 underline"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  Ouvrir le PDF
+                </a>
+              </div>
+            </div>
+          )}
+        </TabsContent>
 
-          <div className="space-y-2 md:col-span-2">
-            <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
-              <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />
-              Observation
-            </label>
-            <Textarea
-              value={exportData.observation || "—"}
-              readOnly
-              disabled
-              rows={3}
-              className="bg-muted/30 cursor-default resize-none"
-            />
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-border p-6 bg-card shadow-sm">
-          {/* TO_WAREHOUSE */}
+        <TabsContent value="type-details" className="mt-6">
+          <div className="rounded-xl border border-border p-6 bg-card shadow-sm">
+            {/* TO_WAREHOUSE */}
           {exportData.exportType === ExportType.TO_WAREHOUSE && (
             <div className="space-y-4">
               <div className="flex items-center gap-2 mb-2">
@@ -348,7 +407,7 @@ export function ConfirmedExportDetails() {
                 <div className="flex items-center gap-2 mb-3">
                   <Truck className="h-4 w-4 text-muted-foreground" />
                   <span className="text-sm font-medium text-foreground">
-                    Transporteur
+                    Chauffeur
                   </span>
                   <Badge
                     variant="outline"
@@ -367,7 +426,7 @@ export function ConfirmedExportDetails() {
                     <div className="space-y-2">
                       <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
                         <User className="h-3.5 w-3.5 text-muted-foreground" />
-                        Nom du transporteur
+                        Nom du chauffeur
                       </label>
                       <Input
                         value={exportData.transporterName || "—"}
@@ -380,7 +439,7 @@ export function ConfirmedExportDetails() {
                     <div className="space-y-2 mt-3">
                       <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
                         <IdCard className="h-3.5 w-3.5 text-muted-foreground" />
-                        Matricule du transporteur
+                        Matricule du chauffeur
                       </label>
                       <Input
                         value={exportData.transporterMatricule || "—"}
@@ -394,88 +453,61 @@ export function ConfirmedExportDetails() {
               </div>
             </div>
           )}
-        </div>
-
-        <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-border bg-muted/30 flex items-center gap-2 font-semibold">
-            <Package className="h-4 w-4 text-primary" />
-            Produits sortis
           </div>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Produit</TableHead>
-                <TableHead className="text-right">Quantité sortie</TableHead>
-                <TableHead className="text-right">Prix Unitaire (DA)</TableHead>
-                <TableHead className="text-right">Total (DA)</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {exportData.exportItems.length === 0 ? (
+        </TabsContent>
+
+        <TabsContent value="products" className="mt-6">
+          <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+            <div className="p-4 border-b border-border bg-muted/30 flex items-center gap-2 font-semibold">
+              <Package className="h-4 w-4 text-primary" />
+              Produits sortis
+            </div>
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell
-                    colSpan={4}
-                    className="text-center py-8 text-muted-foreground"
-                  >
-                    Aucun produit associé à cette sortie
-                  </TableCell>
+                  <TableHead>Produit</TableHead>
+                  <TableHead className="text-right">Quantité sortie</TableHead>
+                  <TableHead className="text-right">
+                    Prix Unitaire (TND)
+                  </TableHead>
+                  <TableHead className="text-right">Total (TND)</TableHead>
                 </TableRow>
-              ) : (
-                exportData.exportItems.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="font-medium">
-                      {item.product?.name ?? "—"}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {item.exitedStock}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {item.unitPrice ? item.unitPrice : "—"}
-                    </TableCell>
-                    <TableCell className="text-right font-semibold">
-                      {(
-                        item.exitedStock * (item.unitPrice || 0)
-                      ).toLocaleString()}
+              </TableHeader>
+              <TableBody>
+                {exportData.exportItems.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={4}
+                      className="text-center py-8 text-muted-foreground"
+                    >
+                      Aucun produit associé à cette sortie
                     </TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
-
-        {/* Documents section */}
-        {docUrl && (
-          <div className="rounded-xl border border-border p-6 bg-card shadow-sm">
-            <div className="flex items-center gap-2 mb-4">
-              <FileText className="h-5 w-5 text-blue-600" />
-              <h3 className="text-base font-semibold text-foreground">
-                Documents générés
-              </h3>
-            </div>
-            <div className="rounded-lg border p-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <FileText className="h-5 w-5 text-blue-600" />
-                <div>
-                  <p className="text-sm font-medium">Fiche d'expédition</p>
-                  <p className="text-xs text-muted-foreground">
-                    {ficheExpedition}
-                  </p>
-                </div>
-              </div>
-              <a
-                href={docUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800 underline"
-              >
-                <ExternalLink className="h-4 w-4" />
-                Ouvrir le PDF
-              </a>
-            </div>
+                ) : (
+                  exportData.exportItems.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell className="font-medium">
+                        {item.product?.name ?? "—"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {Math.trunc(Number(item.exitedStock))}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {item.unitPrice ? item.unitPrice : "—"}
+                      </TableCell>
+                      <TableCell className="text-right font-semibold">
+                        {(
+                          item.exitedStock * (item.unitPrice || 0)
+                        ).toLocaleString()}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
           </div>
-        )}
-      </div>
+        </TabsContent>
+      </Tabs>
 
       <ConfirmDeleteModal
         title="Supprimer la sortie"

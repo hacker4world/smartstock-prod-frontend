@@ -1,7 +1,13 @@
+export type SupplierLocationType = "manual" | "map";
+
 export interface SupplierModel {
   id: number;
   name: string;
   contact: string;
+  address: string | null;
+  locationType: SupplierLocationType;
+  lat: number | null;
+  long: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -15,6 +21,7 @@ export interface SupplierOption {
 export interface SupplierFilters {
   name?: string;
   contact?: string;
+  address?: string;
 }
 
 export interface ListSupplierRequest {
@@ -26,9 +33,17 @@ export interface ListSupplierRequest {
 export interface CreateSupplierRequest {
   name: string;
   contact: string;
+  address?: string;
+  locationType?: SupplierLocationType;
+  lat?: number | null;
+  long?: number | null;
 }
 
 export interface UpdateSupplierRequest {
   name?: string;
   contact?: string;
+  address?: string;
+  locationType?: SupplierLocationType;
+  lat?: number | null;
+  long?: number | null;
 }

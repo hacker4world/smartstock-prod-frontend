@@ -22,10 +22,19 @@ import {
   ChevronLeft,
   ChevronRight,
   RefreshCw,
+  Plus,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 
 export function PendingRequests() {
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canCreateRequest = permissionSet.has(
+    PermissionName.ACCESS_REQUESTS_PAGE,
+  );
+
   const {
     requests,
     total,
@@ -112,6 +121,17 @@ export function PendingRequests() {
             <Filter className="h-4 w-4" />
             Filtres avancés
           </Button>
+          {canCreateRequest && (
+            <Button
+              onClick={() =>
+                navigate("/article-requests/pending-requests/create")
+              }
+              className="gap-2 h-10 shadow-sm"
+            >
+              <Plus className="h-4 w-4" />
+              Nouvelle demande
+            </Button>
+          )}
         </div>
       </div>
 

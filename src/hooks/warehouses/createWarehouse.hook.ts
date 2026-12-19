@@ -29,6 +29,10 @@ export function useCreateWarehouse(
     resolver: zodResolver(createWarehouseSchema),
     defaultValues: {
       name: "",
+      address: "",
+      locationType: "manual",
+      lat: null,
+      long: null,
     },
   });
 

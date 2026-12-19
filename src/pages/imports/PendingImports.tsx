@@ -1,7 +1,5 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { CreateImportModal } from "@/components/modals/imports/CreateImportModal";
 import { FilterPendingImportsModal } from "@/components/modals/imports/FilterPendingImportsModal"; // ← NEW
-import { ImportDetailsModal } from "@/components/modals/imports/ImportDetailsModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { Button } from "@/components/ui/button";
@@ -61,8 +59,6 @@ export function PendingImports() {
     handleLoadPreviousPage,
     handleRefreshImports,
     deletingId,
-    showCreateModal,
-    setShowCreateModal,
     showDetailsModal,
     setShowDetailsModal,
     selectedImportForDetails,
@@ -129,7 +125,7 @@ export function PendingImports() {
           </Button>
           {canCreateImport && (
             <Button
-              onClick={() => setShowCreateModal(true)}
+              onClick={() => navigate("/imports/pending/create")}
               className="gap-2 h-10 shadow-sm"
             >
               <Plus className="h-4 w-4" />
@@ -366,11 +362,6 @@ export function PendingImports() {
         }}
         onConfirm={handleConfirmDeleteImport}
         open={showDeleteModal}
-      />
-
-      <CreateImportModal
-        open={showCreateModal}
-        onOpenChange={() => setShowCreateModal(false)}
       />
 
       {/* ── NEW: Filter Pending Imports Modal ────── */}

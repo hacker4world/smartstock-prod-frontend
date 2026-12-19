@@ -1,6 +1,6 @@
 // src/pages/ConstructionSiteHistory.tsx
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import {
 import {
   AlertCircle,
   ArrowDown,
+  ArrowLeft,
   Filter,
   Layers,
   Truck,
@@ -40,6 +41,7 @@ import {
   Plus,
   IdCard,
   List,
+  CheckCircle2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -62,15 +64,21 @@ import {
   deleteTask,
 } from "@/services/construction-site.service";
 import { fetchSiteCalendar } from "@/services/calendar.service";
-import { getConstructionSite } from "@/services/construction-site.service";
+import {
+  getConstructionSite,
+  updateConstructionSite,
+} from "@/services/construction-site.service";
 import { useAuthStore } from "@/store/authStore";
+import { useConstructionSiteStore } from "@/store/constructionSiteStore";
 import { PermissionName } from "@/models/permissions.enum";
 import { toast } from "sonner";
+import axios from "axios";
 import { CreateTaskModal } from "@/components/modals/sites/CreateTaskModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
+import { ConfirmActionModal } from "@/components/reusables/ConfirmActionModal";
 import { TasksTable } from "@/components/dashboard/TasksTable";
 import { SiteInformationsTab } from "@/components/sites/SiteInformationsTab";
-import type { SiteModel } from "@/models/Site.model";
+import { mapToSiteModel, type SiteModel } from "@/models/Site.model";
 import type { Task, TaskStatus } from "@/models/Task.model";
 
 // ── Calendar types & helpers ───────────────────────
@@ -152,6 +160,7 @@ type OuterTabValue = "historique" | "informations";
 export function ConstructionSiteHistory() {
   const { id } = useParams<{ id: string }>();
   const siteId = Number(id);
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // ── Outer tab (history vs. site informations) ────
@@ -174,24 +183,15 @@ export function ConstructionSiteHistory() {
   // ── Site (for the informations tab & the header) ──
   const [site, setSite] = useState<SiteModel | null>(null);
   const [siteLoading, setSiteLoading] = useState(false);
+  const [completeModalOpen, setCompleteModalOpen] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
 
   const fetchSite = useCallback(async () => {
     if (!siteId) return;
     setSiteLoading(true);
     try {
       const response = await getConstructionSite(siteId);
-      const s = response.data;
-      setSite({
-        id: s.id,
-        name: s.name,
-        address: s.address,
-        managerName: s.manager
-          ? `${s.manager.firstname} ${s.manager.lastname}`
-          : "—",
-        managerId: s.manager?.id,
-        createdAt: s.createdAt,
-        updatedAt: s.updatedAt,
-      });
+      setSite(mapToSiteModel(response.data));
     } catch (err: any) {
       toast.error("Erreur lors du chargement du chantier", {
         description: err?.message,
@@ -205,9 +205,12 @@ export function ConstructionSiteHistory() {
     fetchSite();
   }, [fetchSite]);
 
-  // ── Task permissions ─────────────────────────────
+  // ── Site & Task permissions ──────────────────────
   const permissions = useAuthStore((state) => state.permissions);
   const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canUpdateSite = permissionSet.has(
+    PermissionName.UPDATE_CONSTRUCTION_SITE,
+  );
   const canViewTask = permissionSet.has(PermissionName.VIEW_TASK);
   const canCreateTask = permissionSet.has(PermissionName.CREATE_TASK);
   const canUpdateTaskStatus = permissionSet.has(
@@ -451,8 +454,46 @@ export function ConstructionSiteHistory() {
 
   const weekDays = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
+  const handleCompleteSite = async () => {
+    if (!site) return false;
+    setCompleteError(null);
+    try {
+      const response = await updateConstructionSite(site.id, {
+        status: "completed",
+      });
+      const updatedSite = mapToSiteModel(response.data);
+      setSite(updatedSite);
+      useConstructionSiteStore.getState().updateSite(site.id, updatedSite);
+      toast.success("Chantier marqué comme terminé");
+      return true;
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err)) {
+        const apiMessage = (err.response?.data as { message?: string })
+          ?.message;
+        setCompleteError(
+          apiMessage || "Erreur lors de la mise à jour du chantier",
+        );
+      } else {
+        setCompleteError("Erreur lors de la mise à jour du chantier");
+      }
+      return false;
+    }
+  };
+
   return (
     <DashboardLayout>
+      {/* Top bar */}
+      <div className="mb-6 flex items-center justify-between">
+        <Button
+          variant="ghost"
+          onClick={() => navigate("/sites")}
+          className="gap-2 text-muted-foreground hover:text-foreground -ml-3"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Retour aux chantiers
+        </Button>
+      </div>
+
       {/* Header */}
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center justify-between">
         <div>
@@ -464,7 +505,20 @@ export function ConstructionSiteHistory() {
             <span className="font-medium">#{siteId}</span>
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {canUpdateSite && site && site.status !== "completed" && (
+            <Button
+              variant="default"
+              className="gap-2 h-10 shadow-sm bg-emerald-600 hover:bg-emerald-700 text-white"
+              onClick={() => {
+                setCompleteError(null);
+                setCompleteModalOpen(true);
+              }}
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              Marquer comme terminé
+            </Button>
+          )}
           <Button variant="outline" className="gap-2 h-10 shadow-sm">
             <ArrowDown className="h-4 w-4" />
             Exporter historique
@@ -740,7 +794,7 @@ export function ConstructionSiteHistory() {
                     <TableHead>N° Retour</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Demandeur</TableHead>
-                    <TableHead>Transporteur</TableHead>
+                    <TableHead>Chauffeur</TableHead>
                     <TableHead>Produits</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -816,24 +870,29 @@ export function ConstructionSiteHistory() {
           <TasksTable
             tasks={tasks}
             loading={tasksLoading}
-            canUpdateTaskStatus={canUpdateTaskStatus}
-            canDeleteTask={canDeleteTask}
-            canCreateTask={canCreateTask}
+            canUpdateTaskStatus={
+              canUpdateTaskStatus && site?.status !== "completed"
+            }
+            canDeleteTask={canDeleteTask && site?.status !== "completed"}
+            canCreateTask={canCreateTask && site?.status !== "completed"}
             statusUpdatingIds={statusUpdatingIds}
             onUpdateStatus={handleUpdateTaskStatus}
             onDelete={setDeleteTaskId}
-            onCreate={() => setCreateTaskOpen(true)}
+            onCreate={() => {
+              if (site?.status === "completed") return;
+              setCreateTaskOpen(true);
+            }}
           />
 
           <CreateTaskModal
-            open={createTaskOpen}
+            open={createTaskOpen && site?.status !== "completed"}
             onOpenChange={setCreateTaskOpen}
             constructionSiteId={siteId}
             onSuccess={fetchTasks}
           />
 
           <ConfirmDeleteModal
-            open={deleteTaskId !== null}
+            open={deleteTaskId !== null && site?.status !== "completed"}
             onOpenChange={(open) => {
               if (!open) setDeleteTaskId(null);
             }}
@@ -984,6 +1043,19 @@ export function ConstructionSiteHistory() {
           <SiteInformationsTab site={site} onSuccess={fetchSite} />
         </TabsContent>
       </Tabs>
+
+      <ConfirmActionModal
+        open={completeModalOpen}
+        onOpenChange={(open) => {
+          setCompleteModalOpen(open);
+          if (!open) setCompleteError(null);
+        }}
+        onConfirm={handleCompleteSite}
+        title="Marquer le chantier comme terminé"
+        description="Êtes-vous sûr de vouloir marquer ce chantier comme terminé ? Cette action est permanente et irréversible."
+        confirmLabel="Marquer comme terminé"
+        error={completeError}
+      />
     </DashboardLayout>
   );
 }

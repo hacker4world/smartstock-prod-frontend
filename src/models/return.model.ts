@@ -45,6 +45,29 @@ export interface ListReturnDto {
   filters?: ReturnFilters;
 }
 
+export const RETURN_REASONS = [
+  { id: "casse", label: "Cassé / Endommagé" },
+  { id: "non_compatible", label: "Non compatible" },
+  { id: "defectueux", label: "Défectueux" },
+  { id: "exces", label: "Excédent / Non utilisé" },
+  { id: "fin_mission", label: "Fin de mission" },
+  { id: "autre", label: "Autre raison" },
+] as const;
+
+export interface CreateReturnItemDto {
+  productId: number;
+  returnedStock: number;
+  reason?: string;
+}
+
+export interface CreateReturnDto {
+  date: string;
+  observation?: string;
+  constructionSiteId: number;
+  accountId: number;
+  returnItems: CreateReturnItemDto[];
+}
+
 export interface PaginatedReturns {
   items: ReturnEntity[];
   total: number;

@@ -32,6 +32,7 @@ interface PendingReturnState {
   searchReturns: () => Promise<void>;
   clearSearch: () => Promise<void>;
   removeReturn: (id: number) => void;
+  addReturn: (returnItem: ReturnEntity) => void;
   reset: () => void;
   clearError: () => void;
 
@@ -206,6 +207,14 @@ export const usePendingReturnStore = create<PendingReturnState>()(
       set((prev) => ({
         returns: prev.returns.filter((ret) => ret.id !== id),
         total: prev.total - 1,
+      }));
+    },
+
+    addReturn: (returnItem: ReturnEntity) => {
+      pageCache.clear();
+      set((prev) => ({
+        returns: [returnItem, ...prev.returns],
+        total: prev.total + 1,
       }));
     },
 

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Check, ChevronDown, Loader2, Search } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, Loader2, RefreshCw, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   Popover,
@@ -44,6 +44,12 @@ interface IconSelectProps {
   onLoadMore?: () => void;
   /** Label for the load-more action. Defaults to "Charger plus". */
   loadMoreLabel?: string;
+  /** Whether the options are being fetched from the server. */
+  isLoading?: boolean;
+  /** Error message from the last options fetch. Shown inside the dropdown. */
+  error?: string | null;
+  /** Retry handler for the error state. Falls back to retrying the search/open. */
+  onRetry?: () => void;
 }
 
 export function CustomSelect({
@@ -61,6 +67,9 @@ export function CustomSelect({
   isLoadingMore = false,
   onLoadMore,
   loadMoreLabel = "Charger plus",
+  isLoading = false,
+  error = null,
+  onRetry,
 }: IconSelectProps) {
   const [open, setOpen] = React.useState(false);
   const [internalSearchQuery, setInternalSearchQuery] = React.useState("");
@@ -120,6 +129,42 @@ export function CustomSelect({
     }, searchDebounceMs);
   };
 
+  const handleRetry = () => {
+    if (onRetry) {
+      onRetry();
+      return;
+    }
+    if (onSearch) {
+      onSearch(internalSearchQuery);
+      return;
+    }
+    onOpen?.();
+  };
+
+  const loadingState = (
+    <div className="flex items-center justify-center gap-2 px-4 py-6 text-sm text-muted-foreground">
+      <Loader2 className="h-4 w-4 animate-spin" />
+      Chargement...
+    </div>
+  );
+
+  const errorState = (
+    <div className="flex flex-col items-center gap-2 px-4 py-6 text-center">
+      <AlertCircle className="h-5 w-5 text-destructive" />
+      <p className="text-sm text-destructive">{error}</p>
+      {(onRetry || onOpen || onSearch) && (
+        <button
+          type="button"
+          onClick={handleRetry}
+          className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          Réessayer
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <Popover open={open} onOpenChange={handleOpenChange} modal={true}>
       <PopoverTrigger asChild>
@@ -147,7 +192,11 @@ export function CustomSelect({
           ) : (
             <span className="text-muted-foreground">{placeholder}</span>
           )}
-          <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          {isLoading ? (
+            <Loader2 className="ml-2 h-4 w-4 shrink-0 animate-spin opacity-70" />
+          ) : (
+            <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -167,54 +216,66 @@ export function CustomSelect({
                   className="flex h-10 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
                 />
               </div>
-              <CommandList className="max-h-none overflow-visible">
-                <CommandEmpty>Aucun résultat trouvé.</CommandEmpty>
-                <CommandGroup>
-                  {filteredOptions.map((option) => {
-                    const IconComponent = option.icon;
-                    return (
-                      <CommandItem
-                        key={String(option.value)}
-                        value={String(option.value)}
-                        onSelect={() => handleSelect(option.value)}
-                        className="flex items-center gap-2 cursor-pointer"
+              {isLoading ? (
+                loadingState
+              ) : error ? (
+                errorState
+              ) : (
+                <>
+                  <CommandList className="max-h-none overflow-visible">
+                    <CommandEmpty>Aucun résultat trouvé.</CommandEmpty>
+                    <CommandGroup>
+                      {filteredOptions.map((option) => {
+                        const IconComponent = option.icon;
+                        return (
+                          <CommandItem
+                            key={String(option.value)}
+                            value={String(option.value)}
+                            onSelect={() => handleSelect(option.value)}
+                            className="flex items-center gap-2 cursor-pointer"
+                          >
+                            {IconComponent && (
+                              <IconComponent
+                                className={cn("h-4 w-4", option.iconColor)}
+                              />
+                            )}
+                            <span>{option.label}</span>
+                            {option.value === value && (
+                              <Check className="ml-auto h-4 w-4" />
+                            )}
+                          </CommandItem>
+                        );
+                      })}
+                    </CommandGroup>
+                  </CommandList>
+                  {hasMore && onLoadMore && (
+                    <div className="border-t border-border p-1">
+                      <button
+                        type="button"
+                        onClick={onLoadMore}
+                        disabled={isLoadingMore}
+                        className="flex w-full items-center justify-center gap-2 rounded-sm px-2 py-2 text-sm text-muted-foreground hover:bg-neutral-100 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        {IconComponent && (
-                          <IconComponent
-                            className={cn("h-4 w-4", option.iconColor)}
-                          />
+                        {isLoadingMore ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4" />
                         )}
-                        <span>{option.label}</span>
-                        {option.value === value && (
-                          <Check className="ml-auto h-4 w-4" />
-                        )}
-                      </CommandItem>
-                    );
-                  })}
-                </CommandGroup>
-              </CommandList>
-              {hasMore && onLoadMore && (
-                <div className="border-t border-border p-1">
-                  <button
-                    type="button"
-                    onClick={onLoadMore}
-                    disabled={isLoadingMore}
-                    className="flex w-full items-center justify-center gap-2 rounded-sm px-2 py-2 text-sm text-muted-foreground hover:bg-neutral-100 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {isLoadingMore ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4" />
-                    )}
-                    {loadMoreLabel}
-                  </button>
-                </div>
+                        {loadMoreLabel}
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </Command>
         ) : (
           <div className="max-h-[300px] overflow-y-auto">
-            {filteredOptions.length === 0 ? (
+            {isLoading ? (
+              loadingState
+            ) : error ? (
+              errorState
+            ) : filteredOptions.length === 0 ? (
               <div className="py-6 text-center text-sm text-muted-foreground">
                 Aucune option disponible
               </div>
@@ -247,7 +308,7 @@ export function CustomSelect({
                 );
               })
             )}
-            {hasMore && onLoadMore && (
+            {!isLoading && !error && hasMore && onLoadMore && (
               <button
                 type="button"
                 onClick={onLoadMore}

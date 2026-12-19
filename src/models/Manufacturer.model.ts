@@ -1,8 +1,13 @@
+export type ManufacturerLocationType = "manual" | "map";
+
 export interface ManufacturerModel {
   id: number;
   name: string;
   contact: string | null;
   address: string | null;
+  locationType: ManufacturerLocationType;
+  lat: number | null;
+  long: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -29,10 +34,16 @@ export interface CreateManufacturerRequest {
   name: string;
   contact?: string;
   address?: string;
+  locationType?: ManufacturerLocationType;
+  lat?: number | null;
+  long?: number | null;
 }
 
 export interface UpdateManufacturerRequest {
   name?: string;
   contact?: string;
   address?: string;
+  locationType?: ManufacturerLocationType;
+  lat?: number | null;
+  long?: number | null;
 }

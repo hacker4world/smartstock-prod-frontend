@@ -30,6 +30,10 @@ export function useCreateSupplier(
     defaultValues: {
       name: "",
       contact: "",
+      address: "",
+      locationType: "manual",
+      lat: null,
+      long: null,
     },
   });
 

@@ -10,7 +10,6 @@ import {
   ClipboardCheck,
   Factory,
   FileSpreadsheet,
-  Filter,
   HardHat,
   Layers,
   ListChecks,
@@ -157,18 +156,6 @@ const navigationItems: NavItem[] = [
     permission: PermissionName.ACCESS_CONSTRUCTION_SITES_PAGE,
   },
   {
-    title: "Fournisseurs",
-    url: "/suppliers",
-    icon: FileSpreadsheet,
-    permission: PermissionName.ACCESS_SUPPLIERS_PAGE,
-  },
-  {
-    title: "Fabricants",
-    url: "/manufacturers",
-    icon: Factory,
-    permission: PermissionName.ACCESS_MANUFACTURERS_PAGE,
-  },
-  {
     title: "Configuration",
     url: "/config",
     icon: Wrench,
@@ -185,13 +172,6 @@ const navigationItems: NavItem[] = [
         icon: Bolt,
         permission: PermissionName.ACCESS_UNITS_PAGE, // no dedicated ACCESS_UNITS_PAGE exists; all auth users can view
       },
-    ],
-  },
-  {
-    title: "Classement Articles",
-    url: "/classement",
-    icon: Filter,
-    children: [
       {
         title: "Familles",
         url: "/classement/families",
@@ -209,6 +189,18 @@ const navigationItems: NavItem[] = [
         url: "/classement/categories",
         icon: ClipboardCheck,
         permission: PermissionName.ACCESS_CATEGORIES_PAGE,
+      },
+      {
+        title: "Fournisseurs",
+        url: "/suppliers",
+        icon: FileSpreadsheet,
+        permission: PermissionName.ACCESS_SUPPLIERS_PAGE,
+      },
+      {
+        title: "Fabricants",
+        url: "/manufacturers",
+        icon: Factory,
+        permission: PermissionName.ACCESS_MANUFACTURERS_PAGE,
       },
     ],
   },

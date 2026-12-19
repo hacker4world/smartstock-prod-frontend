@@ -60,6 +60,9 @@ export function useSiteDetails(
     defaultValues: {
       name: site.name ?? "",
       address: site.address ?? "",
+      locationType: site.locationType ?? "manual",
+      lat: site.lat ?? null,
+      long: site.long ?? null,
       managerId: site.managerId ?? undefined,
     },
   });
@@ -72,6 +75,9 @@ export function useSiteDetails(
       const payload: UpdateConstructionSiteRequest = {
         name: data.name,
         address: data.address,
+        locationType: data.locationType,
+        lat: data.locationType === "map" ? (data.lat ?? null) : null,
+        long: data.locationType === "map" ? (data.long ?? null) : null,
         managerId: data.managerId,
       };
       const response = await updateConstructionSite(site.id, payload);
@@ -105,6 +111,9 @@ export function useSiteDetails(
     form.reset({
       name: site.name ?? "",
       address: site.address ?? "",
+      locationType: site.locationType ?? "manual",
+      lat: site.lat ?? null,
+      long: site.long ?? null,
       managerId: site.managerId ?? undefined,
     });
     setError(null);

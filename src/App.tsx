@@ -32,12 +32,16 @@ import { ProductDetails } from "./pages/ProductDetails";
 import { ConstructionSiteHistory } from "./pages/history/ConstructionSiteHistory";
 import { AccountDetails } from "./pages/accounts/AccountDetails";
 import { PendingImportDetails } from "./pages/imports/PendingImportDetails";
+import { CreateImportPage } from "./pages/imports/CreateImportPage";
 import { ConfirmedImportDetails } from "./pages/imports/ConfirmedImportDetails";
 import { PendingExportDetails } from "./pages/exports/PendingExportDetails";
+import { CreateExportPage } from "./pages/exports/CreateExportPage";
 import { ConfirmedExportDetails } from "./pages/exports/ConfirmedExportDetails";
 import { PendingRequestDetails } from "./pages/requests/PendingRequestDetails";
+import { CreateRequestPage } from "./pages/requests/CreateRequestPage";
 import { ConfirmedRequestDetails } from "./pages/requests/ConfirmedRequestDetails";
 import { PendingReturnDetails } from "./pages/returns/PendingReturnDetails";
+import { CreateReturnPage } from "./pages/returns/CreateReturnPage";
 import { ConfirmedReturnDetails } from "./pages/returns/ConfirmedReturnDetails";
 import { SupplierDetails } from "./pages/SupplierDetails";
 import { ManufacturerDetails } from "./pages/ManufacturerDetails";
@@ -122,6 +126,14 @@ const App = () => (
               }
             />
             <Route
+              path="/imports/pending/create"
+              element={
+                <AuthGuard permission={PermissionName.CREATE_IMPORT}>
+                  <CreateImportPage />
+                </AuthGuard>
+              }
+            />
+            <Route
               path="/imports/pending/:id"
               element={
                 <AuthGuard permission={PermissionName.VIEW_IMPORT}>
@@ -152,6 +164,14 @@ const App = () => (
               element={
                 <AuthGuard permission={PermissionName.ACCESS_EXPORTS_PAGE}>
                   <ConfirmedExports />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/exports/pending/create"
+              element={
+                <AuthGuard permission={PermissionName.CREATE_EXPORT}>
+                  <CreateExportPage />
                 </AuthGuard>
               }
             />
@@ -190,6 +210,14 @@ const App = () => (
               }
             />
             <Route
+              path="/article-requests/pending-requests/create"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_REQUESTS_PAGE}>
+                  <CreateRequestPage />
+                </AuthGuard>
+              }
+            />
+            <Route
               path="/article-requests/pending-requests/:id"
               element={
                 <AuthGuard permission={PermissionName.VIEW_REQUEST}>
@@ -220,6 +248,14 @@ const App = () => (
               element={
                 <AuthGuard permission={PermissionName.ACCESS_RETURNS_PAGE}>
                   <ConfirmedReturns />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/article-returns/pending-returns/create"
+              element={
+                <AuthGuard permission={PermissionName.ACCESS_RETURNS_PAGE}>
+                  <CreateReturnPage />
                 </AuthGuard>
               }
             />

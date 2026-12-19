@@ -30,6 +30,9 @@ export function useCreateManufacturer(
     defaultValues: {
       name: "",
       address: "",
+      locationType: "manual",
+      lat: null,
+      long: null,
       contact: "",
     },
   });

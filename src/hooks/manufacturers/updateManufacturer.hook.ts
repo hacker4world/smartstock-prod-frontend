@@ -35,6 +35,9 @@ export function useUpdateManufacturer(
     defaultValues: {
       name: manufacturer?.name ?? "",
       address: manufacturer?.address ?? "",
+      locationType: manufacturer?.locationType ?? "manual",
+      lat: manufacturer?.lat ?? null,
+      long: manufacturer?.long ?? null,
       contact: manufacturer?.contact ?? "",
     },
   });
@@ -77,6 +80,9 @@ export function useUpdateManufacturer(
     form.reset({
       name: manufacturer.name ?? "",
       address: manufacturer.address ?? "",
+      locationType: manufacturer.locationType ?? "manual",
+      lat: manufacturer.lat ?? null,
+      long: manufacturer.long ?? null,
       contact: manufacturer.contact ?? "",
     });
     setError(null);

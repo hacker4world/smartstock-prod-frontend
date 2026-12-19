@@ -228,7 +228,7 @@ export function ReturnDetailsModal({
                         Quantité retournée
                       </label>
                       <Input
-                        value={item.returnedStock}
+                        value={Math.trunc(Number(item.returnedStock))}
                         readOnly
                         disabled
                         className="bg-muted/30 cursor-default"

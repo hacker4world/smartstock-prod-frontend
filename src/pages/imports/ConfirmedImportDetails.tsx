@@ -27,6 +27,7 @@ import {
   FileDown,
   ExternalLink,
   ArrowLeft,
+  Boxes,
 } from "lucide-react";
 import { findImportById } from "@/services/import-export.service";
 import { ImportResponse } from "@/models/import-export.dtos";
@@ -169,19 +170,22 @@ export function ConfirmedImportDetails() {
       <Tabs
         value={activeTab}
         onValueChange={(v) => setActiveTab(v as ConfirmedImportDetailsTab)}
-        className="w-full"
+        className="mx-auto w-full max-w-5xl"
       >
-        <TabsList className="grid w-full max-w-md grid-cols-2">
+        <TabsList className="grid w-full max-w-lg grid-cols-3">
           <TabsTrigger value="basic" className="gap-2">
-            <Info className="h-4 w-4" /> Informations & Produits
+            <Info className="h-4 w-4" /> Informations
+          </TabsTrigger>
+          <TabsTrigger value="products" className="gap-2">
+            <Boxes className="h-4 w-4" /> Produits
           </TabsTrigger>
           <TabsTrigger value="documents" className="gap-2">
             <FileText className="h-4 w-4" /> Documents
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="basic" className="mt-6 space-y-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 rounded-xl border border-border p-6 bg-card shadow-sm">
+        <TabsContent value="basic" className="mt-6">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-5 rounded-xl border border-border bg-card p-6 shadow-sm sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-2">
               <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
                 <Calendar className="h-4 w-4" /> Date
@@ -216,7 +220,7 @@ export function ConfirmedImportDetails() {
                 className="bg-muted/50"
               />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2 sm:col-span-2 lg:col-span-3">
               <label className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
                 <MessageSquare className="h-4 w-4" /> Observation
               </label>
@@ -228,7 +232,9 @@ export function ConfirmedImportDetails() {
               />
             </div>
           </div>
+        </TabsContent>
 
+        <TabsContent value="products" className="mt-6">
           <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
             <div className="p-4 border-b border-border bg-muted/30 flex items-center gap-2 font-semibold">
               <Package className="h-4 w-4 text-primary" />
@@ -240,9 +246,9 @@ export function ConfirmedImportDetails() {
                   <TableHead>Produit</TableHead>
                   <TableHead className="text-right">Quantité</TableHead>
                   <TableHead className="text-right">
-                    Prix Unitaire (DA)
+                    Prix Unitaire (TND)
                   </TableHead>
-                  <TableHead className="text-right">Total (DA)</TableHead>
+                  <TableHead className="text-right">Total (TND)</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -262,7 +268,7 @@ export function ConfirmedImportDetails() {
                         {item.product?.name ?? "—"}
                       </TableCell>
                       <TableCell className="text-right">
-                        {item.enteredStock}
+                        {Math.trunc(Number(item.enteredStock))}
                       </TableCell>
                       <TableCell className="text-right">
                         {item.unitPrice}

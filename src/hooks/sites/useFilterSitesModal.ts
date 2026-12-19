@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import { useConstructionSiteStore } from "@/store/constructionSiteStore";
 import { useRemoteManagerOptions } from "@/hooks/sites/useRemoteManagerOptions";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
+import type { ConstructionSiteStatus } from "@/models/ConstructionSite.model";
 import axios from "axios";
 import { toast } from "sonner";
 
@@ -14,6 +15,10 @@ interface UseFilterSitesModalReturn {
   managerIdInput: number | undefined;
   /** Setter for the local manager ID */
   setManagerIdInput: (value: number | undefined) => void;
+  /** Local selected status */
+  statusInput: ConstructionSiteStatus | undefined;
+  /** Setter for the local status */
+  setStatusInput: (value: ConstructionSiteStatus | undefined) => void;
   /** Manager options for the CustomSelect */
   managerOptions: IconSelectOption[];
   /** Whether managers are loading */
@@ -45,12 +50,16 @@ interface UseFilterSitesModalReturn {
 export function useFilterSitesModal(
   onClose: () => void,
 ): UseFilterSitesModalReturn {
-  const { addressFilter, managerIdFilter } = useConstructionSiteStore();
+  const { addressFilter, managerIdFilter, statusFilter } =
+    useConstructionSiteStore();
 
   const [addressInput, setAddressInput] = useState(addressFilter);
   const [managerIdInput, setManagerIdInput] = useState<number | undefined>(
     managerIdFilter,
   );
+  const [statusInput, setStatusInput] = useState<
+    ConstructionSiteStatus | undefined
+  >(statusFilter);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -77,6 +86,7 @@ export function useFilterSitesModal(
       const store = useConstructionSiteStore.getState();
       store.setAddressFilter(addressInput);
       store.setManagerIdFilter(managerIdInput);
+      store.setStatusFilter(statusInput);
       await store.applyFilters();
       toast("Filtres appliqués avec succès");
       onClose();
@@ -97,13 +107,14 @@ export function useFilterSitesModal(
     } finally {
       setIsLoading(false);
     }
-  }, [addressInput, managerIdInput, onClose]);
+  }, [addressInput, managerIdInput, statusInput, onClose]);
 
   const handleReset = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     setAddressInput("");
     setManagerIdInput(undefined);
+    setStatusInput(undefined);
     resetManagerOptions();
 
     try {
@@ -139,6 +150,8 @@ export function useFilterSitesModal(
     setAddressInput,
     managerIdInput,
     setManagerIdInput,
+    statusInput,
+    setStatusInput,
     managerOptions,
     loadingManagers,
     managerError,

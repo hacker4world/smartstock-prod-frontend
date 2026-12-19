@@ -175,6 +175,8 @@ export function CreateProductModal({
                           onSearch={handleCategorySearch}
                           hasMore={hasMoreCategories}
                           isLoadingMore={loadingMoreCategories}
+                          isLoading={loadingCategories}
+                          error={categoriesError}
                           onLoadMore={handleCategoryLoadMore}
                           placeholder={
                             loadingCategories

@@ -35,6 +35,7 @@ interface PendingRequestState {
   searchRequests: () => Promise<void>;
   clearSearch: () => Promise<void>;
   removeRequest: (id: number) => void;
+  addRequest: (request: ProductRequestEntity) => void;
   reset: () => void;
   clearError: () => void;
 
@@ -203,6 +204,14 @@ export const usePendingRequestStore = create<PendingRequestState>()(
       set((prev) => ({
         requests: prev.requests.filter((req) => req.id !== id),
         total: prev.total - 1,
+      }));
+    },
+
+    addRequest: (requestItem: ProductRequestEntity) => {
+      pageCache.clear();
+      set((prev) => ({
+        requests: [requestItem, ...prev.requests],
+        total: prev.total + 1,
       }));
     },
 

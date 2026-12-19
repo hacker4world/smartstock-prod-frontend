@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AddressModeInput } from "@/components/reusables/AddressModeInput";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -42,6 +43,10 @@ export function WarehouseDetailsModal({
   const safeWarehouse: WarehouseModel = warehouse ?? {
     id: 0,
     name: "",
+    address: "",
+    locationType: "manual",
+    lat: null,
+    long: null,
   };
 
   const {
@@ -62,6 +67,10 @@ export function WarehouseDetailsModal({
     if (open && warehouse) {
       form.reset({
         name: warehouse.name,
+        address: warehouse.address ?? "",
+        locationType: warehouse.locationType ?? "manual",
+        lat: warehouse.lat ?? null,
+        long: warehouse.long ?? null,
       });
       setError(null);
       setIsEditMode(false);
@@ -84,6 +93,10 @@ export function WarehouseDetailsModal({
     if (editMode && warehouse) {
       form.reset({
         name: warehouse.name,
+        address: warehouse.address ?? "",
+        locationType: warehouse.locationType ?? "manual",
+        lat: warehouse.lat ?? null,
+        long: warehouse.long ?? null,
       });
       setError(null);
     }
@@ -180,6 +193,45 @@ export function WarehouseDetailsModal({
                         </FormItem>
                       )}
                     />
+                    <FormField
+                      control={form.control}
+                      name="address"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center gap-2">
+                            Adresse :
+                          </FormLabel>
+                          <FormControl>
+                            <AddressModeInput
+                              value={field.value ?? ""}
+                              onChange={field.onChange}
+                              locationType={form.watch("locationType")}
+                              onLocationTypeChange={(type) =>
+                                form.setValue("locationType", type, {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                })
+                              }
+                              lat={form.watch("lat")}
+                              long={form.watch("long")}
+                              onCoordinatesChange={(coords) => {
+                                form.setValue("lat", coords?.lat ?? null, {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                });
+                                form.setValue("long", coords?.lng ?? null, {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                });
+                              }}
+                              placeholder="Entrez l'adresse du dépôt"
+                              disabled={isLoading}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                   </div>
                 </form>
               </Form>
@@ -193,6 +245,17 @@ export function WarehouseDetailsModal({
                   <Input
                     id="name"
                     value={warehouse?.name}
+                    disabled
+                    className="bg-muted/50"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="address" className="flex items-center gap-2">
+                    Adresse :
+                  </Label>
+                  <Input
+                    id="address"
+                    value={warehouse?.address ?? "Non renseignée"}
                     disabled
                     className="bg-muted/50"
                   />

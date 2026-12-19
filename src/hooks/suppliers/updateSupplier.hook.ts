@@ -35,6 +35,10 @@ export function useUpdateSupplier(
     defaultValues: {
       name: supplier.name ?? "",
       contact: supplier.contact ?? "",
+      address: supplier.address ?? "",
+      locationType: supplier.locationType ?? "manual",
+      lat: supplier.lat ?? null,
+      long: supplier.long ?? null,
     },
   });
 
@@ -76,6 +80,10 @@ export function useUpdateSupplier(
     form.reset({
       name: supplier.name ?? "",
       contact: supplier.contact ?? "",
+      address: supplier.address ?? "",
+      locationType: supplier.locationType ?? "manual",
+      lat: supplier.lat ?? null,
+      long: supplier.long ?? null,
     });
     setError(null);
   };

@@ -34,6 +34,10 @@ export function useUpdateWarehouse(
     resolver: zodResolver(updateWarehouseSchema),
     defaultValues: {
       name: warehouse.name ?? "",
+      address: warehouse.address ?? "",
+      locationType: warehouse.locationType ?? "manual",
+      lat: warehouse.lat ?? null,
+      long: warehouse.long ?? null,
     },
   });
 
@@ -72,6 +76,10 @@ export function useUpdateWarehouse(
   const reset = () => {
     form.reset({
       name: warehouse.name ?? "",
+      address: warehouse.address ?? "",
+      locationType: warehouse.locationType ?? "manual",
+      lat: warehouse.lat ?? null,
+      long: warehouse.long ?? null,
     });
     setError(null);
   };

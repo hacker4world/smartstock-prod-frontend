@@ -73,11 +73,11 @@ export function TurnIntoExportModal({
   const handleSubmit = async () => {
     // Validate required fields
     if (!transporterName.trim()) {
-      toast.error("Le nom du transporteur est requis");
+      toast.error("Le nom du chauffeur est requis");
       return;
     }
     if (!transporterMatricule.trim()) {
-      toast.error("La matricule du transporteur est requise");
+      toast.error("La matricule du chauffeur est requise");
       return;
     }
 
@@ -105,7 +105,7 @@ export function TurnIntoExportModal({
             Convertir la demande #{request.id} en exportation
           </DialogTitle>
           <DialogDescription>
-            Renseignez les informations du transporteur et les prix unitaires
+            Renseignez les informations du chauffeur et les prix unitaires
             pour chaque produit.
           </DialogDescription>
         </DialogHeader>
@@ -130,7 +130,7 @@ export function TurnIntoExportModal({
           <TabsContent value="info" className="space-y-4 mt-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="transporter-name">Nom du transporteur *</Label>
+                <Label htmlFor="transporter-name">Nom du chauffeur *</Label>
                 <Input
                   id="transporter-name"
                   value={transporterName}
@@ -141,7 +141,7 @@ export function TurnIntoExportModal({
               </div>
               <div className="space-y-2">
                 <Label htmlFor="transporter-matricule">
-                  Matricule du transporteur *
+                  Matricule du chauffeur *
                 </Label>
                 <Input
                   id="transporter-matricule"

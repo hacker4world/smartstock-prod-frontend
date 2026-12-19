@@ -4,6 +4,7 @@ import {
   ReturnEntity,
   ListReturnDto,
   PaginatedReturns,
+  CreateReturnDto,
 } from "@/models/return.model";
 
 const BASE_PATH = "/product-return";
@@ -13,6 +14,16 @@ export async function findFilteredReturns(
 ): Promise<SuccessResponse<PaginatedReturns>> {
   const { data } = await apiClient.post<SuccessResponse<PaginatedReturns>>(
     `${BASE_PATH}/list`,
+    dto,
+  );
+  return data;
+}
+
+export async function createReturn(
+  dto: CreateReturnDto,
+): Promise<SuccessResponse<ReturnEntity>> {
+  const { data } = await apiClient.post<SuccessResponse<ReturnEntity>>(
+    BASE_PATH,
     dto,
   );
   return data;

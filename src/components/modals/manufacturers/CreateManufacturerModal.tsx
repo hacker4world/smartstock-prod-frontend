@@ -15,6 +15,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { AddressModeInput } from "@/components/reusables/AddressModeInput";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { useCreateManufacturer } from "@/hooks/manufacturers/createManufacturer.hook";
 import { Loader2, Plus, User, MapPin, Phone } from "lucide-react";
@@ -40,7 +41,7 @@ export function CreateManufacturerModal({
         onOpenChange(newOpen);
       }}
     >
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
             <Plus className="h-5 w-5" />
@@ -90,10 +91,30 @@ export function CreateManufacturerModal({
                       Adresse
                     </FormLabel>
                     <FormControl>
-                      <Input
+                      <AddressModeInput
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        locationType={form.watch("locationType")}
+                        onLocationTypeChange={(type) =>
+                          form.setValue("locationType", type, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          })
+                        }
+                        lat={form.watch("lat")}
+                        long={form.watch("long")}
+                        onCoordinatesChange={(coords) => {
+                          form.setValue("lat", coords?.lat ?? null, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          });
+                          form.setValue("long", coords?.lng ?? null, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          });
+                        }}
                         placeholder="Entrez l'adresse du fabricant"
                         disabled={isLoading}
-                        {...field}
                       />
                     </FormControl>
                     <FormMessage />

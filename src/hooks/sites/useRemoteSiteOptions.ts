@@ -11,6 +11,8 @@ interface UseRemoteSiteOptionsParams {
   selectedId?: number | null;
   /** Label used to display the selected construction site before/while fetching. */
   selectedLabel?: string | null;
+  /** Exclude completed construction sites from fetched options. */
+  excludeCompleted?: boolean;
 }
 
 function extractErrorMessage(err: unknown, fallback: string): string {
@@ -44,6 +46,7 @@ export function toSiteOption(site: ConstructionSite): IconSelectOption {
 export function useRemoteSiteOptions({
   selectedId = null,
   selectedLabel = null,
+  excludeCompleted = false,
 }: UseRemoteSiteOptionsParams = {}) {
   const selectedOption: IconSelectOption | null =
     selectedId !== null && selectedId !== undefined && selectedLabel
@@ -96,9 +99,10 @@ export function useRemoteSiteOptions({
         // Ignore stale responses from a previous keystroke / reload.
         if (requestId !== requestIdRef.current) return;
 
-        const results: IconSelectOption[] = response.data.items.map(
-          toSiteOption,
-        );
+        const items = excludeCompleted
+          ? response.data.items.filter((site) => site.status !== "completed")
+          : response.data.items;
+        const results: IconSelectOption[] = items.map(toSiteOption);
 
         if (isFirstPage) {
           setOptions((prev) => {
@@ -147,7 +151,7 @@ export function useRemoteSiteOptions({
         }
       }
     },
-    [selectedId, selectedLabel],
+    [selectedId, selectedLabel, excludeCompleted],
   );
 
   const handleOpen = useCallback(() => {

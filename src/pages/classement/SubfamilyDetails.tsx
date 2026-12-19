@@ -502,6 +502,8 @@ export function SubfamilyDetails() {
                               onSearch={handleFamilySearch}
                               hasMore={hasMoreFamilies}
                               isLoadingMore={loadingMoreFamilies}
+                              isLoading={loadingFamilies}
+                              error={familyError}
                               onLoadMore={handleFamilyLoadMore}
                               placeholder={
                                 loadingFamilies

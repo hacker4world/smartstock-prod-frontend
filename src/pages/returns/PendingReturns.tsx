@@ -20,10 +20,17 @@ import {
   ChevronLeft,
   ChevronRight,
   RefreshCw,
+  Plus,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useAuthStore } from "@/store/authStore";
+import { PermissionName } from "@/models/permissions.enum";
 
 export function PendingReturns() {
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canCreateReturn = permissionSet.has(PermissionName.ACCESS_RETURNS_PAGE);
+
   const {
     returns,
     total,
@@ -105,6 +112,17 @@ export function PendingReturns() {
             <Filter className="h-4 w-4" />
             Filtres avancés
           </Button>
+          {canCreateReturn && (
+            <Button
+              onClick={() =>
+                navigate("/article-returns/pending-returns/create")
+              }
+              className="gap-2 h-10 shadow-sm"
+            >
+              <Plus className="h-4 w-4" />
+              Nouveau retour
+            </Button>
+          )}
         </div>
       </div>
 

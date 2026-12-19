@@ -233,12 +233,12 @@ export function ConfirmedReturnDetails() {
           <div className="rounded-xl border border-border p-6 bg-card shadow-sm">
             <h3 className="text-sm font-semibold mb-4 flex items-center gap-2">
               <Truck className="h-4 w-4 text-primary" />
-              Informations du transporteur
+              Informations du chauffeur
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium text-muted-foreground">
-                  Nom du transporteur
+                  Nom du chauffeur
                 </label>
                 <Input
                   value={returnData.transporterName || "—"}
@@ -296,7 +296,7 @@ export function ConfirmedReturnDetails() {
                         Quantité retournée
                       </label>
                       <Input
-                        value={item.returnedStock}
+                        value={Math.trunc(Number(item.returnedStock))}
                         readOnly
                         disabled
                         className="bg-muted/50"

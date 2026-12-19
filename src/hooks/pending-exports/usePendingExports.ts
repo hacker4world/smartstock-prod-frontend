@@ -26,8 +26,6 @@ export function usePendingExports() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const [showCreateModal, setShowCreateModal] = useState(false);
-
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [selectedExportForDetails, setSelectedExportForDetails] = useState<
     ExportEntity | undefined
@@ -170,8 +168,6 @@ export function usePendingExports() {
     handleLoadPreviousPage,
     handleRefreshExports,
     deletingId,
-    showCreateModal,
-    setShowCreateModal,
     showDetailsModal,
     setShowDetailsModal,
     selectedExportForDetails,

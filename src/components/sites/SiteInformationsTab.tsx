@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AddressModeInput } from "@/components/reusables/AddressModeInput";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { StatusBanner } from "@/components/reusables/status-banner";
@@ -17,6 +18,7 @@ import { useSiteDetails } from "@/hooks/sites/useSiteDetails";
 import { useAuthStore } from "@/store/authStore";
 import { PermissionName } from "@/models/permissions.enum";
 import { cn } from "@/lib/utils";
+import { SiteStatusBadge } from "@/lib/site-status";
 import { useEffect, useState } from "react";
 import {
   HardHat,
@@ -25,6 +27,7 @@ import {
   UserRoundPen,
   Loader2,
   Building2,
+  Flag,
 } from "lucide-react";
 
 interface SiteInformationsTabProps {
@@ -57,6 +60,10 @@ export function SiteInformationsTab({
     id: 0,
     name: "",
     address: "",
+    locationType: "manual",
+    lat: null,
+    long: null,
+    status: "not_started",
     managerName: "",
     managerId: undefined,
     createdAt: "",
@@ -90,22 +97,31 @@ export function SiteInformationsTab({
       form.reset({
         name: site.name,
         address: site.address,
+        locationType: site.locationType ?? "manual",
+        lat: site.lat ?? null,
+        long: site.long ?? null,
         managerId: site.managerId ?? undefined,
       });
       setError(null);
       setIsEditMode(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [site?.id, site?.name, site?.address, site?.managerId]);
+  }, [site?.id, site?.name, site?.address, site?.managerId, site?.status]);
+
+  const isCompleted = site?.status === "completed";
+  const canEditSite = canUpdateSite && !isCompleted;
 
   // Toggle edit mode: reset form to site's current data when entering edit
   const handleEditModeChange = (editMode: boolean) => {
-    if (!canUpdateSite && editMode) return;
+    if (!canEditSite && editMode) return;
     setIsEditMode(editMode);
     if (editMode && site) {
       form.reset({
         name: site.name,
         address: site.address,
+        locationType: site.locationType ?? "manual",
+        lat: site.lat ?? null,
+        long: site.long ?? null,
         managerId: site.managerId ?? undefined,
       });
       setError(null);
@@ -129,50 +145,52 @@ export function SiteInformationsTab({
   return (
     <div className="mt-6">
       <div className="w-full rounded-xl border border-border bg-card shadow-sm p-6 space-y-6">
-        {/* Edit Mode Toggle */}
-        <div
-          className={cn(
-            "rounded-lg px-4 py-3 flex items-center justify-between border transition-colors",
-            isEditMode
-              ? "bg-primary/5 border-primary/20"
-              : "bg-muted/50 border-border",
-          )}
-        >
-          <div className="flex items-center gap-3">
-            <Switch
-              id="edit-mode"
-              checked={isEditMode}
-              onCheckedChange={handleEditModeChange}
-              disabled={!canUpdateSite}
-              className="data-[state=checked]:bg-primary"
-            />
-            <Label
-              htmlFor="edit-mode"
-              className={cn(
-                "text-sm font-medium",
-                canUpdateSite ? "cursor-pointer" : "cursor-not-allowed opacity-70",
-              )}
-            >
-              Mode édition
-            </Label>
-          </div>
-          <span
+        {/* Edit Mode Toggle (hidden for completed sites) */}
+        {!isCompleted && (
+          <div
             className={cn(
-              "text-xs font-medium px-2.5 py-1 rounded-md transition-colors",
+              "rounded-lg px-4 py-3 flex items-center justify-between border transition-colors",
               isEditMode
-                ? "bg-primary/20 text-primary"
-                : "bg-secondary text-secondary-foreground",
+                ? "bg-primary/5 border-primary/20"
+                : "bg-muted/50 border-border",
             )}
           >
-            {!canUpdateSite
-              ? "Modification non autorisée"
-              : isEditMode
-                ? "Modification activée"
-                : "Lecture seule"}
-          </span>
-        </div>
+            <div className="flex items-center gap-3">
+              <Switch
+                id="edit-mode"
+                checked={isEditMode}
+                onCheckedChange={handleEditModeChange}
+                disabled={!canEditSite}
+                className="data-[state=checked]:bg-primary"
+              />
+              <Label
+                htmlFor="edit-mode"
+                className={cn(
+                  "text-sm font-medium",
+                  canEditSite ? "cursor-pointer" : "cursor-not-allowed opacity-70",
+                )}
+              >
+                Mode édition
+              </Label>
+            </div>
+            <span
+              className={cn(
+                "text-xs font-medium px-2.5 py-1 rounded-md transition-colors",
+                isEditMode
+                  ? "bg-primary/20 text-primary"
+                  : "bg-secondary text-secondary-foreground",
+              )}
+            >
+              {!canUpdateSite
+                ? "Modification non autorisée"
+                : isEditMode
+                  ? "Modification activée"
+                  : "Lecture seule"}
+            </span>
+          </div>
+        )}
 
-        {isEditMode ? (
+        {isEditMode && canEditSite ? (
           <Form {...form}>
             <form
               id="update-site-form"
@@ -220,16 +238,36 @@ export function SiteInformationsTab({
                     control={form.control}
                     name="address"
                     render={({ field }) => (
-                      <FormItem>
+                      <FormItem className="md:col-span-2">
                         <FormLabel className="flex items-center gap-2">
                           <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
                           Adresse :
                         </FormLabel>
                         <FormControl>
-                          <Input
+                          <AddressModeInput
+                            value={field.value ?? ""}
+                            onChange={field.onChange}
+                            locationType={form.watch("locationType")}
+                            onLocationTypeChange={(type) =>
+                              form.setValue("locationType", type, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              })
+                            }
+                            lat={form.watch("lat")}
+                            long={form.watch("long")}
+                            onCoordinatesChange={(coords) => {
+                              form.setValue("lat", coords?.lat ?? null, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              });
+                              form.setValue("long", coords?.lng ?? null, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              });
+                            }}
                             placeholder="Adresse du chantier"
                             disabled={isLoading || !canUpdateSite}
-                            {...field}
                           />
                         </FormControl>
                         <FormMessage />
@@ -238,7 +276,7 @@ export function SiteInformationsTab({
                   />
                 </div>
 
-                <div className="grid grid-cols-1 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
                     name="managerId"
@@ -259,6 +297,8 @@ export function SiteInformationsTab({
                             onSearch={handleManagerSearch}
                             hasMore={hasMoreManagers}
                             isLoadingMore={loadingMoreManagers}
+                            isLoading={loadingManagers}
+                            error={managerError}
                             onLoadMore={handleManagerLoadMore}
                             placeholder={
                               loadingManagers
@@ -280,6 +320,15 @@ export function SiteInformationsTab({
                       </FormItem>
                     )}
                   />
+                  <div className="space-y-2">
+                    <Label className="flex items-center gap-2">
+                      <Flag className="h-3.5 w-3.5 text-muted-foreground" />
+                      Statut :
+                    </Label>
+                    <div className="flex h-10 items-center">
+                      <SiteStatusBadge status={site.status ?? "not_started"} />
+                    </div>
+                  </div>
                 </div>
               </fieldset>
             </form>
@@ -307,46 +356,57 @@ export function SiteInformationsTab({
               </Label>
               <Input value={site.managerName} disabled className="bg-muted/50" />
             </div>
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2">
+                <Flag className="h-3.5 w-3.5 text-muted-foreground" />
+                Statut :
+              </Label>
+              <div className="flex h-10 items-center">
+                <SiteStatusBadge status={site.status ?? "not_started"} />
+              </div>
+            </div>
           </div>
         )}
 
-        {/* Actions */}
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-          {isEditMode && (
-            <Button
-              variant="outline"
-              onClick={handleCancel}
-              disabled={isLoading}
-            >
-              Annuler
-            </Button>
-          )}
-          {isEditMode ? (
-            <Button
-              type="submit"
-              form="update-site-form"
-              disabled={isLoading || !canUpdateSite}
-              className="gap-2"
-            >
-              {isLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
+        {/* Actions (hidden for completed sites) */}
+        {!isCompleted && (
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+            {isEditMode && (
+              <Button
+                variant="outline"
+                onClick={handleCancel}
+                disabled={isLoading}
+              >
+                Annuler
+              </Button>
+            )}
+            {isEditMode ? (
+              <Button
+                type="submit"
+                form="update-site-form"
+                disabled={isLoading || !canUpdateSite}
+                className="gap-2"
+              >
+                {isLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <UserRoundPen className="h-4 w-4" />
+                )}
+                Modifier le chantier
+              </Button>
+            ) : (
+              <Button
+                variant="default"
+                onClick={() => handleEditModeChange(true)}
+                disabled={!canUpdateSite}
+                className="gap-2"
+              >
                 <UserRoundPen className="h-4 w-4" />
-              )}
-              Modifier le chantier
-            </Button>
-          ) : (
-            <Button
-              variant="default"
-              onClick={() => handleEditModeChange(true)}
-              disabled={!canUpdateSite}
-              className="gap-2"
-            >
-              <UserRoundPen className="h-4 w-4" />
-              Modifier le chantier
-            </Button>
-          )}
-        </div>
+                Modifier le chantier
+              </Button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Read-only meta */}

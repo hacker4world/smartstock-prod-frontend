@@ -230,7 +230,7 @@ export function ImportDetailsModal({
 
                         <div className="space-y-1.5">
                           <label className="text-xs text-muted-foreground">
-                            Prix unitaire (DA)
+                            Prix unitaire (TND)
                           </label>
                           <Input
                             value={item.unitPrice ? item.unitPrice : "—"}

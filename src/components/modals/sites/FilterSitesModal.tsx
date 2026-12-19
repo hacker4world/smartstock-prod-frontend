@@ -15,6 +15,7 @@ import { StatusBanner } from "@/components/reusables/status-banner";
 import { CustomSelect } from "@/components/reusables/CustomSelect";
 import {
   Filter,
+  Flag,
   HardHat,
   ListFilter,
   Loader2,
@@ -23,6 +24,12 @@ import {
   User,
 } from "lucide-react";
 import { useFilterSitesModal } from "@/hooks/sites/useFilterSitesModal";
+import { SITE_STATUS_LABELS } from "@/lib/site-status";
+import type { ConstructionSiteStatus } from "@/models/ConstructionSite.model";
+
+const STATUS_OPTIONS = (
+  Object.entries(SITE_STATUS_LABELS) as [ConstructionSiteStatus, string][]
+).map(([value, label]) => ({ value, label }));
 
 interface FilterSitesModalProps {
   open: boolean;
@@ -38,6 +45,8 @@ export function FilterSitesModal({
     setAddressInput,
     managerIdInput,
     setManagerIdInput,
+    statusInput,
+    setStatusInput,
     managerOptions,
     loadingManagers,
     managerError,
@@ -120,6 +129,8 @@ export function FilterSitesModal({
               onSearch={handleManagerSearch}
               hasMore={hasMoreManagers}
               isLoadingMore={loadingMoreManagers}
+              isLoading={loadingManagers}
+              error={managerError}
               onLoadMore={handleManagerLoadMore}
               placeholder={
                 loadingManagers
@@ -134,6 +145,28 @@ export function FilterSitesModal({
                 {managerError}
               </p>
             )}
+          </div>
+
+          {/* Status field */}
+          <div className="space-y-2 md:col-span-2">
+            <Label htmlFor="status" className="flex items-center gap-2">
+              <Flag className="h-3.5 w-3.5 text-muted-foreground" />
+              Statut :
+            </Label>
+            <CustomSelect
+              options={STATUS_OPTIONS}
+              value={statusInput ?? ""}
+              onValueChange={(value) => {
+                setStatusInput(
+                  value
+                    ? (String(value) as ConstructionSiteStatus)
+                    : undefined,
+                );
+                if (error) clearError();
+              }}
+              placeholder="Sélectionner un statut"
+              disabled={isLoading}
+            />
           </div>
         </div>
 

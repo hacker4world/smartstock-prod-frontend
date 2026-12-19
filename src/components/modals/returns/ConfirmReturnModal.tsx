@@ -80,7 +80,8 @@ export function ConfirmReturnModal({
                 htmlFor={`restock-${item.product.id}`}
                 className="text-sm font-medium flex-1"
               >
-                {item.product.name} — {item.returnedStock} unité(s)
+                {item.product.name} — {Math.trunc(Number(item.returnedStock))}{" "}
+                unité(s)
               </label>
             </div>
           ))}

@@ -24,8 +24,6 @@ export function usePendingImports() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const [showCreateModal, setShowCreateModal] = useState(false);
-
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [selectedImportForDetails, setSelectedImportForDetails] = useState<
     ImportResponse | undefined
@@ -169,8 +167,6 @@ export function usePendingImports() {
     handleLoadPreviousPage,
     handleRefreshImports,
     deletingId,
-    showCreateModal,
-    setShowCreateModal,
     showDetailsModal,
     setShowDetailsModal,
     selectedImportForDetails,

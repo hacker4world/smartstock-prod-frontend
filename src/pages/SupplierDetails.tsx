@@ -29,12 +29,14 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { AddressModeInput } from "@/components/reusables/AddressModeInput";
 import { Label } from "@/components/ui/label";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import {
   Building2,
   Phone,
+  MapPin,
   Package,
   Truck,
   Loader2,
@@ -120,6 +122,10 @@ export function SupplierDetails() {
     id: 0,
     name: "",
     contact: "",
+    address: "",
+    locationType: "manual",
+    lat: null,
+    long: null,
     createdAt: "",
     updatedAt: "",
   };
@@ -277,6 +283,10 @@ export function SupplierDetails() {
       form.reset({
         name: supplier.name,
         contact: supplier.contact,
+        address: supplier.address ?? "",
+        locationType: supplier.locationType ?? "manual",
+        lat: supplier.lat ?? null,
+        long: supplier.long ?? null,
       });
       setUpdateError(null);
     }
@@ -790,6 +800,47 @@ export function SupplierDetails() {
                       )}
                     />
                   </div>
+
+                  <FormField
+                    control={form.control}
+                    name="address"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="flex items-center gap-2">
+                          <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                          Adresse :
+                        </FormLabel>
+                        <FormControl>
+                          <AddressModeInput
+                            value={field.value ?? ""}
+                            onChange={field.onChange}
+                            locationType={form.watch("locationType")}
+                            onLocationTypeChange={(type) =>
+                              form.setValue("locationType", type, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              })
+                            }
+                            lat={form.watch("lat")}
+                            long={form.watch("long")}
+                            onCoordinatesChange={(coords) => {
+                              form.setValue("lat", coords?.lat ?? null, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              });
+                              form.setValue("long", coords?.lng ?? null, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              });
+                            }}
+                            placeholder="Adresse du fournisseur"
+                            disabled={updateLoading || !canUpdateSupplier}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
                   <div className="flex items-center gap-3 pt-2">
                     <Button

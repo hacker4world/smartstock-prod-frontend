@@ -5,11 +5,22 @@ export interface SuccessResponse<T> {
   data: T;
 }
 
+export type ConstructionSiteStatus =
+  | "not_started"
+  | "in_progress"
+  | "completed";
+
+export type ConstructionSiteLocationType = "manual" | "map";
+
 /** The ConstructionSite entity shape as returned by the API */
 export interface ConstructionSite {
   id: number;
   name: string;
   address: string;
+  locationType: ConstructionSiteLocationType;
+  lat: number | null;
+  long: number | null;
+  status: ConstructionSiteStatus;
   manager: Account | null;
   createdAt: string;
   updatedAt: string;
@@ -31,19 +42,27 @@ export interface PaginatedList<T> {
 export interface CreateConstructionSiteRequest {
   name: string;
   address: string;
+  locationType?: ConstructionSiteLocationType;
+  lat?: number | null;
+  long?: number | null;
   managerId: number;
 }
 
 export interface UpdateConstructionSiteRequest {
   name?: string;
   address?: string;
+  locationType?: ConstructionSiteLocationType;
+  lat?: number | null;
+  long?: number | null;
   managerId?: number;
+  status?: ConstructionSiteStatus;
 }
 
 export interface ConstructionSiteFilters {
   name?: string;
   address?: string;
   managerId?: number;
+  status?: ConstructionSiteStatus;
 }
 
 export interface ListConstructionSiteRequest {

@@ -18,9 +18,7 @@ export const exportItemSchema = z.object({
   exitedStock: z
     .string()
     .min(1, "Le stock sorti est requis")
-    .refine((val) => !isNaN(Number(val)) && Number(val) >= 0, {
-      message: "Le stock doit être un nombre positif",
-    }),
+    .regex(/^\d+$/, "Le stock doit être un nombre entier positif"),
   unitPrice: z
     .string()
     .min(1, "Le prix unitaire est requis")
@@ -106,7 +104,7 @@ export const createExportSchema = z
         if (!data.transporterName || data.transporterName.trim() === "") {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: "Le nom du transporteur est requis",
+            message: "Le nom du chauffeur est requis",
             path: ["transporterName"],
           });
         }
@@ -116,7 +114,7 @@ export const createExportSchema = z
         ) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: "La matricule fiscale du transporteur est requise",
+            message: "La matricule fiscale du chauffeur est requise",
             path: ["transporterMatricule"],
           });
         }

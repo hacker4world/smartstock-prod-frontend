@@ -28,9 +28,9 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
-import { CreateExportModal } from "@/components/modals/exports/CreateExportModal";
 import { Badge } from "@/components/ui/badge";
 import { ExportDetailsModal } from "@/components/modals/exports/ExportDetailsModal";
+
 import { FilterPendingExportsModal } from "@/components/modals/exports/FilterPendingExportsModal";
 import { useNavigate } from "react-router-dom";
 
@@ -64,8 +64,6 @@ export function PendingExports() {
     handleLoadPreviousPage,
     handleRefreshExports,
     deletingId,
-    showCreateModal,
-    setShowCreateModal,
     showDetailsModal,
     setShowDetailsModal,
     selectedExportForDetails,
@@ -129,7 +127,7 @@ export function PendingExports() {
           {canCreateExport && (
             <Button
               className="gap-2 h-10 shadow-sm"
-              onClick={() => setShowCreateModal(true)}
+              onClick={() => navigate("/exports/pending/create")}
             >
               <Plus className="h-4 w-4" />
               Ajouter Sortie
@@ -376,11 +374,6 @@ export function PendingExports() {
         }}
         onConfirm={handleConfirmDeleteExport}
         open={showDeleteModal}
-      />
-
-      <CreateExportModal
-        open={showCreateModal}
-        onOpenChange={setShowCreateModal}
       />
 
       <FilterPendingExportsModal

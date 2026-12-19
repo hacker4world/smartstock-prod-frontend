@@ -1,10 +1,18 @@
-import { ConstructionSite } from "./ConstructionSite.model";
+import {
+  ConstructionSite,
+  ConstructionSiteLocationType,
+  ConstructionSiteStatus,
+} from "./ConstructionSite.model";
 
 /** Simplified model used in the UI (derived from the API ConstructionSite) */
 export interface SiteModel {
   id: number;
   name: string;
   address: string;
+  locationType: ConstructionSiteLocationType;
+  lat: number | null;
+  long: number | null;
+  status: ConstructionSiteStatus;
   managerName: string;
   managerId?: number;
   createdAt: string;
@@ -17,6 +25,10 @@ export function mapToSiteModel(site: ConstructionSite): SiteModel {
     id: site.id,
     name: site.name,
     address: site.address,
+    locationType: site.locationType ?? "manual",
+    lat: site.lat ?? null,
+    long: site.long ?? null,
+    status: site.status ?? "not_started",
     managerName: site.manager
       ? `${site.manager.firstname} ${site.manager.lastname}`
       : "—",

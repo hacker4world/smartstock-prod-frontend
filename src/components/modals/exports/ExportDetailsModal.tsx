@@ -383,7 +383,7 @@ export function ExportDetailsModal({
                     <div className="flex items-center gap-2 mb-3">
                       <Truck className="h-4 w-4 text-muted-foreground" />
                       <span className="text-sm font-medium text-foreground">
-                        Transporteur
+                        Chauffeur
                       </span>
                       <Badge
                         variant="outline"
@@ -402,7 +402,7 @@ export function ExportDetailsModal({
                         <div className="space-y-2">
                           <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
                             <User className="h-3.5 w-3.5 text-muted-foreground" />
-                            Nom du transporteur
+                            Nom du chauffeur
                           </label>
                           <Input
                             value={exportData.transporterName || "—"}
@@ -415,7 +415,7 @@ export function ExportDetailsModal({
                         <div className="space-y-2 mt-3">
                           <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
                             <IdCard className="h-3.5 w-3.5 text-muted-foreground" />
-                            Matricule du transporteur
+                            Matricule du chauffeur
                           </label>
                           <Input
                             value={exportData.transporterMatricule || "—"}

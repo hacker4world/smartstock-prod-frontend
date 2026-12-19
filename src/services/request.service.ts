@@ -2,6 +2,7 @@ import {
   ProductRequestEntity,
   ListProductRequestDto,
   PaginatedProductRequests,
+  CreateProductRequestDto,
 } from "@/models/request.model";
 import { apiClient } from "./axios.client";
 import { SuccessResponse } from "@/models/Account.model";
@@ -17,6 +18,16 @@ export async function findFilteredRequests(
   >(
     `${BASE_PATH}/list`, // POST to /product-request/list
     dto, // body – automatically JSON serialised
+  );
+  return data;
+}
+
+export async function createRequest(
+  dto: CreateProductRequestDto,
+): Promise<SuccessResponse<ProductRequestEntity>> {
+  const { data } = await apiClient.post<SuccessResponse<ProductRequestEntity>>(
+    BASE_PATH,
+    dto,
   );
   return data;
 }

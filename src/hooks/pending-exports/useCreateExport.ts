@@ -33,7 +33,7 @@ type ProductFieldErrors = Record<number, Record<string, string>>;
 
 /** Products keep their stock hint in the export select, as before. */
 function toExportProductLabel(product: Product): string {
-  return `${product.name} (stock: ${product.stock})`;
+  return `${product.name} (stock: ${Math.trunc(Number(product.stock))})`;
 }
 
 interface UseCreateExportReturn {
@@ -118,7 +118,7 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
     handleSearch: handleSiteSearch,
     loadMore: handleSiteLoadMore,
     reset: resetSiteOptions,
-  } = useRemoteSiteOptions();
+  } = useRemoteSiteOptions({ excludeCompleted: true });
 
   // Product rows keep the option they selected even while another search runs.
   const [selectedProducts, setSelectedProducts] = useState<IconSelectOption[]>(

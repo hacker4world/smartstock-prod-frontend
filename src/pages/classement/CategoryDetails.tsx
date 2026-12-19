@@ -540,6 +540,8 @@ export function CategoryDetails() {
                               onSearch={handleSubfamilySearch}
                               hasMore={hasMoreSubfamilies}
                               isLoadingMore={loadingMoreSubfamilies}
+                              isLoading={loadingSubfamilies}
+                              error={subfamilyError}
                               onLoadMore={handleSubfamilyLoadMore}
                               placeholder={
                                 loadingSubfamilies

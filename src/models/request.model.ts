@@ -41,6 +41,19 @@ export interface ListProductRequestDto {
   filters?: ProductRequestFilters;
 }
 
+export interface CreateRequestItemDto {
+  productId: number;
+  requestedStock: number;
+}
+
+export interface CreateProductRequestDto {
+  date: string;
+  observation?: string;
+  constructionSiteId: number;
+  accountId: number;
+  requestItems: CreateRequestItemDto[];
+}
+
 export interface PaginatedProductRequests {
   items: ProductRequestEntity[];
   total: number;

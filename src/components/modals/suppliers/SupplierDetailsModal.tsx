@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AddressModeInput } from "@/components/reusables/AddressModeInput";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -22,7 +23,7 @@ import { StatusBanner } from "@/components/reusables/status-banner";
 import type { SupplierModel } from "@/models/Supplier.model";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
-import { IdCard, List, User, Phone, UserRoundPen, Loader2 } from "lucide-react";
+import { IdCard, List, User, Phone, MapPin, UserRoundPen, Loader2 } from "lucide-react";
 import { useUpdateSupplier } from "@/hooks/suppliers/updateSupplier.hook";
 
 interface SupplierDetailsModalProps {
@@ -43,6 +44,10 @@ export function SupplierDetailsModal({
     id: 0,
     name: "",
     contact: "",
+    address: "",
+    locationType: "manual",
+    lat: null,
+    long: null,
     createdAt: "",
     updatedAt: "",
   };
@@ -66,6 +71,10 @@ export function SupplierDetailsModal({
       form.reset({
         name: supplier.name,
         contact: supplier.contact,
+        address: supplier.address ?? "",
+        locationType: supplier.locationType ?? "manual",
+        lat: supplier.lat ?? null,
+        long: supplier.long ?? null,
       });
       setError(null);
       setIsEditMode(false);
@@ -89,6 +98,10 @@ export function SupplierDetailsModal({
       form.reset({
         name: supplier.name,
         contact: supplier.contact,
+        address: supplier.address ?? "",
+        locationType: supplier.locationType ?? "manual",
+        lat: supplier.lat ?? null,
+        long: supplier.long ?? null,
       });
       setError(null);
     }
@@ -206,6 +219,46 @@ export function SupplierDetailsModal({
                       )}
                     />
                   </div>
+                  <FormField
+                    control={form.control}
+                    name="address"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="flex items-center gap-2">
+                          <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                          Adresse :
+                        </FormLabel>
+                        <FormControl>
+                          <AddressModeInput
+                            value={field.value ?? ""}
+                            onChange={field.onChange}
+                            locationType={form.watch("locationType")}
+                            onLocationTypeChange={(type) =>
+                              form.setValue("locationType", type, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              })
+                            }
+                            lat={form.watch("lat")}
+                            long={form.watch("long")}
+                            onCoordinatesChange={(coords) => {
+                              form.setValue("lat", coords?.lat ?? null, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              });
+                              form.setValue("long", coords?.lng ?? null, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              });
+                            }}
+                            placeholder="Entrez l'adresse du fournisseur"
+                            disabled={isLoading}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                 </form>
               </Form>
             ) : (
@@ -230,6 +283,18 @@ export function SupplierDetailsModal({
                   <Input
                     id="contact"
                     value={supplier?.contact}
+                    disabled
+                    className="bg-muted/50"
+                  />
+                </div>
+                <div className="space-y-2 md:col-span-2">
+                  <Label htmlFor="address" className="flex items-center gap-2">
+                    <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                    Adresse :
+                  </Label>
+                  <Input
+                    id="address"
+                    value={supplier?.address ?? "Non renseignée"}
                     disabled
                     className="bg-muted/50"
                   />

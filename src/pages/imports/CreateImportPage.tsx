@@ -1,12 +1,5 @@
-// /src/components/modals/imports/CreateImportModal.tsx
+import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
@@ -39,17 +32,13 @@ import {
   User,
   MessageSquare,
   Boxes,
+  ArrowLeft,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
-interface CreateImportModalProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}
+export function CreateImportPage() {
+  const navigate = useNavigate();
 
-export function CreateImportModal({
-  open,
-  onOpenChange,
-}: CreateImportModalProps) {
   const {
     form,
     activeTab,
@@ -94,28 +83,35 @@ export function CreateImportModal({
     productsValidationErrors,
     error,
     documentsError,
-  } = useCreateImport(() => onOpenChange(false));
+  } = useCreateImport(() => navigate("/imports/pending"));
 
   const handleTabChange = (value: string) => {
     setActiveTab(value as ImportTab);
   };
 
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(newOpen) => {
-        if (!newOpen) reset();
-        onOpenChange(newOpen);
-      }}
-    >
-      <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-xl">
-            <Plus className="h-5 w-5" />
-            Ajouter une nouvelle entrée
-          </DialogTitle>
-        </DialogHeader>
+  const handleCancel = () => {
+    reset();
+    navigate("/imports/pending");
+  };
 
+  return (
+    <DashboardLayout>
+      <div className="mb-6 flex items-center gap-4">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={handleCancel}
+          disabled={isLoading}
+          className="gap-2"
+        >
+          <ArrowLeft className="h-4 w-4" /> Retour
+        </Button>
+        <h1 className="text-2xl font-bold tracking-tight">
+          Ajouter une nouvelle entrée
+        </h1>
+      </div>
+
+      <div className="mx-auto max-w-5xl rounded-xl border border-border bg-card p-8 shadow-sm">
         <Form {...form}>
           <form className="space-y-6" onSubmit={(e) => e.preventDefault()}>
             {error && (
@@ -147,137 +143,125 @@ export function CreateImportModal({
               </TabsList>
 
               {/* ── Tab 1: Basic Information ─────────────────── */}
-              <TabsContent value="basic" className="space-y-4 mt-4">
-                <FormField
-                  control={form.control}
-                  name="date"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        <Calendar className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                        Date
-                      </FormLabel>
-                      <FormControl>
-                        <Input type="date" disabled={isLoading} {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+              <TabsContent value="basic" className="mt-6">
+                <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                  <FormField
+                    control={form.control}
+                    name="date"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          <Calendar className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                          Date
+                        </FormLabel>
+                        <FormControl>
+                          <Input type="date" disabled={isLoading} {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                <FormField
-                  control={form.control}
-                  name="supplierId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        <User className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                        Fournisseur
-                      </FormLabel>
-                      <FormControl>
-                        <CustomSelect
-                          options={supplierOptions}
-                          value={field.value || ""}
-                          onValueChange={(value) =>
-                            field.onChange(Number(value))
-                          }
-                          onOpen={handleSupplierOpen}
-                          onSearch={handleSupplierSearch}
-                          hasMore={hasMoreSuppliers}
-                          isLoadingMore={loadingMoreSuppliers}
-                          onLoadMore={handleSupplierLoadMore}
-                          placeholder={
-                            loadingSuppliers
-                              ? "Chargement des fournisseurs..."
-                              : "Sélectionner un fournisseur"
-                          }
-                          searchable
-                          disabled={isLoading}
-                        />
-                      </FormControl>
-                      {suppliersError && (
-                        <p className="text-sm text-destructive">
-                          {suppliersError}
-                        </p>
-                      )}
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                  <FormField
+                    control={form.control}
+                    name="supplierId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          <User className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                          Fournisseur
+                        </FormLabel>
+                        <FormControl>
+                          <CustomSelect
+                            options={supplierOptions}
+                            value={field.value || ""}
+                            onValueChange={(value) =>
+                              field.onChange(Number(value))
+                            }
+                            onOpen={handleSupplierOpen}
+                            onSearch={handleSupplierSearch}
+                            hasMore={hasMoreSuppliers}
+                            isLoadingMore={loadingMoreSuppliers}
+                            isLoading={loadingSuppliers}
+                            error={suppliersError}
+                            onLoadMore={handleSupplierLoadMore}
+                            placeholder={
+                              loadingSuppliers
+                                ? "Chargement des fournisseurs..."
+                                : "Sélectionner un fournisseur"
+                            }
+                            searchable
+                            disabled={isLoading}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                <FormField
-                  control={form.control}
-                  name="manufacturerId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        <Factory className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                        Fabricant
-                      </FormLabel>
-                      <FormControl>
-                        <CustomSelect
-                          options={manufacturerOptions}
-                          value={field.value || ""}
-                          onValueChange={(value) =>
-                            field.onChange(Number(value))
-                          }
-                          onOpen={handleManufacturerOpen}
-                          onSearch={handleManufacturerSearch}
-                          hasMore={hasMoreManufacturers}
-                          isLoadingMore={loadingMoreManufacturers}
-                          onLoadMore={handleManufacturerLoadMore}
-                          placeholder={
-                            loadingManufacturers
-                              ? "Chargement des fabricants..."
-                              : "Sélectionner un fabricant"
-                          }
-                          searchable
-                          disabled={isLoading}
-                        />
-                      </FormControl>
-                      {manufacturersError && (
-                        <p className="text-sm text-destructive">
-                          {manufacturersError}
-                        </p>
-                      )}
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                  <FormField
+                    control={form.control}
+                    name="manufacturerId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          <Factory className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                          Fabricant
+                        </FormLabel>
+                        <FormControl>
+                          <CustomSelect
+                            options={manufacturerOptions}
+                            value={field.value || ""}
+                            onValueChange={(value) =>
+                              field.onChange(Number(value))
+                            }
+                            onOpen={handleManufacturerOpen}
+                            onSearch={handleManufacturerSearch}
+                            hasMore={hasMoreManufacturers}
+                            isLoadingMore={loadingMoreManufacturers}
+                            isLoading={loadingManufacturers}
+                            error={manufacturersError}
+                            onLoadMore={handleManufacturerLoadMore}
+                            placeholder={
+                              loadingManufacturers
+                                ? "Chargement des fabricants..."
+                                : "Sélectionner un fabricant"
+                            }
+                            searchable
+                            disabled={isLoading}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                <FormField
-                  control={form.control}
-                  name="observation"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        <MessageSquare className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                        Observation
-                      </FormLabel>
-                      <FormControl>
-                        <Textarea
-                          placeholder="Entrez une observation (optionnel)"
-                          disabled={isLoading}
-                          rows={3}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                  <FormField
+                    control={form.control}
+                    name="observation"
+                    render={({ field }) => (
+                      <FormItem className="sm:col-span-2 lg:col-span-3">
+                        <FormLabel>
+                          <MessageSquare className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                          Observation
+                        </FormLabel>
+                        <FormControl>
+                          <Textarea
+                            placeholder="Entrez une observation (optionnel)"
+                            disabled={isLoading}
+                            rows={3}
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
               </TabsContent>
 
               {/* ── Tab 2: Products ──────────────────────────── */}
               <TabsContent value="products" className="space-y-4 mt-4">
-                {productsError && (
-                  <StatusBanner
-                    variant="danger"
-                    title="Erreur"
-                    description={productsError}
-                  />
-                )}
-
                 <div className="space-y-4">
                   {importItems.map((item, index) => (
                     <div
@@ -322,6 +306,8 @@ export function CreateImportModal({
                           onSearch={handleProductSearch}
                           hasMore={hasMoreProducts}
                           isLoadingMore={loadingMoreProducts}
+                          isLoading={loadingProducts}
+                          error={productsError}
                           onLoadMore={handleProductLoadMore}
                           placeholder={
                             loadingProducts
@@ -339,33 +325,51 @@ export function CreateImportModal({
                         </p>
                       )}
 
-                      <div className="grid grid-cols-1 gap-3">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         {/* Entered stock */}
                         <div>
-                          <FormLabel className="text-xs">Stock entré</FormLabel>
+                          <FormLabel className="text-xs">
+                            Stock entré
+                          </FormLabel>
                           <Input
                             type="number"
                             min="0"
+                            step="1"
+                            inputMode="numeric"
                             placeholder="0"
                             value={item.enteredStock}
-                            onChange={(e) =>
-                              updateItem(index, "enteredStock", e.target.value)
-                            }
+                            onChange={(e) => {
+                              const value = e.target.value;
+                              if (/^\d*$/.test(value)) {
+                                updateItem(index, "enteredStock", value);
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (
+                                e.key === "." ||
+                                e.key === "," ||
+                                e.key === "e" ||
+                                e.key === "E" ||
+                                e.key === "+" ||
+                                e.key === "-"
+                              ) {
+                                e.preventDefault();
+                              }
+                            }}
                             disabled={isLoading}
                             className="mt-1"
                           />
+                          {productsValidationErrors[index]?.enteredStock && (
+                            <p className="text-xs font-medium text-destructive mt-1">
+                              {productsValidationErrors[index].enteredStock}
+                            </p>
+                          )}
                         </div>
-
-                        {productsValidationErrors[index]?.enteredStock && (
-                          <p className="text-xs font-medium text-destructive mt-1">
-                            {productsValidationErrors[index].enteredStock}
-                          </p>
-                        )}
 
                         {/* Unit price */}
                         <div>
                           <FormLabel className="text-xs">
-                            Prix unitaire (DA)
+                            Prix unitaire (TND)
                           </FormLabel>
                           <Input
                             type="number"
@@ -379,12 +383,12 @@ export function CreateImportModal({
                             disabled={isLoading}
                             className="mt-1"
                           />
+                          {productsValidationErrors[index]?.unitPrice && (
+                            <p className="text-xs font-medium text-destructive mt-1">
+                              {productsValidationErrors[index].unitPrice}
+                            </p>
+                          )}
                         </div>
-                        {productsValidationErrors[index]?.unitPrice && (
-                          <p className="text-xs font-medium text-destructive mt-1">
-                            {productsValidationErrors[index].unitPrice}
-                          </p>
-                        )}
                       </div>
                     </div>
                   ))}
@@ -413,13 +417,13 @@ export function CreateImportModal({
                     </p>
                   </div>
                 )}
-                {/* Bon de commande */}
-                <div className="space-y-2">
-                  <FormLabel>
-                    <Upload className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                    Bon de commande
-                  </FormLabel>
-                  <div className="flex items-center gap-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {/* Bon de commande */}
+                  <div className="space-y-2 rounded-lg border border-border p-4">
+                    <FormLabel>
+                      <Upload className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                      Bon de commande
+                    </FormLabel>
                     <Input
                       type="file"
                       accept=".pdf"
@@ -429,21 +433,19 @@ export function CreateImportModal({
                       disabled={isLoading}
                       className="flex-1"
                     />
+                    {bonDeCommandeFile && (
+                      <p className="text-xs text-muted-foreground truncate">
+                        Fichier sélectionné : {bonDeCommandeFile.name}
+                      </p>
+                    )}
                   </div>
-                  {bonDeCommandeFile && (
-                    <p className="text-xs text-muted-foreground">
-                      Fichier sélectionné : {bonDeCommandeFile.name}
-                    </p>
-                  )}
-                </div>
 
-                {/* Bon de livraison */}
-                <div className="space-y-2">
-                  <FormLabel>
-                    <Upload className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                    Bon de livraison
-                  </FormLabel>
-                  <div className="flex items-center gap-3">
+                  {/* Bon de livraison */}
+                  <div className="space-y-2 rounded-lg border border-border p-4">
+                    <FormLabel>
+                      <Upload className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                      Bon de livraison
+                    </FormLabel>
                     <Input
                       type="file"
                       accept=".pdf"
@@ -453,18 +455,18 @@ export function CreateImportModal({
                       disabled={isLoading}
                       className="flex-1"
                     />
+                    {bonDeLivraisonFile && (
+                      <p className="text-xs text-muted-foreground truncate">
+                        Fichier sélectionné : {bonDeLivraisonFile.name}
+                      </p>
+                    )}
                   </div>
-                  {bonDeLivraisonFile && (
-                    <p className="text-xs text-muted-foreground">
-                      Fichier sélectionné : {bonDeLivraisonFile.name}
-                    </p>
-                  )}
                 </div>
               </TabsContent>
             </Tabs>
 
             {/* ── Footer with navigation ────────────────────── */}
-            <DialogFooter className="gap-2 flex-col sm:flex-row sm:justify-between">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex gap-2">
                 {activeTab !== "basic" && (
                   <Button
@@ -484,10 +486,7 @@ export function CreateImportModal({
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => {
-                    reset();
-                    onOpenChange(false);
-                  }}
+                  onClick={handleCancel}
                   disabled={isLoading}
                 >
                   Annuler
@@ -519,10 +518,10 @@ export function CreateImportModal({
                   </Button>
                 )}
               </div>
-            </DialogFooter>
+            </div>
           </form>
         </Form>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </DashboardLayout>
   );
 }

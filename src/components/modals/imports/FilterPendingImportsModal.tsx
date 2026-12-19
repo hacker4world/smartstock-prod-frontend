@@ -146,6 +146,8 @@ export function FilterPendingImportsModal({
                 onSearch={handleSupplierSearch}
                 hasMore={hasMoreSuppliers}
                 isLoadingMore={loadingMoreSuppliers}
+                isLoading={loadingSuppliers}
+                error={suppliersError}
                 onLoadMore={handleSupplierLoadMore}
                 placeholder={
                   loadingSuppliers
@@ -174,6 +176,8 @@ export function FilterPendingImportsModal({
                 onSearch={handleManufacturerSearch}
                 hasMore={hasMoreManufacturers}
                 isLoadingMore={loadingMoreManufacturers}
+                isLoading={loadingManufacturers}
+                error={manufacturersError}
                 onLoadMore={handleManufacturerLoadMore}
                 placeholder={
                   loadingManufacturers
@@ -238,6 +242,8 @@ export function FilterPendingImportsModal({
                 onSearch={handleProductSearch}
                 hasMore={hasMoreProducts}
                 isLoadingMore={loadingMoreProducts}
+                isLoading={loadingProducts}
+                error={productsError}
                 onLoadMore={handleProductLoadMore}
                 placeholder={
                   loadingProducts
@@ -264,6 +270,8 @@ export function FilterPendingImportsModal({
                 onSearch={handleAccountSearch}
                 hasMore={hasMoreAccounts}
                 isLoadingMore={loadingMoreAccounts}
+                isLoading={loadingAccounts}
+                error={accountsError}
                 onLoadMore={handleAccountLoadMore}
                 placeholder={
                   loadingAccounts

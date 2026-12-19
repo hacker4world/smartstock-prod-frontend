@@ -353,6 +353,8 @@ function EditableSelectField<T extends FieldValues>({
                   onSearch={onSearch}
                   hasMore={hasMore}
                   isLoadingMore={isLoadingMore}
+                  isLoading={loadingOptions}
+                  error={optionsError}
                   onLoadMore={onLoadMore}
                   placeholder={
                     loadingOptions ? placeholderLoading : placeholderDefault
@@ -361,9 +363,6 @@ function EditableSelectField<T extends FieldValues>({
                   disabled={isLoading || loadingOptions}
                 />
               </FormControl>
-              {optionsError && (
-                <p className="text-sm text-destructive">{optionsError}</p>
-              )}
               <FormMessage />
             </>
           ) : (
@@ -1127,7 +1126,7 @@ function AnalyticsTab({ productId }: { productId: number }) {
                     <TableHead>Date</TableHead>
                     <TableHead>Chantier</TableHead>
                     <TableHead>Demandeur</TableHead>
-                    <TableHead>Transporteur</TableHead>
+                    <TableHead>Chauffeur</TableHead>
                     <TableHead>Produits</TableHead>
                   </TableRow>
                 </TableHeader>

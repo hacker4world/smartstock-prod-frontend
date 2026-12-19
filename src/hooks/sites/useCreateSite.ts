@@ -52,6 +52,9 @@ export function useCreateSite(onSuccess: () => void): UseCreateSiteReturn {
     defaultValues: {
       name: "",
       address: "",
+      locationType: "manual",
+      lat: null,
+      long: null,
       managerId: undefined,
     },
   });
@@ -64,6 +67,9 @@ export function useCreateSite(onSuccess: () => void): UseCreateSiteReturn {
       const payload: CreateConstructionSiteRequest = {
         name: data.name,
         address: data.address,
+        locationType: data.locationType,
+        lat: data.locationType === "map" ? (data.lat ?? null) : null,
+        long: data.locationType === "map" ? (data.long ?? null) : null,
         managerId: data.managerId,
       };
       const response = await createConstructionSite(payload);

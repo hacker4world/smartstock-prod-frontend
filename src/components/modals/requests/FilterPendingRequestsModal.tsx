@@ -133,6 +133,8 @@ export function FilterPendingRequestsModal({
                 onSearch={handleConstructionSiteSearch}
                 hasMore={hasMoreConstructionSites}
                 isLoadingMore={loadingMoreConstructionSites}
+                isLoading={loadingConstructionSites}
+                error={constructionSitesError}
                 onLoadMore={handleConstructionSiteLoadMore}
                 placeholder={
                   loadingConstructionSites
@@ -202,6 +204,8 @@ export function FilterPendingRequestsModal({
                 onSearch={handleProductSearch}
                 hasMore={hasMoreProducts}
                 isLoadingMore={loadingMoreProducts}
+                isLoading={loadingProducts}
+                error={productsError}
                 onLoadMore={handleProductLoadMore}
                 placeholder={
                   loadingProducts
@@ -233,6 +237,8 @@ export function FilterPendingRequestsModal({
                 onSearch={handleAccountSearch}
                 hasMore={hasMoreAccounts}
                 isLoadingMore={loadingMoreAccounts}
+                isLoading={loadingAccounts}
+                error={accountsError}
                 onLoadMore={handleAccountLoadMore}
                 placeholder={
                   loadingAccounts

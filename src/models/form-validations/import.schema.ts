@@ -10,9 +10,7 @@ export const importItemSchema = z.object({
   enteredStock: z
     .string()
     .min(1, "Le stock entré est requis")
-    .refine((val) => !isNaN(Number(val)) && Number(val) >= 0, {
-      message: "Le stock doit être un nombre positif",
-    }),
+    .regex(/^\d+$/, "Le stock doit être un nombre entier positif"),
   unitPrice: z
     .string()
     .min(1, "Le prix unitaire est requis")

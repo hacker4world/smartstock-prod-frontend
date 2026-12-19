@@ -133,6 +133,8 @@ export function FilterPendingReturnsModal({
                 onSearch={handleConstructionSiteSearch}
                 hasMore={hasMoreConstructionSites}
                 isLoadingMore={loadingMoreConstructionSites}
+                isLoading={loadingConstructionSites}
+                error={constructionSitesError}
                 onLoadMore={handleConstructionSiteLoadMore}
                 placeholder={
                   loadingConstructionSites
@@ -202,6 +204,8 @@ export function FilterPendingReturnsModal({
                 onSearch={handleProductSearch}
                 hasMore={hasMoreProducts}
                 isLoadingMore={loadingMoreProducts}
+                isLoading={loadingProducts}
+                error={productsError}
                 onLoadMore={handleProductLoadMore}
                 placeholder={
                   loadingProducts ? "Chargement..." : "Filtrer par produit"
@@ -231,6 +235,8 @@ export function FilterPendingReturnsModal({
                 onSearch={handleAccountSearch}
                 hasMore={hasMoreAccounts}
                 isLoadingMore={loadingMoreAccounts}
+                isLoading={loadingAccounts}
+                error={accountsError}
                 onLoadMore={handleAccountLoadMore}
                 placeholder={
                   loadingAccounts ? "Chargement..." : "Filtrer par demandeur"

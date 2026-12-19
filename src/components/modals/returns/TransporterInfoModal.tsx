@@ -49,7 +49,7 @@ export function TransporterInfoModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Truck className="h-5 w-5" />
-            Informations du transporteur
+            Informations du chauffeur
           </DialogTitle>
         </DialogHeader>
 
@@ -59,7 +59,7 @@ export function TransporterInfoModal({
 
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <Label htmlFor="transporterName">Nom du transporteur *</Label>
+            <Label htmlFor="transporterName">Nom du chauffeur *</Label>
             <Input
               id="transporterName"
               value={name}

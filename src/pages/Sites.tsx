@@ -14,8 +14,8 @@ import {
   Download,
   Eye,
   Filter,
+  Flag,
   HardHat,
-  ListCheckIcon,
   Loader2,
   MapPin,
   Plus,
@@ -28,6 +28,7 @@ import {
 import { Link } from "react-router-dom";
 import { useAuthStore } from "@/store/authStore";
 import { PermissionName } from "@/models/permissions.enum";
+import { SiteStatusBadge } from "@/lib/site-status";
 
 export function Sites() {
   const permissions = useAuthStore((state) => state.permissions);
@@ -208,6 +209,14 @@ export function Sites() {
                   </span>
                 </div>
               </th>
+              <th className="h-12 px-6 align-middle font-medium text-muted-foreground">
+                <div className="flex items-center gap-2">
+                  <Flag className="h-4 w-4 text-primary/70" />
+                  <span className="uppercase text-xs tracking-wider">
+                    Statut
+                  </span>
+                </div>
+              </th>
               <th className="h-12 px-6 text-right align-middle font-medium text-muted-foreground">
                 <span className="uppercase text-xs tracking-wider">
                   Actions
@@ -218,7 +227,7 @@ export function Sites() {
           <tbody className="[&_tr:last-child]:border-0">
             {isLoading && sites.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-6 py-12 text-center">
+                <td colSpan={5} className="px-6 py-12 text-center">
                   <div className="flex flex-col items-center gap-3">
                     <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                     <p className="text-sm text-muted-foreground">
@@ -229,7 +238,7 @@ export function Sites() {
               </tr>
             ) : !hasSites ? (
               <tr>
-                <td colSpan={4} className="px-6 py-12 text-center">
+                <td colSpan={5} className="px-6 py-12 text-center">
                   <div className="flex flex-col items-center gap-3">
                     <Building2 className="h-8 w-8 text-muted-foreground/40" />
                     <p className="text-sm text-muted-foreground">
@@ -266,32 +275,22 @@ export function Sites() {
                       {site.managerName}
                     </div>
                   </td>
+                  <td className="px-6 py-4 align-middle">
+                    <SiteStatusBadge status={site.status} />
+                  </td>
                   <td className="px-6 py-4 text-right align-middle">
                     <div className="flex items-center justify-end gap-2">
                       {canViewSite && (
-                        <>
-                          <Link to={`/construction-site/${site.id}`}>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                            >
-                              <span className="sr-only">Historique</span>
-                              <ListCheckIcon className="h-4 w-4" />
-                            </Button>
-                          </Link>
-                          {/* View Button */}
-                          <Link to={`/construction-site/${site.id}?tab=informations`}>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                            >
-                              <span className="sr-only">Voir détails</span>
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                          </Link>
-                        </>
+                        <Link to={`/construction-site/${site.id}`}>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                          >
+                            <span className="sr-only">Voir détails</span>
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        </Link>
                       )}
 
                       {/* Delete Button */}
