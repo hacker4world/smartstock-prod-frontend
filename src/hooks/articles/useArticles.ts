@@ -9,6 +9,9 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { isAxiosError } from "axios";
 
+/** Safely reads an optional filter value from the store. */
+const cleanFilter = (value?: string): string => (value ?? "").trim();
+
 function extractDeleteErrorMessage(err: unknown): string {
   if (isAxiosError(err)) {
     if (err.response?.data?.message) {
@@ -24,7 +27,6 @@ function extractDeleteErrorMessage(err: unknown): string {
 export function useArticles() {
   const [selectedArticle, setSelectedArticle] = useState<ArticleModel>();
 
-  const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [filterModal, setFilterModal] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -43,6 +45,15 @@ export function useArticles() {
     searchQuery,
     stockTypeFilter,
     isFiltered,
+    currentStockFilter,
+    minimumStockFilter,
+    averagePriceFilter,
+    unitFilter,
+    unitFilterLabel,
+    warehouseFilter,
+    warehouseFilterLabel,
+    categoryFilter,
+    categoryFilterLabel,
     isLoading,
     error,
     fetchArticles,
@@ -52,6 +63,13 @@ export function useArticles() {
     refreshArticles,
     setSearchQuery,
     setStockTypeFilter,
+    setCurrentStockFilter,
+    setMinimumStockFilter,
+    setAveragePriceFilter,
+    setUnitFilter,
+    setWarehouseFilter,
+    setCategoryFilter,
+    setFilterLabels,
     searchArticles,
     clearSearch,
     clearFilters,
@@ -207,6 +225,50 @@ export function useArticles() {
     void applyFilters().catch(() => {});
   };
 
+  // Clear only the search query, preserving any active advanced filters.
+  const handleClearSearch = () => {
+    setSearchInput("");
+    void clearSearch().catch(() => {});
+  };
+
+  // Number of advanced filter fields (modal) currently applied.
+  const advancedFilterCount = [
+    currentStockFilter,
+    minimumStockFilter,
+    averagePriceFilter,
+    unitFilter,
+    warehouseFilter,
+    categoryFilter,
+  ].filter((value) => cleanFilter(value) !== "").length;
+
+  // Remove a single advanced filter chip from the list.
+  const handleRemoveFilter = (key: AdvancedFilterKey) => {
+    switch (key) {
+      case "stock":
+        setCurrentStockFilter("");
+        break;
+      case "minimumStock":
+        setMinimumStockFilter("");
+        break;
+      case "averagePrice":
+        setAveragePriceFilter("");
+        break;
+      case "unit":
+        setUnitFilter("");
+        setFilterLabels({ unitFilterLabel: "" });
+        break;
+      case "warehouse":
+        setWarehouseFilter("");
+        setFilterLabels({ warehouseFilterLabel: "" });
+        break;
+      case "category":
+        setCategoryFilter("");
+        setFilterLabels({ categoryFilterLabel: "" });
+        break;
+    }
+    void applyFilters().catch(() => {});
+  };
+
   return {
     // Data
     articles,
@@ -222,6 +284,16 @@ export function useArticles() {
     isFiltered,
     isExporting,
     stockTypeFilter,
+    currentStockFilter,
+    minimumStockFilter,
+    averagePriceFilter,
+    unitFilter,
+    unitFilterLabel,
+    warehouseFilter,
+    warehouseFilterLabel,
+    categoryFilter,
+    categoryFilterLabel,
+    advancedFilterCount,
 
     // Search
     searchInput,
@@ -229,6 +301,7 @@ export function useArticles() {
     searchQuery,
     clearSearch,
     handleSearchSubmit,
+    handleClearSearch,
 
     // Selected
     selectedArticle,
@@ -237,8 +310,6 @@ export function useArticles() {
     handleClearDeleteError,
 
     // Modals
-    showCreateModal,
-    setShowCreateModal,
     showDeleteModal,
     setShowDeleteModal,
     filterModal,
@@ -255,5 +326,14 @@ export function useArticles() {
     handleClearError,
     handleResetFilters,
     handleStockTypeFilterChange,
+    handleRemoveFilter,
   };
 }
+
+export type AdvancedFilterKey =
+  | "stock"
+  | "minimumStock"
+  | "averagePrice"
+  | "unit"
+  | "warehouse"
+  | "category";

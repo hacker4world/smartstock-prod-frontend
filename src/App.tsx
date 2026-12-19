@@ -7,6 +7,7 @@ import { ThemeProvider } from "next-themes";
 import { VerifiedAccounts } from "./pages/accounts/VerifiedAccounts";
 import { PendingAccounts } from "./pages/accounts/PendingAccounts";
 import { Products } from "./pages/Articles";
+import { CreateProductPage } from "./pages/CreateProductPage";
 import { Suppliers } from "./pages/Suppliers";
 import { Manufacturers } from "./pages/Manufacturers";
 import { Warehouses } from "./pages/config/Warehouses";
@@ -283,6 +284,14 @@ const App = () => (
               element={
                 <AuthGuard permission={PermissionName.ACCESS_PRODUCTS_PAGE}>
                   <Products />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/products/create"
+              element={
+                <AuthGuard permission={PermissionName.CREATE_PRODUCT}>
+                  <CreateProductPage />
                 </AuthGuard>
               }
             />

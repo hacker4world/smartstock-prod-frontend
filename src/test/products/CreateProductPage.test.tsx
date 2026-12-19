@@ -1,10 +1,12 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   getAllUnits: vi.fn(),
   getAllWarehouses: vi.fn(),
+  getAllTva: vi.fn(),
   getFilteredCategories: vi.fn(),
   toast: vi.fn(),
 }));
@@ -18,10 +20,19 @@ vi.mock("@/services/unit.service", () => ({
 vi.mock("@/services/warehouse.service", () => ({
   getAllWarehouses: mocks.getAllWarehouses,
 }));
+vi.mock("@/services/tva.service", () => ({
+  getAllTva: mocks.getAllTva,
+}));
 vi.mock("@/services/category.service", () => ({
   getFilteredCategories: mocks.getFilteredCategories,
 }));
 vi.mock("sonner", () => ({ toast: mocks.toast }));
+
+vi.mock("@/components/layout/DashboardLayout", () => ({
+  DashboardLayout: ({ children }: { children: React.ReactNode }) => (
+    <div>{children}</div>
+  ),
+}));
 
 // Replace the popover-based select with a native select so the form flow can be
 // exercised without pointer-event and portal quirks in jsdom.
@@ -51,7 +62,7 @@ vi.mock("@/components/reusables/CustomSelect", () => ({
   ),
 }));
 
-import { CreateProductModal } from "@/components/modals/articles/CreateProductModal";
+import { CreateProductPage } from "@/pages/CreateProductPage";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useProductStore } from "@/store/productStore";
 import { useUnitStore } from "@/store/unitStore";
@@ -64,31 +75,46 @@ const createdProduct = {
   minimumStock: 5,
   averagePrice: 0,
   unit: null,
-  warehouse: null,
+  warehouseStocks: [
+    {
+      productId: 10,
+      warehouseId: 2,
+      stock: 0,
+      warehouse: { id: 2, name: "Dépôt A" },
+    },
+  ],
   category: null,
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
   suppliers: [],
 };
 
-async function renderModal() {
-  const onOpenChange = vi.fn();
+function renderPage() {
   render(
     <TooltipProvider>
-      <CreateProductModal open onOpenChange={onOpenChange} />
+      <MemoryRouter initialEntries={["/products/create"]}>
+        <Routes>
+          <Route path="/products/create" element={<CreateProductPage />} />
+          <Route path="/products" element={<div>Liste des produits</div>} />
+        </Routes>
+      </MemoryRouter>
     </TooltipProvider>,
   );
-  await waitFor(() =>
-    expect(mocks.getAllUnits).toHaveBeenCalledTimes(1),
-  );
+}
+
+async function waitForReady() {
+  await waitFor(() => expect(mocks.getAllUnits).toHaveBeenCalledTimes(1));
   await waitFor(() =>
     expect(screen.getByRole("option", { name: "Kg" })).toBeInTheDocument(),
   );
-  return { onOpenChange };
-}
-
-function getSelects() {
-  return screen.getAllByRole("combobox");
+  await waitFor(() =>
+    expect(
+      screen.getByRole("checkbox", { name: "Dépôt A" }),
+    ).toBeInTheDocument(),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("option", { name: "19 %" })).toBeInTheDocument(),
+  );
 }
 
 async function fillValidForm() {
@@ -99,8 +125,11 @@ async function fillValidForm() {
     target: { value: "5" },
   });
 
-  const [unitSelect, categorySelect, warehouseSelect] = getSelects();
+  const unitSelect = screen.getByLabelText("Sélectionner une unité");
+  const categorySelect = screen.getByLabelText("Sélectionner une catégorie");
+  const tvaSelect = screen.getByLabelText("Sélectionner une TVA");
   fireEvent.change(unitSelect, { target: { value: "1" } });
+  fireEvent.change(tvaSelect, { target: { value: "7" } });
 
   fireEvent.focus(categorySelect);
   await waitFor(() =>
@@ -108,7 +137,8 @@ async function fillValidForm() {
   );
   fireEvent.change(categorySelect, { target: { value: "3" } });
 
-  fireEvent.change(warehouseSelect, { target: { value: "2" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Dépôt A" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Dépôt B" }));
 }
 
 function submit() {
@@ -117,7 +147,7 @@ function submit() {
   );
 }
 
-describe("CreateProductModal", () => {
+describe("CreateProductPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useProductStore.getState().reset();
@@ -130,7 +160,14 @@ describe("CreateProductModal", () => {
     });
     mocks.getAllWarehouses.mockResolvedValue({
       message: "ok",
-      data: [{ id: 2, name: "Dépôt A" }],
+      data: [
+        { id: 2, name: "Dépôt A" },
+        { id: 4, name: "Dépôt B" },
+      ],
+    });
+    mocks.getAllTva.mockResolvedValue({
+      message: "ok",
+      data: [{ id: 7, amount: 19 }],
     });
     mocks.getFilteredCategories.mockResolvedValue({
       message: "ok",
@@ -155,7 +192,8 @@ describe("CreateProductModal", () => {
   });
 
   it("validates required fields before calling the API", async () => {
-    await renderModal();
+    renderPage();
+    await waitForReady();
 
     submit();
 
@@ -163,14 +201,18 @@ describe("CreateProductModal", () => {
       expect(screen.getByText("Le nom est requis")).toBeInTheDocument(),
     );
     expect(screen.getByText("Le stock minimum est requis")).toBeInTheDocument();
-    expect(screen.getByText("Le dépôt est requis")).toBeInTheDocument();
+    expect(
+      screen.getByText("Au moins un dépôt est requis"),
+    ).toBeInTheDocument();
     expect(screen.getByText("L'unité est requise")).toBeInTheDocument();
     expect(screen.getByText("La catégorie est requise")).toBeInTheDocument();
+    expect(screen.getByText("La TVA est requise")).toBeInTheDocument();
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
-  it("creates a product, updates the stores and closes the modal", async () => {
-    const { onOpenChange } = await renderModal();
+  it("creates a product with multiple warehouses, updates the store and navigates back", async () => {
+    renderPage();
+    await waitForReady();
     await fillValidForm();
 
     submit();
@@ -180,19 +222,28 @@ describe("CreateProductModal", () => {
       name: "Ciment",
       minimumStock: 5,
       unitId: 1,
-      warehouseId: 2,
+      warehouseIds: [2, 4],
       categoryId: 3,
+      tvaId: 7,
     });
-    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+
+    expect(await screen.findByText("Liste des produits")).toBeInTheDocument();
 
     const state = useProductStore.getState();
-    expect(state.articles[0]).toMatchObject({ id: 10, name: "Ciment" });
+    expect(state.articles[0]).toMatchObject({
+      id: 10,
+      name: "Ciment",
+      warehouses: [
+        { warehouseId: 2, warehouseName: "Dépôt A", stock: 0 },
+      ],
+    });
     expect(state.total).toBe(1);
     expect(mocks.toast).toHaveBeenCalledWith("Produit ajouté avec succès");
   });
 
   it("disables the form and shows a spinner while creating", async () => {
-    await renderModal();
+    renderPage();
+    await waitForReady();
     await fillValidForm();
     mocks.create.mockReturnValue(new Promise(() => {}));
 
@@ -206,8 +257,9 @@ describe("CreateProductModal", () => {
     expect(screen.getByPlaceholderText("Entrez le nom du produit")).toBeDisabled();
   });
 
-  it("shows the API error banner and keeps the modal open when creation fails", async () => {
-    const { onOpenChange } = await renderModal();
+  it("shows the API error banner and stays on the page when creation fails", async () => {
+    renderPage();
+    await waitForReady();
     await fillValidForm();
     mocks.create.mockRejectedValue({
       isAxiosError: true,
@@ -224,7 +276,17 @@ describe("CreateProductModal", () => {
     expect(
       screen.getByText("Erreur de création du produit"),
     ).toBeInTheDocument();
-    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    expect(screen.queryByText("Liste des produits")).not.toBeInTheDocument();
+  });
+
+  it("navigates back to the products list on cancel", async () => {
+    renderPage();
+    await waitForReady();
+
+    fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+
+    expect(await screen.findByText("Liste des produits")).toBeInTheDocument();
+    expect(mocks.create).not.toHaveBeenCalled();
   });
 
   it("shows inline errors when unit or warehouse options fail to load", async () => {
@@ -237,11 +299,7 @@ describe("CreateProductModal", () => {
       response: { data: { message: "Dépôts indisponibles" } },
     });
 
-    render(
-      <TooltipProvider>
-        <CreateProductModal open onOpenChange={vi.fn()} />
-      </TooltipProvider>,
-    );
+    renderPage();
 
     await waitFor(() =>
       expect(screen.getByText("Unités indisponibles")).toBeInTheDocument(),

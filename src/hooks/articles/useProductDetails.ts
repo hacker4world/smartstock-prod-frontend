@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState, useEffect } from "react";
 import { getAllUnits } from "@/services/unit.service";
 import { getAllWarehouses } from "@/services/warehouse.service";
+import { getAllTva } from "@/services/tva.service";
 import { productClient } from "@/services/product.service";
 import {
   productToArticleModel,
@@ -19,9 +20,10 @@ import axios from "axios";
 const updateProductSchema = z.object({
   name: z.string().min(1, "Le nom est requis"),
   minimumStock: z.string().min(1, "Le stock minimum est requis"),
-  warehouseId: z.string().min(1, "Le dépôt est requis"),
+  warehouseIds: z.array(z.string()).min(1, "Au moins un dépôt est requis"),
   unitId: z.string().min(1, "L'unité est requise"),
   categoryId: z.string().min(1, "La catégorie est requise"),
+  tvaId: z.string().min(1, "La TVA est requise"),
 });
 
 type UpdateProductFormData = z.infer<typeof updateProductSchema>;
@@ -41,6 +43,11 @@ interface UseProductDetailsReturn {
   loadingWarehouses: boolean;
   warehousesError: string | null;
 
+  // TVA
+  tvaOptions: IconSelectOption[];
+  loadingTvas: boolean;
+  tvasError: string | null;
+
   // Category
   categoryOptions: IconSelectOption[];
   loadingCategories: boolean;
@@ -55,6 +62,20 @@ interface UseProductDetailsReturn {
   // Actions
   onSubmit: (data: UpdateProductFormData) => Promise<void>;
   reset: () => void;
+  revertToArticle: () => void;
+}
+
+function articleToFormValues(article: ArticleModel): UpdateProductFormData {
+  return {
+    name: article.name,
+    minimumStock: String(article.minimumStock),
+    warehouseIds: article.warehouses.map((warehouse) =>
+      String(warehouse.warehouseId),
+    ),
+    unitId: article.unitId != null ? String(article.unitId) : "",
+    categoryId: article.categoryId != null ? String(article.categoryId) : "",
+    tvaId: article.tvaId != null ? String(article.tvaId) : "",
+  };
 }
 
 export function useProductDetails(
@@ -75,6 +96,11 @@ export function useProductDetails(
   );
   const [loadingWarehouses, setLoadingWarehouses] = useState(false);
   const [warehousesError, setWarehousesError] = useState<string | null>(null);
+
+  // ── TVA state ───────────────────────────────────────────
+  const [tvaOptions, setTvaOptions] = useState<IconSelectOption[]>([]);
+  const [loadingTvas, setLoadingTvas] = useState(false);
+  const [tvasError, setTvasError] = useState<string | null>(null);
 
   // ── Category state (fetched from the API on open / search, never cached) ──
   const {
@@ -97,22 +123,17 @@ export function useProductDetails(
     defaultValues: {
       name: "",
       minimumStock: "",
-      warehouseId: "",
+      warehouseIds: [],
       unitId: "",
       categoryId: "",
+      tvaId: "",
     },
   });
 
   // ── Populate form when article changes ─────────────────
   useEffect(() => {
     if (article) {
-      form.reset({
-        name: article.name,
-        minimumStock: String(article.minimumStock),
-        warehouseId: String(article.warehouseId),
-        unitId: String(article.unitId),
-        categoryId: String(article.categoryId),
-      });
+      form.reset(articleToFormValues(article));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [article]);
@@ -126,6 +147,12 @@ export function useProductDetails(
   // ── Load warehouses on mount (always fresh from the API)
   useEffect(() => {
     loadWarehousesFromApi();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ── Load TVA rates on mount (always fresh from the API) ─
+  useEffect(() => {
+    loadTvasFromApi();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -165,7 +192,13 @@ export function useProductDetails(
     try {
       const response = await getAllWarehouses();
       const items = response.data;
-      setWarehouseOptions(items.map((w) => ({ value: w.id, label: w.name })));
+      setWarehouseOptions(
+        items.map((w) => ({
+          value: w.id,
+          label: w.name,
+          description: w.address ?? "",
+        })),
+      );
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
         if (err.response) {
@@ -187,6 +220,38 @@ export function useProductDetails(
     }
   };
 
+  const loadTvasFromApi = async () => {
+    setLoadingTvas(true);
+    setTvasError(null);
+
+    try {
+      const response = await getAllTva();
+      const items = response.data;
+      setTvaOptions(
+        items.map((tva) => ({
+          value: tva.id,
+          label: `${Number(tva.amount).toLocaleString("fr-FR")} %`,
+        })),
+      );
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err)) {
+        if (err.response) {
+          const apiMessage = (err.response.data as { message?: string })
+            ?.message;
+          setTvasError(apiMessage || "Erreur lors du chargement des TVA");
+        } else {
+          setTvasError(
+            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
+          );
+        }
+      } else {
+        setTvasError("Erreur lors du chargement des TVA");
+      }
+    } finally {
+      setLoadingTvas(false);
+    }
+  };
+
   // ── Form submission ─────────────────────────────────────
   const onSubmit = async (data: UpdateProductFormData) => {
     if (!article) return;
@@ -199,8 +264,9 @@ export function useProductDetails(
         name: data.name,
         minimumStock: Number(data.minimumStock),
         unitId: Number(data.unitId),
-        warehouseId: Number(data.warehouseId),
+        warehouseIds: data.warehouseIds.map(Number),
         categoryId: Number(data.categoryId),
+        tvaId: Number(data.tvaId),
       };
 
       const response = await productClient.update(article.id, payload);
@@ -240,6 +306,12 @@ export function useProductDetails(
     resetCategoryOptions();
   };
 
+  const revertToArticle = () => {
+    if (!article) return;
+    setError(null);
+    form.reset(articleToFormValues(article));
+  };
+
   return {
     setError,
     form,
@@ -256,6 +328,11 @@ export function useProductDetails(
     loadingWarehouses,
     warehousesError,
 
+    // TVA
+    tvaOptions,
+    loadingTvas,
+    tvasError,
+
     // Category
     categoryOptions,
     loadingCategories,
@@ -269,5 +346,6 @@ export function useProductDetails(
     // Actions
     onSubmit,
     reset: resetForm,
+    revertToArticle,
   };
 }

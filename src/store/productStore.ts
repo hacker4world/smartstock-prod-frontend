@@ -31,8 +31,11 @@ interface ProductState {
   minimumStockFilter: string;
   averagePriceFilter: string;
   unitFilter: string;
+  unitFilterLabel: string;
   warehouseFilter: string;
+  warehouseFilterLabel: string;
   categoryFilter: string;
+  categoryFilterLabel: string;
   stockTypeFilter: StockTypeFilter;
 
   // UI state
@@ -55,6 +58,11 @@ interface ProductState {
   setUnitFilter: (value: string) => void;
   setWarehouseFilter: (value: string) => void;
   setCategoryFilter: (value: string) => void;
+  setFilterLabels: (labels: {
+    unitFilterLabel?: string;
+    warehouseFilterLabel?: string;
+    categoryFilterLabel?: string;
+  }) => void;
   setStockTypeFilter: (value: StockTypeFilter) => void;
   applyFilters: () => Promise<void>;
   clearFilters: () => Promise<void>;
@@ -80,8 +88,11 @@ const initialState = {
   minimumStockFilter: "",
   averagePriceFilter: "",
   unitFilter: "",
+  unitFilterLabel: "",
   warehouseFilter: "",
+  warehouseFilterLabel: "",
   categoryFilter: "",
+  categoryFilterLabel: "",
   stockTypeFilter: "" as StockTypeFilter,
   isLoading: false,
   error: null,
@@ -105,6 +116,11 @@ function extractErrorMessage(err: unknown, defaultMessage: string): string {
   return err instanceof Error ? err.message : defaultMessage;
 }
 
+/** Safely normalizes an optional filter string (guards against partial state). */
+export function normalizeFilterValue(value: string | undefined | null): string {
+  return typeof value === "string" ? value : "";
+}
+
 /**
  * Builds the filters object from the current search query and advanced filters.
  * Returns undefined if no filters are active.
@@ -120,17 +136,20 @@ function buildFilters(
   stockTypeFilter: StockTypeFilter,
 ): ProductFilters | undefined {
   const filters: ProductFilters = {};
-  if (searchQuery.trim()) filters.name = searchQuery.trim();
-  if (currentStockFilter.trim())
-    filters.stock = Number(currentStockFilter.trim()); // ← changed from currentStock to stock
-  if (minimumStockFilter.trim())
-    filters.minimumStock = Number(minimumStockFilter.trim());
-  if (averagePriceFilter.trim())
-    filters.averagePrice = Number(averagePriceFilter.trim());
-  if (unitFilter.trim()) filters.unitId = Number(unitFilter.trim());
-  if (warehouseFilter.trim())
-    filters.warehouseId = Number(warehouseFilter.trim());
-  if (categoryFilter.trim()) filters.categoryId = Number(categoryFilter.trim());
+  const search = normalizeFilterValue(searchQuery).trim();
+  const stock = normalizeFilterValue(currentStockFilter).trim();
+  const minimumStock = normalizeFilterValue(minimumStockFilter).trim();
+  const averagePrice = normalizeFilterValue(averagePriceFilter).trim();
+  const unit = normalizeFilterValue(unitFilter).trim();
+  const warehouse = normalizeFilterValue(warehouseFilter).trim();
+  const category = normalizeFilterValue(categoryFilter).trim();
+  if (search) filters.name = search;
+  if (stock) filters.stock = Number(stock); // ← changed from currentStock to stock
+  if (minimumStock) filters.minimumStock = Number(minimumStock);
+  if (averagePrice) filters.averagePrice = Number(averagePrice);
+  if (unit) filters.unitId = Number(unit);
+  if (warehouse) filters.warehouseId = Number(warehouse);
+  if (category) filters.categoryId = Number(category);
   if (stockTypeFilter) filters.stockType = stockTypeFilter;
   return Object.keys(filters).length > 0 ? filters : undefined;
 }
@@ -283,12 +302,12 @@ export const useProductStore = create<ProductState>()((set, get) => ({
     pageCache.clear();
     const state = get();
     const hasAdvancedFilters = Boolean(
-      state.currentStockFilter.trim() ||
-        state.minimumStockFilter.trim() ||
-        state.averagePriceFilter.trim() ||
-        state.unitFilter.trim() ||
-        state.warehouseFilter.trim() ||
-        state.categoryFilter.trim() ||
+      normalizeFilterValue(state.currentStockFilter).trim() ||
+        normalizeFilterValue(state.minimumStockFilter).trim() ||
+        normalizeFilterValue(state.averagePriceFilter).trim() ||
+        normalizeFilterValue(state.unitFilter).trim() ||
+        normalizeFilterValue(state.warehouseFilter).trim() ||
+        normalizeFilterValue(state.categoryFilter).trim() ||
         state.stockTypeFilter,
     );
 
@@ -328,6 +347,10 @@ export const useProductStore = create<ProductState>()((set, get) => ({
     set({ categoryFilter: value });
   },
 
+  setFilterLabels: (labels) => {
+    set(labels);
+  },
+
   setStockTypeFilter: (value: StockTypeFilter) => {
     set({ stockTypeFilter: value });
   },
@@ -338,13 +361,13 @@ export const useProductStore = create<ProductState>()((set, get) => ({
     pageCache.clear();
     const state = get();
     const hasActiveFilters = Boolean(
-      state.searchQuery.trim() ||
-        state.currentStockFilter.trim() ||
-        state.minimumStockFilter.trim() ||
-        state.averagePriceFilter.trim() ||
-        state.unitFilter.trim() ||
-        state.warehouseFilter.trim() ||
-        state.categoryFilter.trim() ||
+      normalizeFilterValue(state.searchQuery).trim() ||
+        normalizeFilterValue(state.currentStockFilter).trim() ||
+        normalizeFilterValue(state.minimumStockFilter).trim() ||
+        normalizeFilterValue(state.averagePriceFilter).trim() ||
+        normalizeFilterValue(state.unitFilter).trim() ||
+        normalizeFilterValue(state.warehouseFilter).trim() ||
+        normalizeFilterValue(state.categoryFilter).trim() ||
         state.stockTypeFilter,
     );
     set({
@@ -364,8 +387,11 @@ export const useProductStore = create<ProductState>()((set, get) => ({
       minimumStockFilter: "",
       averagePriceFilter: "",
       unitFilter: "",
+      unitFilterLabel: "",
       warehouseFilter: "",
+      warehouseFilterLabel: "",
       categoryFilter: "",
+      categoryFilterLabel: "",
       stockTypeFilter: "",
       isFiltered: false,
       page: 1,

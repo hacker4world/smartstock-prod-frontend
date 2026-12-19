@@ -1,12 +1,17 @@
 // src/pages/ProductDetails.tsx
-import { useState, useEffect, useMemo, useCallback, useRef, ReactNode } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  useRef,
+  ReactNode,
+} from "react";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Form,
@@ -32,11 +37,15 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
-import {
-  CustomSelect,
-  IconSelectOption,
-} from "@/components/reusables/CustomSelect";
+import { CustomSelect } from "@/components/reusables/CustomSelect";
 import { StatusBanner } from "@/components/reusables/status-banner";
+import { WarehouseMultiSelect } from "@/components/reusables/WarehouseMultiSelect";
+import {
+  ProductFormActions,
+  ProductFormSection,
+  ProductSummaryCard,
+  ProductSummaryRow,
+} from "@/components/reusables/ProductFormLayout";
 import { ArticleModel, productToArticleModel } from "@/models/Product.model";
 import { PermissionName } from "@/models/permissions.enum";
 import { useAuthStore } from "@/store/authStore";
@@ -50,11 +59,9 @@ import { fetchProductCalendarMonth } from "@/services/calendar.service";
 import type { ImportResponse } from "@/models/import-export.dtos";
 import type {
   ProductRequestEntity,
-  PaginatedProductRequests,
 } from "@/models/request.model";
-import type { ReturnEntity, PaginatedReturns } from "@/models/return.model";
+import type { ReturnEntity } from "@/models/return.model";
 import type { CalendarMonthData } from "@/models/calendar.model";
-import { Control, FieldPath, FieldValues } from "react-hook-form";
 import { cn } from "@/lib/utils";
 import {
   format,
@@ -71,16 +78,24 @@ import { toast } from "sonner";
 import { isAxiosError } from "axios";
 import {
   AlertCircle,
-  ArrowDown,
   ArrowLeft,
-  BarChart3,
   Building2,
+  Calendar as CalendarIcon,
+  CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Clock,
   Coins,
-  Filter,
   IdCard,
+  Info,
   Layers,
   Loader2,
+  LogIn,
+  LogOut,
+  MapPin,
   Package,
+  Percent,
   Phone,
   RefreshCw,
   Ruler,
@@ -89,17 +104,9 @@ import {
   User,
   UserRoundPen,
   Warehouse,
-  Calendar as CalendarIcon,
-  ChevronLeft,
-  ChevronRight,
-  LogIn,
-  LogOut,
-  Clock,
-  MapPin,
-  CalendarPlus,
 } from "lucide-react";
 
-type PageTab = "analytics" | "details";
+type PageTab = "informations" | "modify";
 
 function extractApiErrorMessage(err: unknown, fallback: string): string {
   if (isAxiosError(err)) {
@@ -113,8 +120,313 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
 }
 
+function formatNumber(value: number, maximumFractionDigits = 0): string {
+  const safe = Number(value ?? 0);
+  if (!Number.isFinite(safe)) return "0";
+  return safe.toLocaleString("fr-FR", { maximumFractionDigits });
+}
+
+function formatPrice(value: number): string {
+  const safe = Number(value ?? 0);
+  if (!Number.isFinite(safe)) return "0,00 DT";
+  return `${safe.toLocaleString("fr-FR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} DT`;
+}
+
+function formatDateTime(value: string | null): string {
+  if (!value) return "—";
+  const parsed = parseISO(value);
+  if (Number.isNaN(parsed.getTime())) return "—";
+  return format(parsed, "dd MMM yyyy 'à' HH:mm", { locale: fr });
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
-// Analytics tab types & helpers (moved from ProductHistory)
+// Vital product data helpers
+// ─────────────────────────────────────────────────────────────────────────────
+
+function getStockStatus(article: ArticleModel) {
+  if (article.currentStock <= 0) {
+    return {
+      label: "Rupture de stock",
+      dot: "bg-red-500",
+      className:
+        "border-red-200 bg-red-50 text-red-700 dark:border-red-900/40 dark:bg-red-950/30 dark:text-red-400",
+    };
+  }
+  if (article.currentStock < article.minimumStock) {
+    return {
+      label: "Stock faible",
+      dot: "bg-amber-500",
+      className:
+        "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-400",
+    };
+  }
+  return {
+    label: "Stock disponible",
+    dot: "bg-emerald-500",
+    className:
+      "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-950/30 dark:text-emerald-400",
+  };
+}
+
+function VitalTile({
+  icon,
+  label,
+  value,
+  hint,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  hint?: string;
+}) {
+  return (
+    <div className="rounded-xl border border-border/70 bg-background p-4 shadow-sm">
+      <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {icon}
+        {label}
+      </div>
+      <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
+        {value}
+      </p>
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+function DetailRow({
+  icon,
+  label,
+  value,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-2.5">
+      <span className="flex items-center gap-2 text-sm text-muted-foreground">
+        {icon}
+        {label}
+      </span>
+      <span className="text-right text-sm font-medium text-foreground">
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function ProductOverview({ article }: { article: ArticleModel }) {
+  const status = getStockStatus(article);
+  const unitSuffix = article.unitName ? ` ${article.unitName}` : "";
+  const tvaLabel =
+    article.tvaAmount != null
+      ? `${formatNumber(article.tvaAmount, 2)} %`
+      : "Non définie";
+  const stockValue =
+    Number(article.averagePrice ?? 0) * Number(article.currentStock ?? 0);
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      {/* Header */}
+      <div className="flex flex-col gap-3 border-b border-border/70 bg-muted/30 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
+            <ClipboardList className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-base font-semibold text-foreground">
+              Données vitales du produit
+            </h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Vue d'ensemble du stock, de la tarification et du classement.
+            </p>
+          </div>
+        </div>
+        <span
+          className={cn(
+            "inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium",
+            status.className,
+          )}
+        >
+          <span className={cn("h-1.5 w-1.5 rounded-full", status.dot)} />
+          {status.label}
+        </span>
+      </div>
+
+      <div className="space-y-6 p-6">
+        {/* Key metrics */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <VitalTile
+            icon={<Package className="h-3.5 w-3.5" />}
+            label="Stock total"
+            value={`${formatNumber(article.currentStock)}${unitSuffix}`}
+            hint={`Valeur estimée : ${formatPrice(stockValue)}`}
+          />
+          <VitalTile
+            icon={<ClipboardList className="h-3.5 w-3.5" />}
+            label="Stock minimum"
+            value={`${formatNumber(article.minimumStock)}${unitSuffix}`}
+            hint="Seuil d'alerte de réapprovisionnement"
+          />
+          <VitalTile
+            icon={<Coins className="h-3.5 w-3.5" />}
+            label="Prix moyen"
+            value={formatPrice(Number(article.averagePrice ?? 0))}
+            hint="Prix moyen d'entrée"
+          />
+          <VitalTile
+            icon={<Percent className="h-3.5 w-3.5" />}
+            label="TVA"
+            value={tvaLabel}
+            hint="Taux de TVA applicable"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {/* Classification & metadata */}
+          <div className="rounded-xl border border-border/70 bg-background p-5">
+            <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Tag className="h-4 w-4 text-primary" />
+              Classification
+            </h3>
+            <div className="divide-y divide-border/60">
+              <DetailRow
+                icon={<Tag className="h-3.5 w-3.5 text-muted-foreground" />}
+                label="Catégorie"
+                value={article.categoryName || "Non définie"}
+              />
+              <DetailRow
+                icon={<Ruler className="h-3.5 w-3.5 text-muted-foreground" />}
+                label="Unité"
+                value={article.unitName || "Non définie"}
+              />
+              <DetailRow
+                icon={<Percent className="h-3.5 w-3.5 text-muted-foreground" />}
+                label="TVA"
+                value={tvaLabel}
+              />
+              <DetailRow
+                icon={<Package className="h-3.5 w-3.5 text-muted-foreground" />}
+                label="Stock total"
+                value={`${formatNumber(article.currentStock)}${unitSuffix}`}
+              />
+              <DetailRow
+                icon={
+                  <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
+                }
+                label="Créé le"
+                value={formatDateTime(article.createdAt)}
+              />
+              <DetailRow
+                icon={
+                  <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
+                }
+                label="Dernière modification"
+                value={formatDateTime(article.updatedAt)}
+              />
+            </div>
+          </div>
+
+          {/* Stock per warehouse */}
+          <div className="rounded-xl border border-border/70 bg-background p-5">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <Warehouse className="h-4 w-4 text-primary" />
+                Stock par dépôt
+              </h3>
+              <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                {article.warehouses.length} dépôt
+                {article.warehouses.length > 1 ? "s" : ""}
+              </span>
+            </div>
+
+            {article.warehouses.length > 0 ? (
+              <div className="space-y-2.5 pt-2">
+                {article.warehouses.map((warehouse) => (
+                  <div
+                    key={warehouse.warehouseId}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-card px-3.5 py-3 shadow-sm"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                        <Building2 className="h-4 w-4" />
+                      </div>
+                      <span className="truncate text-sm font-medium text-foreground">
+                        {warehouse.warehouseName || "Dépôt"}
+                      </span>
+                    </div>
+                    <span className="shrink-0 text-sm font-semibold text-foreground">
+                      {formatNumber(warehouse.stock)}
+                      {unitSuffix}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-2 flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-8 text-center">
+                <Warehouse className="mb-2 h-7 w-7 text-muted-foreground/50" />
+                <p className="text-sm text-muted-foreground">
+                  Aucun dépôt associé à ce produit.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Suppliers */}
+        <div className="rounded-xl border border-border/70 bg-background p-5">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Truck className="h-4 w-4 text-primary" />
+              Fournisseurs du produit
+            </h3>
+            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+              {article.suppliers.length} fournisseur
+              {article.suppliers.length > 1 ? "s" : ""}
+            </span>
+          </div>
+
+          {article.suppliers.length > 0 ? (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {article.suppliers.map((supplier) => (
+                <div
+                  key={supplier.id}
+                  className="flex items-start gap-3 rounded-lg border border-border bg-card p-4 transition-colors hover:border-primary/30 hover:bg-accent/40"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <User className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <p className="truncate text-sm font-medium leading-none text-foreground">
+                      {supplier.name}
+                    </p>
+                    <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                      <Phone className="h-3.5 w-3.5" />
+                      {supplier.contact}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-8 text-center">
+              <Truck className="mb-2 h-7 w-7 text-muted-foreground/50" />
+              <p className="text-sm text-muted-foreground">
+                Aucun fournisseur associé à ce produit.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Relationships tabs (entrées, sorties, demandes, retours, calendrier)
 // ─────────────────────────────────────────────────────────────────────────────
 
 type TabValue = "entrees" | "sorties" | "demandes" | "retours" | "calendar";
@@ -209,223 +521,58 @@ const EventBadge = ({ type, title }: { type: EventType; title: string }) => {
   );
 };
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Product details tab helpers (moved from ProductDetailsModal)
-// ─────────────────────────────────────────────────────────────────────────────
-
-type UseProductDetailsReturn = ReturnType<typeof useProductDetails>;
-
-function ReadOnlyField({
-  icon,
-  label,
-  value,
-}: {
-  icon: ReactNode;
-  label: string;
-  value: string | number;
-}) {
+function RelationLoadingCard() {
   return (
-    <div className="space-y-2">
-      <Label className="flex items-center gap-2">
-        {icon}
-        {label}
-      </Label>
-      <Input value={value} disabled className="bg-muted/50" />
+    <div className="flex items-center justify-center rounded-xl border border-border bg-card py-12 shadow-sm">
+      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
     </div>
   );
 }
 
-function EditableInputField<T extends FieldValues>({
-  control,
-  name,
+function RelationEmptyCard({
   icon,
-  label,
-  isEditMode,
-  isLoading,
-  readOnlyValue,
-  type,
-  placeholder,
+  message,
 }: {
-  control: Control<T>;
-  name: FieldPath<T>;
   icon: ReactNode;
-  label: string;
-  isEditMode: boolean;
-  isLoading: boolean;
-  readOnlyValue: string | number;
-  type?: string;
-  placeholder?: string;
+  message: string;
 }) {
   return (
-    <div className="space-y-2">
-      <Label htmlFor={name} className="flex items-center gap-2">
-        {icon}
-        {label}
-      </Label>
-      {isEditMode ? (
-        <FormField
-          control={control}
-          name={name}
-          render={({ field }) => (
-            <FormItem>
-              <FormControl>
-                <Input
-                  id={name}
-                  type={type}
-                  placeholder={placeholder}
-                  disabled={isLoading}
-                  {...field}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-      ) : (
-        <Input
-          id={name}
-          value={readOnlyValue}
-          disabled
-          className="bg-muted/50"
-        />
-      )}
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card py-12 text-center shadow-sm">
+      <div className="mb-2 text-muted-foreground/50">{icon}</div>
+      <p className="text-sm text-muted-foreground">{message}</p>
     </div>
   );
 }
 
-function EditableSelectField<T extends FieldValues>({
-  control,
-  name,
-  icon,
-  label,
-  isEditMode,
-  isLoading,
-  readOnlyValue,
-  options,
-  loadingOptions,
-  optionsError,
-  placeholderLoading,
-  placeholderDefault,
-  searchable,
-  onSearch,
-  onOpen,
-  hasMore,
-  isLoadingMore,
-  onLoadMore,
+function RelationErrorCard({
+  title,
+  description,
+  onRetry,
 }: {
-  control: Control<T>;
-  name: FieldPath<T>;
-  icon: ReactNode;
-  label: string;
-  isEditMode: boolean;
-  isLoading: boolean;
-  readOnlyValue: string;
-  options: IconSelectOption[];
-  loadingOptions: boolean;
-  optionsError: string | null;
-  placeholderLoading: string;
-  placeholderDefault: string;
-  searchable: boolean;
-  onSearch?: (query: string) => Promise<void>;
-  onOpen?: () => void;
-  hasMore?: boolean;
-  isLoadingMore?: boolean;
-  onLoadMore?: () => void;
+  title: string;
+  description: string;
+  onRetry: () => void;
 }) {
   return (
-    <FormField
-      control={control}
-      name={name}
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel>
-            {icon}
-            {label}
-          </FormLabel>
-          {isEditMode ? (
-            <>
-              <FormControl>
-                <CustomSelect
-                  options={options}
-                  value={field.value ? Number(field.value) : ""}
-                  onValueChange={(val) => field.onChange(String(val))}
-                  onOpen={onOpen}
-                  onSearch={onSearch}
-                  hasMore={hasMore}
-                  isLoadingMore={isLoadingMore}
-                  isLoading={loadingOptions}
-                  error={optionsError}
-                  onLoadMore={onLoadMore}
-                  placeholder={
-                    loadingOptions ? placeholderLoading : placeholderDefault
-                  }
-                  searchable={searchable}
-                  disabled={isLoading || loadingOptions}
-                />
-              </FormControl>
-              <FormMessage />
-            </>
-          ) : (
-            <Input value={readOnlyValue} disabled className="bg-muted/50" />
-          )}
-        </FormItem>
-      )}
-    />
-  );
-}
-
-function EditModeToggle({
-  isEditMode,
-  isLoading,
-  onToggle,
-}: {
-  isEditMode: boolean;
-  isLoading: boolean;
-  onToggle: (checked: boolean) => void;
-}) {
-  return (
-    <div
-      className={cn(
-        "rounded-lg px-4 py-3 flex items-center justify-between border transition-colors",
-        isEditMode
-          ? "bg-primary/5 border-primary/20"
-          : "bg-muted/50 border-border",
-      )}
-    >
-      <div className="flex items-center gap-3">
-        <Switch
-          id="edit-mode"
-          checked={isEditMode}
-          onCheckedChange={onToggle}
-          disabled={isLoading}
-          className="data-[state=checked]:bg-primary"
-        />
-        <Label
-          htmlFor="edit-mode"
-          className="text-sm font-medium cursor-pointer"
-        >
-          Mode édition
-        </Label>
-      </div>
-      <span
-        className={cn(
-          "text-xs font-medium px-2.5 py-1 rounded-md transition-colors",
-          isEditMode
-            ? "bg-primary/20 text-primary"
-            : "bg-secondary text-secondary-foreground",
-        )}
-      >
-        {isEditMode ? "Modification activée" : "Lecture seule"}
-      </span>
+    <div className="space-y-3 rounded-xl border border-border bg-card p-5 shadow-sm">
+      <StatusBanner variant="danger" title={title} description={description} />
+      <Button variant="outline" onClick={onRetry} className="gap-2">
+        <RefreshCw className="h-4 w-4" />
+        Réessayer
+      </Button>
     </div>
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Analytics tab (moved from ProductHistory)
-// ─────────────────────────────────────────────────────────────────────────────
+function RelationTableCard({ children }: { children: ReactNode }) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+      {children}
+    </div>
+  );
+}
 
-function AnalyticsTab({ productId }: { productId: number }) {
+function ProductRelationsTab({ productId }: { productId: number }) {
   const [activeTab, setActiveTab] = useState<TabValue>("entrees");
 
   // ── Entrées ───────────────────────────────────────
@@ -703,9 +850,12 @@ function AnalyticsTab({ productId }: { productId: number }) {
 
   const weekDays = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
+  const tabTriggerClass =
+    "gap-2 rounded-lg py-2 text-xs font-medium data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm sm:text-sm";
+
   return (
-    <div className="space-y-6">
-      {/* ── Stats Cards ─────────────────────────────────── */}
+    <div className="space-y-5">
+      {/* ── Stat cards ─────────────────────────────────── */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Entrées"
@@ -737,477 +887,474 @@ function AnalyticsTab({ productId }: { productId: number }) {
         />
       </div>
 
-      {/* ── Tabs ────────────────────────────────────────── */}
+      {/* ── Relationship tabs ──────────────────────────── */}
       <Tabs
         value={activeTab}
         onValueChange={handleTabChange}
         className="w-full"
       >
-        <TabsList className="grid w-full grid-cols-5">
-          <TabsTrigger value="entrees" className="gap-2">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1 sm:grid-cols-3 lg:grid-cols-5">
+          <TabsTrigger value="entrees" className={tabTriggerClass}>
             <Warehouse className="h-4 w-4" /> Entrées
           </TabsTrigger>
-          <TabsTrigger value="sorties" className="gap-2">
+          <TabsTrigger value="sorties" className={tabTriggerClass}>
             <Truck className="h-4 w-4" /> Sorties
           </TabsTrigger>
-          <TabsTrigger value="demandes" className="gap-2">
+          <TabsTrigger value="demandes" className={tabTriggerClass}>
             <Layers className="h-4 w-4" /> Demandes
           </TabsTrigger>
-          <TabsTrigger value="retours" className="gap-2">
+          <TabsTrigger value="retours" className={tabTriggerClass}>
             <AlertCircle className="h-4 w-4" /> Retours
           </TabsTrigger>
-          <TabsTrigger value="calendar" className="gap-2">
+          <TabsTrigger value="calendar" className={tabTriggerClass}>
             <CalendarIcon className="h-4 w-4" /> Calendrier
           </TabsTrigger>
         </TabsList>
 
         {/* ── Entrées Tab ─────────────────────────── */}
-        <TabsContent value="entrees" className="mt-6 space-y-4">
+        <TabsContent value="entrees" className="mt-5 space-y-4">
           {importsLoading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
+            <RelationLoadingCard />
           ) : importsError ? (
-            <div className="space-y-3">
-              <StatusBanner
-                variant="danger"
-                title="Erreur de chargement des entrées"
-                description={importsError}
-              />
-              <Button
-                variant="outline"
-                onClick={() => fetchImports(importsPage)}
-                className="gap-2"
-              >
-                <RefreshCw className="h-4 w-4" />
-                Réessayer
-              </Button>
-            </div>
+            <RelationErrorCard
+              title="Erreur de chargement des entrées"
+              description={importsError}
+              onRetry={() => fetchImports(importsPage)}
+            />
           ) : imports.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <Package className="mx-auto h-8 w-8 mb-2 opacity-50" />
-              <p>Aucune entrée trouvée pour ce produit.</p>
-            </div>
+            <RelationEmptyCard
+              icon={<Package className="h-8 w-8" />}
+              message="Aucune entrée trouvée pour ce produit."
+            />
           ) : (
             <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>N° Entrée</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Fournisseur</TableHead>
-                    <TableHead>Magasinier</TableHead>
-                    <TableHead>Produits</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {imports.map((imp) => (
-                    <TableRow key={imp.id}>
-                      <TableCell className="font-medium">#{imp.id}</TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {format(parseISO(imp.date), "dd MMM yyyy", {
-                          locale: fr,
-                        })}
-                      </TableCell>
-                      <TableCell>{imp.supplier?.name ?? "—"}</TableCell>
-                      <TableCell>
-                        {imp.account
-                          ? `${imp.account.firstname} ${imp.account.lastname}`
-                          : "—"}
-                      </TableCell>
-                      <TableCell>
-                        {imp.importItems?.length ?? 0} article(s)
-                      </TableCell>
+              <RelationTableCard>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableHead>N° Entrée</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Fournisseur</TableHead>
+                      <TableHead>Magasinier</TableHead>
+                      <TableHead>Produits</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {imports.map((imp) => (
+                      <TableRow key={imp.id}>
+                        <TableCell className="font-medium">#{imp.id}</TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {format(parseISO(imp.date), "dd MMM yyyy", {
+                            locale: fr,
+                          })}
+                        </TableCell>
+                        <TableCell>{imp.supplier?.name ?? "—"}</TableCell>
+                        <TableCell>
+                          {imp.account
+                            ? `${imp.account.firstname} ${imp.account.lastname}`
+                            : "—"}
+                        </TableCell>
+                        <TableCell>
+                          {imp.importItems?.length ?? 0} article(s)
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </RelationTableCard>
 
-              <Pagination>
-                <PaginationContent>
-                  <PaginationItem>
-                    <PaginationPrevious
-                      onClick={() => setImportsPage((p) => Math.max(1, p - 1))}
-                      className={cn(
-                        importsPage === 1 && "pointer-events-none opacity-50",
-                      )}
-                    />
-                  </PaginationItem>
-                  {Array.from(
-                    { length: totalImportPages },
-                    (_, i) => i + 1,
-                  ).map((page) => (
-                    <PaginationItem key={page}>
-                      <PaginationLink
-                        onClick={() => setImportsPage(page)}
-                        isActive={page === importsPage}
-                      >
-                        {page}
-                      </PaginationLink>
+              {totalImportPages > 1 && (
+                <Pagination>
+                  <PaginationContent>
+                    <PaginationItem>
+                      <PaginationPrevious
+                        onClick={() =>
+                          setImportsPage((p) => Math.max(1, p - 1))
+                        }
+                        className={cn(
+                          importsPage === 1 &&
+                            "pointer-events-none opacity-50",
+                        )}
+                      />
                     </PaginationItem>
-                  ))}
-                  <PaginationItem>
-                    <PaginationNext
-                      onClick={() =>
-                        setImportsPage((p) => Math.min(totalImportPages, p + 1))
-                      }
-                      className={cn(
-                        importsPage === totalImportPages &&
-                          "pointer-events-none opacity-50",
-                      )}
-                    />
-                  </PaginationItem>
-                </PaginationContent>
-              </Pagination>
+                    {Array.from(
+                      { length: totalImportPages },
+                      (_, i) => i + 1,
+                    ).map((page) => (
+                      <PaginationItem key={page}>
+                        <PaginationLink
+                          onClick={() => setImportsPage(page)}
+                          isActive={page === importsPage}
+                        >
+                          {page}
+                        </PaginationLink>
+                      </PaginationItem>
+                    ))}
+                    <PaginationItem>
+                      <PaginationNext
+                        onClick={() =>
+                          setImportsPage((p) =>
+                            Math.min(totalImportPages, p + 1),
+                          )
+                        }
+                        className={cn(
+                          importsPage === totalImportPages &&
+                            "pointer-events-none opacity-50",
+                        )}
+                      />
+                    </PaginationItem>
+                  </PaginationContent>
+                </Pagination>
+              )}
             </>
           )}
         </TabsContent>
 
         {/* ── Sorties Tab ─────────────────────────── */}
-        <TabsContent value="sorties" className="mt-6 space-y-4">
+        <TabsContent value="sorties" className="mt-5 space-y-4">
           {exportsLoading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
+            <RelationLoadingCard />
           ) : exportsError ? (
-            <div className="space-y-3">
-              <StatusBanner
-                variant="danger"
-                title="Erreur de chargement des sorties"
-                description={exportsError}
-              />
-              <Button
-                variant="outline"
-                onClick={() => fetchExports(exportsPage)}
-                className="gap-2"
-              >
-                <RefreshCw className="h-4 w-4" />
-                Réessayer
-              </Button>
-            </div>
+            <RelationErrorCard
+              title="Erreur de chargement des sorties"
+              description={exportsError}
+              onRetry={() => fetchExports(exportsPage)}
+            />
           ) : exports.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <Truck className="mx-auto h-8 w-8 mb-2 opacity-50" />
-              <p>Aucune sortie trouvée pour ce produit.</p>
-            </div>
+            <RelationEmptyCard
+              icon={<Truck className="h-8 w-8" />}
+              message="Aucune sortie trouvée pour ce produit."
+            />
           ) : (
             <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>N° Sortie</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Destination</TableHead>
-                    <TableHead>Magasinier</TableHead>
-                    <TableHead>Produits</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {exports.map((exp) => {
-                    const destination =
-                      exp.exportType === "external"
-                        ? (exp.clientName ?? "Client externe")
-                        : exp.warehouse
-                          ? `Dépôt: ${exp.warehouse.name}`
-                          : (exp.constructionSite?.name ??
-                              exp.constructionSiteName)
-                            ? `Chantier: ${exp.constructionSite?.name ?? exp.constructionSiteName}`
-                            : "—";
-                    return (
-                      <TableRow key={exp.id}>
-                        <TableCell className="font-medium">#{exp.id}</TableCell>
-                        <TableCell className="whitespace-nowrap">
-                          {format(parseISO(exp.date), "dd MMM yyyy", {
-                            locale: fr,
-                          })}
-                        </TableCell>
-                        <TableCell>
-                          {exp.exportType === "external"
-                            ? "Externe"
-                            : exp.exportType === "to-warehouse"
-                              ? "Dépôt"
-                              : exp.exportType === "to-construction-site"
-                                ? "Chantier"
-                                : exp.exportType}
-                        </TableCell>
-                        <TableCell>{destination}</TableCell>
-                        <TableCell>
-                          {exp.account
-                            ? `${exp.account.firstname} ${exp.account.lastname}`
-                            : "—"}
-                        </TableCell>
-                        <TableCell>
-                          {exp.exportItems?.length ?? 0} article(s)
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+              <RelationTableCard>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableHead>N° Sortie</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Destination</TableHead>
+                      <TableHead>Magasinier</TableHead>
+                      <TableHead>Produits</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {exports.map((exp) => {
+                      const destination =
+                        exp.exportType === "external"
+                          ? (exp.clientName ?? "Client externe")
+                          : exp.warehouse
+                            ? `Dépôt: ${exp.warehouse.name}`
+                            : (exp.constructionSite?.name ??
+                                exp.constructionSiteName)
+                              ? `Chantier: ${exp.constructionSite?.name ?? exp.constructionSiteName}`
+                              : "—";
+                      return (
+                        <TableRow key={exp.id}>
+                          <TableCell className="font-medium">
+                            #{exp.id}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {format(parseISO(exp.date), "dd MMM yyyy", {
+                              locale: fr,
+                            })}
+                          </TableCell>
+                          <TableCell>
+                            {exp.exportType === "external"
+                              ? "Externe"
+                              : exp.exportType === "to-warehouse"
+                                ? "Dépôt"
+                                : exp.exportType === "to-construction-site"
+                                  ? "Chantier"
+                                  : exp.exportType}
+                          </TableCell>
+                          <TableCell>{destination}</TableCell>
+                          <TableCell>
+                            {exp.account
+                              ? `${exp.account.firstname} ${exp.account.lastname}`
+                              : "—"}
+                          </TableCell>
+                          <TableCell>
+                            {exp.exportItems?.length ?? 0} article(s)
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </RelationTableCard>
 
-              <Pagination>
-                <PaginationContent>
-                  <PaginationItem>
-                    <PaginationPrevious
-                      onClick={() => setExportsPage((p) => Math.max(1, p - 1))}
-                      className={cn(
-                        exportsPage === 1 && "pointer-events-none opacity-50",
-                      )}
-                    />
-                  </PaginationItem>
-                  {Array.from(
-                    { length: totalExportPages },
-                    (_, i) => i + 1,
-                  ).map((page) => (
-                    <PaginationItem key={page}>
-                      <PaginationLink
-                        onClick={() => setExportsPage(page)}
-                        isActive={page === exportsPage}
-                      >
-                        {page}
-                      </PaginationLink>
+              {totalExportPages > 1 && (
+                <Pagination>
+                  <PaginationContent>
+                    <PaginationItem>
+                      <PaginationPrevious
+                        onClick={() =>
+                          setExportsPage((p) => Math.max(1, p - 1))
+                        }
+                        className={cn(
+                          exportsPage === 1 &&
+                            "pointer-events-none opacity-50",
+                        )}
+                      />
                     </PaginationItem>
-                  ))}
-                  <PaginationItem>
-                    <PaginationNext
-                      onClick={() =>
-                        setExportsPage((p) => Math.min(totalExportPages, p + 1))
-                      }
-                      className={cn(
-                        exportsPage === totalExportPages &&
-                          "pointer-events-none opacity-50",
-                      )}
-                    />
-                  </PaginationItem>
-                </PaginationContent>
-              </Pagination>
+                    {Array.from(
+                      { length: totalExportPages },
+                      (_, i) => i + 1,
+                    ).map((page) => (
+                      <PaginationItem key={page}>
+                        <PaginationLink
+                          onClick={() => setExportsPage(page)}
+                          isActive={page === exportsPage}
+                        >
+                          {page}
+                        </PaginationLink>
+                      </PaginationItem>
+                    ))}
+                    <PaginationItem>
+                      <PaginationNext
+                        onClick={() =>
+                          setExportsPage((p) =>
+                            Math.min(totalExportPages, p + 1),
+                          )
+                        }
+                        className={cn(
+                          exportsPage === totalExportPages &&
+                            "pointer-events-none opacity-50",
+                        )}
+                      />
+                    </PaginationItem>
+                  </PaginationContent>
+                </Pagination>
+              )}
             </>
           )}
         </TabsContent>
 
         {/* ── Demandes Tab ────────────────────────── */}
-        <TabsContent value="demandes" className="mt-6 space-y-4">
+        <TabsContent value="demandes" className="mt-5 space-y-4">
           {requestsLoading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
+            <RelationLoadingCard />
           ) : requestsError ? (
-            <div className="space-y-3">
-              <StatusBanner
-                variant="danger"
-                title="Erreur de chargement des demandes"
-                description={requestsError}
-              />
-              <Button
-                variant="outline"
-                onClick={() => fetchRequests(requestsPage)}
-                className="gap-2"
-              >
-                <RefreshCw className="h-4 w-4" />
-                Réessayer
-              </Button>
-            </div>
+            <RelationErrorCard
+              title="Erreur de chargement des demandes"
+              description={requestsError}
+              onRetry={() => fetchRequests(requestsPage)}
+            />
           ) : requests.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <Layers className="mx-auto h-8 w-8 mb-2 opacity-50" />
-              <p>Aucune demande trouvée pour ce produit.</p>
-            </div>
+            <RelationEmptyCard
+              icon={<Layers className="h-8 w-8" />}
+              message="Aucune demande trouvée pour ce produit."
+            />
           ) : (
             <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>N° Demande</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Chantier</TableHead>
-                    <TableHead>Demandeur</TableHead>
-                    <TableHead>Produits</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {requests.map((req) => (
-                    <TableRow key={req.id}>
-                      <TableCell className="font-medium">#{req.id}</TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {format(parseISO(req.date), "dd MMM yyyy", {
-                          locale: fr,
-                        })}
-                      </TableCell>
-                      <TableCell>{req.constructionSite?.name ?? req.constructionSiteName ?? "—"}</TableCell>
-                      <TableCell>
-                        {req.account
-                          ? `${req.account.firstname} ${req.account.lastname}`
-                          : "—"}
-                      </TableCell>
-                      <TableCell>
-                        {req.requestItems?.length ?? 0} article(s)
-                      </TableCell>
+              <RelationTableCard>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableHead>N° Demande</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Chantier</TableHead>
+                      <TableHead>Demandeur</TableHead>
+                      <TableHead>Produits</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {requests.map((req) => (
+                      <TableRow key={req.id}>
+                        <TableCell className="font-medium">#{req.id}</TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {format(parseISO(req.date), "dd MMM yyyy", {
+                            locale: fr,
+                          })}
+                        </TableCell>
+                        <TableCell>
+                          {req.constructionSite?.name ??
+                            req.constructionSiteName ??
+                            "—"}
+                        </TableCell>
+                        <TableCell>
+                          {req.account
+                            ? `${req.account.firstname} ${req.account.lastname}`
+                            : "—"}
+                        </TableCell>
+                        <TableCell>
+                          {req.requestItems?.length ?? 0} article(s)
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </RelationTableCard>
 
-              <Pagination>
-                <PaginationContent>
-                  <PaginationItem>
-                    <PaginationPrevious
-                      onClick={() => setRequestsPage((p) => Math.max(1, p - 1))}
-                      className={cn(
-                        requestsPage === 1 && "pointer-events-none opacity-50",
-                      )}
-                    />
-                  </PaginationItem>
-                  {Array.from(
-                    { length: totalRequestPages },
-                    (_, i) => i + 1,
-                  ).map((page) => (
-                    <PaginationItem key={page}>
-                      <PaginationLink
-                        onClick={() => setRequestsPage(page)}
-                        isActive={page === requestsPage}
-                      >
-                        {page}
-                      </PaginationLink>
+              {totalRequestPages > 1 && (
+                <Pagination>
+                  <PaginationContent>
+                    <PaginationItem>
+                      <PaginationPrevious
+                        onClick={() =>
+                          setRequestsPage((p) => Math.max(1, p - 1))
+                        }
+                        className={cn(
+                          requestsPage === 1 &&
+                            "pointer-events-none opacity-50",
+                        )}
+                      />
                     </PaginationItem>
-                  ))}
-                  <PaginationItem>
-                    <PaginationNext
-                      onClick={() =>
-                        setRequestsPage((p) =>
-                          Math.min(totalRequestPages, p + 1),
-                        )
-                      }
-                      className={cn(
-                        requestsPage === totalRequestPages &&
-                          "pointer-events-none opacity-50",
-                      )}
-                    />
-                  </PaginationItem>
-                </PaginationContent>
-              </Pagination>
+                    {Array.from(
+                      { length: totalRequestPages },
+                      (_, i) => i + 1,
+                    ).map((page) => (
+                      <PaginationItem key={page}>
+                        <PaginationLink
+                          onClick={() => setRequestsPage(page)}
+                          isActive={page === requestsPage}
+                        >
+                          {page}
+                        </PaginationLink>
+                      </PaginationItem>
+                    ))}
+                    <PaginationItem>
+                      <PaginationNext
+                        onClick={() =>
+                          setRequestsPage((p) =>
+                            Math.min(totalRequestPages, p + 1),
+                          )
+                        }
+                        className={cn(
+                          requestsPage === totalRequestPages &&
+                            "pointer-events-none opacity-50",
+                        )}
+                      />
+                    </PaginationItem>
+                  </PaginationContent>
+                </Pagination>
+              )}
             </>
           )}
         </TabsContent>
 
         {/* ── Retours Tab ─────────────────────────── */}
-        <TabsContent value="retours" className="mt-6 space-y-4">
+        <TabsContent value="retours" className="mt-5 space-y-4">
           {returnsLoading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
+            <RelationLoadingCard />
           ) : returnsError ? (
-            <div className="space-y-3">
-              <StatusBanner
-                variant="danger"
-                title="Erreur de chargement des retours"
-                description={returnsError}
-              />
-              <Button
-                variant="outline"
-                onClick={() => fetchReturns(returnsPage)}
-                className="gap-2"
-              >
-                <RefreshCw className="h-4 w-4" />
-                Réessayer
-              </Button>
-            </div>
+            <RelationErrorCard
+              title="Erreur de chargement des retours"
+              description={returnsError}
+              onRetry={() => fetchReturns(returnsPage)}
+            />
           ) : returns.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <AlertCircle className="mx-auto h-8 w-8 mb-2 opacity-50" />
-              <p>Aucun retour trouvé pour ce produit.</p>
-            </div>
+            <RelationEmptyCard
+              icon={<AlertCircle className="h-8 w-8" />}
+              message="Aucun retour trouvé pour ce produit."
+            />
           ) : (
             <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>N° Retour</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Chantier</TableHead>
-                    <TableHead>Demandeur</TableHead>
-                    <TableHead>Chauffeur</TableHead>
-                    <TableHead>Produits</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {returns.map((ret) => (
-                    <TableRow key={ret.id}>
-                      <TableCell className="font-medium">#{ret.id}</TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {format(parseISO(ret.date), "dd MMM yyyy", {
-                          locale: fr,
-                        })}
-                      </TableCell>
-                      <TableCell>{ret.constructionSite?.name ?? ret.constructionSiteName ?? "—"}</TableCell>
-                      <TableCell>
-                        {ret.account
-                          ? `${ret.account.firstname} ${ret.account.lastname}`
-                          : "—"}
-                      </TableCell>
-                      <TableCell>
-                        {ret.transporterName ? (
-                          <span>
-                            {ret.transporterName} ({ret.transporterMatricule})
-                          </span>
-                        ) : (
-                          "—"
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {ret.returnItems?.length ?? 0} article(s)
-                      </TableCell>
+              <RelationTableCard>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableHead>N° Retour</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Chantier</TableHead>
+                      <TableHead>Demandeur</TableHead>
+                      <TableHead>Chauffeur</TableHead>
+                      <TableHead>Produits</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {returns.map((ret) => (
+                      <TableRow key={ret.id}>
+                        <TableCell className="font-medium">#{ret.id}</TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {format(parseISO(ret.date), "dd MMM yyyy", {
+                            locale: fr,
+                          })}
+                        </TableCell>
+                        <TableCell>
+                          {ret.constructionSite?.name ??
+                            ret.constructionSiteName ??
+                            "—"}
+                        </TableCell>
+                        <TableCell>
+                          {ret.account
+                            ? `${ret.account.firstname} ${ret.account.lastname}`
+                            : "—"}
+                        </TableCell>
+                        <TableCell>
+                          {ret.transporterName ? (
+                            <span>
+                              {ret.transporterName} (
+                              {ret.transporterMatricule})
+                            </span>
+                          ) : (
+                            "—"
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {ret.returnItems?.length ?? 0} article(s)
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </RelationTableCard>
 
-              <Pagination>
-                <PaginationContent>
-                  <PaginationItem>
-                    <PaginationPrevious
-                      onClick={() => setReturnsPage((p) => Math.max(1, p - 1))}
-                      className={cn(
-                        returnsPage === 1 && "pointer-events-none opacity-50",
-                      )}
-                    />
-                  </PaginationItem>
-                  {Array.from(
-                    { length: totalReturnPages },
-                    (_, i) => i + 1,
-                  ).map((page) => (
-                    <PaginationItem key={page}>
-                      <PaginationLink
-                        onClick={() => setReturnsPage(page)}
-                        isActive={page === returnsPage}
-                      >
-                        {page}
-                      </PaginationLink>
+              {totalReturnPages > 1 && (
+                <Pagination>
+                  <PaginationContent>
+                    <PaginationItem>
+                      <PaginationPrevious
+                        onClick={() =>
+                          setReturnsPage((p) => Math.max(1, p - 1))
+                        }
+                        className={cn(
+                          returnsPage === 1 &&
+                            "pointer-events-none opacity-50",
+                        )}
+                      />
                     </PaginationItem>
-                  ))}
-                  <PaginationItem>
-                    <PaginationNext
-                      onClick={() =>
-                        setReturnsPage((p) => Math.min(totalReturnPages, p + 1))
-                      }
-                      className={cn(
-                        returnsPage === totalReturnPages &&
-                          "pointer-events-none opacity-50",
-                      )}
-                    />
-                  </PaginationItem>
-                </PaginationContent>
-              </Pagination>
+                    {Array.from(
+                      { length: totalReturnPages },
+                      (_, i) => i + 1,
+                    ).map((page) => (
+                      <PaginationItem key={page}>
+                        <PaginationLink
+                          onClick={() => setReturnsPage(page)}
+                          isActive={page === returnsPage}
+                        >
+                          {page}
+                        </PaginationLink>
+                      </PaginationItem>
+                    ))}
+                    <PaginationItem>
+                      <PaginationNext
+                        onClick={() =>
+                          setReturnsPage((p) =>
+                            Math.min(totalReturnPages, p + 1),
+                          )
+                        }
+                        className={cn(
+                          returnsPage === totalReturnPages &&
+                            "pointer-events-none opacity-50",
+                        )}
+                      />
+                    </PaginationItem>
+                  </PaginationContent>
+                </Pagination>
+              )}
             </>
           )}
         </TabsContent>
 
         {/* ── Calendar Tab ────────────────────────── */}
-        <TabsContent value="calendar" className="mt-6">
+        <TabsContent value="calendar" className="mt-5">
           <div className="space-y-4">
             {/* Calendar controls */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 bg-card p-1 rounded-lg border border-border shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-1 shadow-sm">
                 <Button
                   variant="ghost"
                   size="icon"
@@ -1219,11 +1366,11 @@ function AnalyticsTab({ productId }: { productId: number }) {
                 <Button
                   variant="ghost"
                   onClick={handleToday}
-                  className="h-8 px-3 font-medium text-sm"
+                  className="h-8 px-3 text-sm font-medium"
                 >
                   Aujourd'hui
                 </Button>
-                <h2 className="text-lg font-semibold w-32 text-center capitalize">
+                <h2 className="w-32 text-center text-lg font-semibold capitalize">
                   {format(calendarCurrentDate, "MMMM yyyy", { locale: fr })}
                 </h2>
                 <Button
@@ -1235,50 +1382,48 @@ function AnalyticsTab({ productId }: { productId: number }) {
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               </div>
-              <div className="hidden sm:flex gap-3 text-xs text-muted-foreground">
+              <div className="hidden gap-3 text-xs text-muted-foreground sm:flex">
                 <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                  <span className="h-2 w-2 rounded-full bg-emerald-500"></span>
                   Entrée
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-orange-500"></span>
+                  <span className="h-2 w-2 rounded-full bg-orange-500"></span>
                   Sortie
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-purple-500"></span>
+                  <span className="h-2 w-2 rounded-full bg-purple-500"></span>
                   Demande
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-red-500"></span>
+                  <span className="h-2 w-2 rounded-full bg-red-500"></span>
                   Retour
                 </span>
               </div>
             </div>
 
-            {calendarLoading && (
-              <div className="flex justify-center py-12">
-                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-              </div>
-            )}
+            {calendarLoading && <RelationLoadingCard />}
             {calendarError && !calendarLoading && (
-              <div className="bg-destructive/10 text-destructive text-sm px-4 py-2 rounded-lg border border-destructive/20">
-                {calendarError}
-              </div>
+              <StatusBanner
+                variant="danger"
+                title="Erreur de chargement du calendrier"
+                description={calendarError}
+              />
             )}
 
             {!calendarLoading && !calendarError && (
-              <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden flex flex-col">
+              <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
                 <div className="grid grid-cols-7 border-b border-border bg-muted/30">
                   {weekDays.map((day) => (
                     <div
                       key={day}
-                      className="py-2 text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider"
+                      className="py-2 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground"
                     >
                       {day}
                     </div>
                   ))}
                 </div>
-                <div className="grid grid-cols-7 auto-rows-fr bg-background">
+                <div className="grid auto-rows-fr grid-cols-7 bg-background">
                   {calendarDays.map((dayObj, idx) => {
                     const dateKey = format(dayObj.date, "yyyy-MM-dd");
                     const dayEvents = eventsByDate[dateKey] || [];
@@ -1288,7 +1433,7 @@ function AnalyticsTab({ productId }: { productId: number }) {
                       <div
                         key={idx}
                         className={cn(
-                          "group relative min-h-[100px] p-1 border-b border-r border-border/50 transition-colors hover:bg-muted/30 flex flex-col gap-0.5",
+                          "group relative flex min-h-[100px] flex-col gap-0.5 border-b border-r border-border/50 p-1 transition-colors hover:bg-muted/30",
                           !dayObj.isCurrentMonth &&
                             "bg-muted/20 text-muted-foreground",
                           isTodayDate && "bg-blue-50/50 dark:bg-blue-950/10",
@@ -1296,14 +1441,14 @@ function AnalyticsTab({ productId }: { productId: number }) {
                       >
                         <div
                           className={cn(
-                            "flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium mb-0.5 ml-auto",
+                            "ml-auto mb-0.5 flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium",
                             isTodayDate &&
                               "bg-primary text-primary-foreground shadow-sm",
                           )}
                         >
                           {format(dayObj.date, "d")}
                         </div>
-                        <div className="flex-1 flex flex-col gap-0.5 overflow-hidden">
+                        <div className="flex flex-1 flex-col gap-0.5 overflow-hidden">
                           {dayEvents.slice(0, 3).map((event) => (
                             <EventBadge
                               key={event.id}
@@ -1312,12 +1457,12 @@ function AnalyticsTab({ productId }: { productId: number }) {
                             />
                           ))}
                           {dayEvents.length > 3 && (
-                            <div className="text-[9px] text-muted-foreground font-medium pl-1">
+                            <div className="pl-1 text-[9px] font-medium text-muted-foreground">
                               +{dayEvents.length - 3} plus
                             </div>
                           )}
                         </div>
-                        <div className="absolute inset-0 ring-2 ring-primary/20 opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity rounded-lg" />
+                        <div className="pointer-events-none absolute inset-0 rounded-lg opacity-0 ring-2 ring-primary/20 transition-opacity group-hover:opacity-100" />
                       </div>
                     );
                   })}
@@ -1339,19 +1484,36 @@ function AnalyticsTab({ productId }: { productId: number }) {
   );
 }
 
+function ProductInformationsTab({
+  productId,
+  article,
+}: {
+  productId: number;
+  article: ArticleModel;
+}) {
+  return (
+    <div className="space-y-8">
+      <ProductOverview article={article} />
+      <ProductRelationsTab productId={productId} />
+    </div>
+  );
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
-// Product details tab (moved from ProductDetailsModal)
+// Modify tab (form aligned with the create product page)
 // ─────────────────────────────────────────────────────────────────────────────
 
-function ProductDetailsTab({
+type UseProductDetailsReturn = ReturnType<typeof useProductDetails>;
+
+function ProductModifyTab({
   article,
-  isEditMode,
+  canUpdate,
   isLoading,
   error,
   hook,
 }: {
-  article: ArticleModel | null;
-  isEditMode: boolean;
+  article: ArticleModel;
+  canUpdate: boolean;
   isLoading: boolean;
   error: string | null;
   hook: UseProductDetailsReturn;
@@ -1361,35 +1523,74 @@ function ProductDetailsTab({
     unitOptions,
     warehouseOptions,
     categoryOptions,
+    tvaOptions,
     loadingUnits,
     loadingWarehouses,
     loadingCategories,
+    loadingTvas,
     unitsError,
     warehousesError,
     categoriesError,
+    tvasError,
     hasMoreCategories,
     loadingMoreCategories,
     handleCategoryOpen,
     handleCategorySearch,
     handleCategoryLoadMore,
     onSubmit,
+    revertToArticle,
   } = hook;
 
-  return (
-    <div className="space-y-6">
-      {/* ── Product data (editable / read-only) ─────────── */}
-      <div className="rounded-xl border border-border bg-card shadow-sm p-6">
-        <h3 className="text-base font-semibold text-foreground flex items-center gap-2 mb-6">
-          <Package className="h-4 w-4 text-primary" />
-          Informations du produit
-        </h3>
+  const isDisabled = isLoading || !canUpdate;
+  const unitSuffix = article.unitName ? ` ${article.unitName}` : "";
 
-        <Form {...form}>
-          <form
-            id="update-product-form"
-            onSubmit={form.handleSubmit(onSubmit)}
-            className="space-y-6"
-          >
+  const watchedName = form.watch("name");
+  const watchedStock = form.watch("minimumStock");
+  const watchedUnitId = form.watch("unitId");
+  const watchedCategoryId = form.watch("categoryId");
+  const watchedTvaId = form.watch("tvaId");
+  const watchedWarehouseIds = form.watch("warehouseIds") ?? [];
+
+  const resolveLabel = (
+    options: { value: string | number; label: string }[],
+    value?: string,
+  ) => {
+    if (!value) return "";
+    return (
+      options.find((option) => String(option.value) === String(value))?.label ??
+      ""
+    );
+  };
+
+  const selectedUnitLabel = resolveLabel(unitOptions, watchedUnitId);
+  const selectedCategoryLabel = resolveLabel(categoryOptions, watchedCategoryId);
+  const selectedTvaLabel = resolveLabel(tvaOptions, watchedTvaId);
+
+  const selectedWarehouses = warehouseOptions.filter((option) =>
+    watchedWarehouseIds.includes(String(option.value)),
+  );
+  const selectedWarehouseLabel = selectedWarehouses.length
+    ? `${selectedWarehouses.length} dépôt${
+        selectedWarehouses.length > 1 ? "s" : ""
+      } · ${selectedWarehouses.map((w) => w.label).join(", ")}`
+    : "";
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)}>
+        {!canUpdate && (
+          <div className="mb-6">
+            <StatusBanner
+              variant="warning"
+              title="Mode lecture seule"
+              description="Vous n'avez pas la permission de modifier ce produit."
+            />
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+          {/* ── Main form column ────────────────────────── */}
+          <div className="space-y-6">
             {/* Global error banner */}
             {error && (
               <StatusBanner
@@ -1399,168 +1600,327 @@ function ProductDetailsTab({
               />
             )}
 
-            {/* Editable fields */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <EditableInputField
-                control={form.control}
-                name="name"
-                icon={<Package className="h-3.5 w-3.5 text-muted-foreground" />}
-                label="Nom :"
-                isEditMode={isEditMode}
-                isLoading={isLoading}
-                readOnlyValue={article?.name || ""}
-                placeholder="Entrez le nom du produit"
-              />
-
-              <EditableInputField
-                control={form.control}
-                name="minimumStock"
-                icon={<Package className="h-3.5 w-3.5 text-muted-foreground" />}
-                label="Stock minimum :"
-                isEditMode={isEditMode}
-                isLoading={isLoading}
-                readOnlyValue={article?.minimumStock ?? ""}
-                type="number"
-                placeholder="0"
-              />
-
-              <EditableSelectField
-                control={form.control}
-                name="categoryId"
-                icon={<Tag className="h-3.5 w-3.5 text-muted-foreground" />}
-                label="Catégorie :"
-                isEditMode={isEditMode}
-                isLoading={isLoading}
-                readOnlyValue={article?.categoryName || ""}
-                options={categoryOptions}
-                loadingOptions={loadingCategories}
-                optionsError={categoriesError}
-                placeholderLoading="Chargement des catégories..."
-                placeholderDefault="Sélectionner une catégorie"
-                searchable
-                onOpen={handleCategoryOpen}
-                onSearch={handleCategorySearch}
-                hasMore={hasMoreCategories}
-                isLoadingMore={loadingMoreCategories}
-                onLoadMore={handleCategoryLoadMore}
-              />
-
-              <EditableSelectField
-                control={form.control}
-                name="unitId"
-                icon={<Ruler className="h-3.5 w-3.5 text-muted-foreground" />}
-                label="Unité :"
-                isEditMode={isEditMode}
-                isLoading={isLoading}
-                readOnlyValue={article?.unitName || ""}
-                options={unitOptions}
-                loadingOptions={loadingUnits}
-                optionsError={unitsError}
-                placeholderLoading="Chargement des unités..."
-                placeholderDefault="Sélectionner une unité"
-                searchable={false}
-              />
-            </div>
-
-            {/* Read-only fields */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <ReadOnlyField
-                icon={<Coins className="h-3.5 w-3.5 text-muted-foreground" />}
-                label="Prix moyen :"
-                value={
-                  article?.averagePrice != null
-                    ? `${Number(article.averagePrice).toFixed(2)} DT`
-                    : ""
-                }
-              />
-
-              <ReadOnlyField
-                icon={<Package className="h-3.5 w-3.5 text-muted-foreground" />}
-                label="Stock total :"
-                value={article?.currentStock ?? ""}
-              />
-            </div>
-
-            {/* Warehouse (full width) */}
-            <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
-              <EditableSelectField
-                control={form.control}
-                name="warehouseId"
-                icon={<Building2 className="h-3.5 w-3.5 text-muted-foreground" />}
-                label="Dépôt :"
-                isEditMode={isEditMode}
-                isLoading={isLoading}
-                readOnlyValue={article?.warehouseName || ""}
-                options={warehouseOptions}
-                loadingOptions={loadingWarehouses}
-                optionsError={warehousesError}
-                placeholderLoading="Chargement des dépôts..."
-                placeholderDefault="Sélectionner un dépôt"
-                searchable={false}
-              />
-            </div>
-
-            {/* Save button (only in edit mode) */}
-            {isEditMode && (
-              <div className="flex items-center gap-3 pt-2">
-                <Button
-                  type="submit"
-                  disabled={isLoading}
-                  className="gap-2"
-                >
-                  {isLoading ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <UserRoundPen className="h-4 w-4" />
+            {/* 1. General information */}
+            <ProductFormSection
+              step="01"
+              icon={<Package className="h-5 w-5" />}
+              title="Informations générales"
+              description="Identifiez le produit et définissez son seuil d'alerte de stock."
+            >
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                <FormField
+                  control={form.control}
+                  name="name"
+                  render={({ field }) => (
+                    <FormItem className="md:col-span-2">
+                      <FormLabel className="flex items-center gap-2">
+                        <Package className="h-3.5 w-3.5 text-muted-foreground" />
+                        Nom du produit
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="Entrez le nom du produit"
+                          disabled={isDisabled}
+                          className="h-11"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
                   )}
-                  Modifier le produit
-                </Button>
+                />
+
+                <FormField
+                  control={form.control}
+                  name="minimumStock"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-2">
+                        <ClipboardList className="h-3.5 w-3.5 text-muted-foreground" />
+                        Stock minimum
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          placeholder="0"
+                          disabled={isDisabled}
+                          className="h-11"
+                          {...field}
+                        />
+                      </FormControl>
+                      <p className="text-xs text-muted-foreground">
+                        Quantité minimale avant déclenchement d'une alerte de
+                        réapprovisionnement.
+                      </p>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="tvaId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-2">
+                        <Percent className="h-3.5 w-3.5 text-muted-foreground" />
+                        TVA
+                      </FormLabel>
+                      <FormControl>
+                        <CustomSelect
+                          options={tvaOptions}
+                          value={field.value ? Number(field.value) : ""}
+                          onValueChange={(val) => field.onChange(String(val))}
+                          placeholder={
+                            loadingTvas
+                              ? "Chargement des TVA..."
+                              : "Sélectionner une TVA"
+                          }
+                          searchable={false}
+                          disabled={isDisabled || loadingTvas}
+                          className="h-11"
+                        />
+                      </FormControl>
+                      {tvasError && (
+                        <p className="text-sm text-destructive">{tvasError}</p>
+                      )}
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </div>
-            )}
-          </form>
-        </Form>
-      </div>
+            </ProductFormSection>
 
+            {/* 2. Classification */}
+            <ProductFormSection
+              step="02"
+              icon={<Tag className="h-5 w-5" />}
+              title="Classification"
+              description="Choisissez l'unité de mesure et la catégorie du produit."
+            >
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                <FormField
+                  control={form.control}
+                  name="unitId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-2">
+                        <Ruler className="h-3.5 w-3.5 text-muted-foreground" />
+                        Unité
+                      </FormLabel>
+                      <FormControl>
+                        <CustomSelect
+                          options={unitOptions}
+                          value={field.value ? Number(field.value) : ""}
+                          onValueChange={(val) => field.onChange(String(val))}
+                          placeholder={
+                            loadingUnits
+                              ? "Chargement des unités..."
+                              : "Sélectionner une unité"
+                          }
+                          searchable={false}
+                          disabled={isDisabled || loadingUnits}
+                          className="h-11"
+                        />
+                      </FormControl>
+                      {unitsError && (
+                        <p className="text-sm text-destructive">{unitsError}</p>
+                      )}
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-      {/* ── Suppliers ─────────────────────────────────── */}
-      <div className="rounded-xl border border-border bg-card shadow-sm p-6">
-        <h3 className="text-base font-semibold text-foreground flex items-center gap-2 mb-4">
-          <Truck className="h-4 w-4 text-primary" />
-          Fournisseurs du produit
-        </h3>
-
-        {article?.suppliers && article.suppliers.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {article.suppliers.map((supplier) => (
-              <div
-                key={supplier.id}
-                className="flex items-start gap-3 rounded-lg border p-4 bg-card hover:bg-accent/50 transition-colors"
-              >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                  <User className="h-4 w-4 text-primary" />
-                </div>
-                <div className="flex-1 space-y-1.5">
-                  <p className="text-sm font-medium leading-none">
-                    {supplier.name}
-                  </p>
-                  <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                    <Phone className="h-3.5 w-3.5" />
-                    {supplier.contact}
-                  </div>
-                </div>
+                <FormField
+                  control={form.control}
+                  name="categoryId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-2">
+                        <Tag className="h-3.5 w-3.5 text-muted-foreground" />
+                        Catégorie
+                      </FormLabel>
+                      <FormControl>
+                        <CustomSelect
+                          options={categoryOptions}
+                          value={field.value ? Number(field.value) : ""}
+                          onValueChange={(val) => field.onChange(String(val))}
+                          onOpen={handleCategoryOpen}
+                          onSearch={handleCategorySearch}
+                          hasMore={hasMoreCategories}
+                          isLoadingMore={loadingMoreCategories}
+                          isLoading={loadingCategories}
+                          error={categoriesError}
+                          onLoadMore={handleCategoryLoadMore}
+                          placeholder={
+                            loadingCategories
+                              ? "Chargement des catégories..."
+                              : "Sélectionner une catégorie"
+                          }
+                          searchable
+                          disabled={isDisabled || loadingCategories}
+                          className="h-11"
+                        />
+                      </FormControl>
+                      {categoriesError && (
+                        <p className="text-sm text-destructive">
+                          {categoriesError}
+                        </p>
+                      )}
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </div>
-            ))}
+            </ProductFormSection>
+
+            {/* 3. Warehouses */}
+            <ProductFormSection
+              step="03"
+              icon={<Warehouse className="h-5 w-5" />}
+              title="Dépôts associés"
+              description="Recherchez et sélectionnez les dépôts où ce produit sera disponible."
+            >
+              <FormField
+                control={form.control}
+                name="warehouseIds"
+                render={({ field }) => (
+                  <FormItem>
+                    <div className="flex items-center justify-between gap-3">
+                      <FormLabel className="flex items-center gap-2">
+                        <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
+                        Dépôts
+                      </FormLabel>
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-2.5 py-0.5 text-xs font-medium text-primary">
+                        <Layers className="h-3 w-3" />
+                        {(field.value ?? []).length} sélectionné
+                        {(field.value ?? []).length > 1 ? "s" : ""}
+                      </span>
+                    </div>
+                    <FormControl>
+                      <WarehouseMultiSelect
+                        options={warehouseOptions}
+                        value={field.value ?? []}
+                        onChange={field.onChange}
+                        loading={loadingWarehouses}
+                        error={warehousesError}
+                        disabled={isDisabled || loadingWarehouses}
+                      />
+                    </FormControl>
+                    <div className="flex items-start gap-2 rounded-lg border border-border/70 bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground">
+                      <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                      <p>
+                        Retirer un dépôt supprime son association au produit.
+                        Le stock global actuel ({formatNumber(article.currentStock)}
+                        {unitSuffix}) reste inchangé.
+                      </p>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </ProductFormSection>
+
+            {/* Actions */}
+            <ProductFormActions
+              note={
+                canUpdate
+                  ? "Tous les champs sont obligatoires."
+                  : "Vous n'avez pas la permission de modifier ce produit."
+              }
+            >
+              {canUpdate && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={revertToArticle}
+                    disabled={isDisabled}
+                    className="h-11 px-6"
+                  >
+                    Annuler
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={isDisabled}
+                    className="h-11 gap-2 px-6 shadow-sm"
+                  >
+                    {isLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <UserRoundPen className="h-4 w-4" />
+                    )}
+                    Enregistrer les modifications
+                  </Button>
+                </>
+              )}
+            </ProductFormActions>
           </div>
-        ) : (
-          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-10 text-center">
-            <Truck className="h-8 w-8 text-muted-foreground/50 mb-2" />
-            <p className="text-sm text-muted-foreground">
-              Aucun fournisseur associé à ce produit.
-            </p>
-          </div>
-        )}
-      </div>
-    </div>
+
+          {/* ── Summary sidebar ─────────────────────────── */}
+          <aside className="lg:sticky lg:top-6">
+            <ProductSummaryCard>
+              <ProductSummaryRow
+                icon={<Package className="h-3.5 w-3.5" />}
+                label="Nom"
+                value={watchedName?.trim()}
+                placeholder="Non renseigné"
+              />
+              <ProductSummaryRow
+                icon={<ClipboardList className="h-3.5 w-3.5" />}
+                label="Stock minimum"
+                value={watchedStock ? String(watchedStock) : ""}
+                placeholder="Non renseigné"
+              />
+              <ProductSummaryRow
+                icon={<Percent className="h-3.5 w-3.5" />}
+                label="TVA"
+                value={selectedTvaLabel}
+                placeholder="Non renseignée"
+              />
+              <ProductSummaryRow
+                icon={<Ruler className="h-3.5 w-3.5" />}
+                label="Unité"
+                value={selectedUnitLabel}
+                placeholder="Non renseignée"
+              />
+              <ProductSummaryRow
+                icon={<Tag className="h-3.5 w-3.5" />}
+                label="Catégorie"
+                value={selectedCategoryLabel}
+                placeholder="Non renseignée"
+              />
+              <ProductSummaryRow
+                icon={<Building2 className="h-3.5 w-3.5" />}
+                label="Dépôts"
+                value={selectedWarehouseLabel}
+                placeholder="Aucun dépôt"
+              />
+              <ProductSummaryRow
+                icon={<Coins className="h-3.5 w-3.5" />}
+                label="Stock actuel"
+                value={`${formatNumber(article.currentStock)}${unitSuffix}`}
+                placeholder="—"
+              />
+              <ProductSummaryRow
+                icon={<Coins className="h-3.5 w-3.5" />}
+                label="Prix moyen"
+                value={formatPrice(Number(article.averagePrice ?? 0))}
+                placeholder="—"
+              />
+            </ProductSummaryCard>
+
+            <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3.5 text-sm text-primary">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              <p className="text-xs leading-relaxed text-foreground/80">
+                Le stock actuel et le prix moyen sont mis à jour automatiquement
+                par les entrées et les sorties.
+              </p>
+            </div>
+          </aside>
+        </div>
+      </form>
+    </Form>
   );
 }
 
@@ -1572,10 +1932,11 @@ export function ProductDetails() {
   const { id } = useParams<{ id: string }>();
   const productId = Number(id);
   const navigate = useNavigate();
+  const location = useLocation();
 
   const permissions = useAuthStore((state) => state.permissions);
-  const canUpdateProduct = permissions?.some(
-    (p) => p.name === PermissionName.UPDATE_PRODUCT,
+  const canUpdateProduct = Boolean(
+    permissions?.some((p) => p.name === PermissionName.UPDATE_PRODUCT),
   );
 
   // ── Product data ─────────────────────────────────────
@@ -1584,10 +1945,13 @@ export function ProductDetails() {
   const [error, setError] = useState<string | null>(null);
 
   // ── Page tab ─────────────────────────────────────────
-  const [pageTab, setPageTab] = useState<PageTab>("analytics");
-
-  // ── Edit mode ────────────────────────────────────────
-  const [isEditMode, setIsEditMode] = useState(false);
+  // Allows deep-linking straight to the edit form (e.g. from the product list)
+  // via `/product/:id?tab=modify`.
+  const [pageTab, setPageTab] = useState<PageTab>(() =>
+    new URLSearchParams(location.search).get("tab") === "modify"
+      ? "modify"
+      : "informations",
+  );
 
   // ── Fetch product ────────────────────────────────────
   const fetchProduct = useCallback(async () => {
@@ -1617,27 +1981,18 @@ export function ProductDetails() {
 
   // ── Update form hook ─────────────────────────────────
   const hook = useProductDetails(article, () => {
-    // On success: refetch product and exit edit mode
     fetchProduct();
-    setIsEditMode(false);
   });
-
-  const { isLoading: updateLoading } = hook;
 
   useEffect(() => {
     fetchProduct();
   }, [fetchProduct]);
 
-  const handleEditToggle = (checked: boolean) => {
-    setIsEditMode(checked);
-    hook.setError?.(null);
-  };
-
   // ── Loading state ────────────────────────────────────
   if (loading) {
     return (
       <DashboardLayout>
-        <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="flex min-h-[60vh] items-center justify-center">
           <div className="flex flex-col items-center gap-3">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
@@ -1653,13 +2008,13 @@ export function ProductDetails() {
   if (error || !article) {
     return (
       <DashboardLayout>
-        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+        <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
           <Package className="h-12 w-12 text-muted-foreground/40" />
           <div className="text-center">
-            <h2 className="text-xl font-semibold text-foreground mb-1">
+            <h2 className="mb-1 text-xl font-semibold text-foreground">
               Produit introuvable
             </h2>
-            <p className="text-sm text-muted-foreground mb-4">
+            <p className="mb-4 text-sm text-muted-foreground">
               {error ?? "Ce produit n'existe pas ou a été supprimé."}
             </p>
             <Button
@@ -1676,6 +2031,9 @@ export function ProductDetails() {
     );
   }
 
+  const status = getStockStatus(article);
+  const unitSuffix = article.unitName ? ` ${article.unitName}` : "";
+
   return (
     <DashboardLayout>
       {/* ── Back button ─────────────────────────────────── */}
@@ -1683,7 +2041,7 @@ export function ProductDetails() {
         <Button
           variant="ghost"
           onClick={() => navigate("/products")}
-          className="gap-2 text-muted-foreground hover:text-foreground -ml-3"
+          className="-ml-3 gap-2 text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Retour aux produits
@@ -1692,58 +2050,78 @@ export function ProductDetails() {
 
       {/* ── Header ──────────────────────────────────────── */}
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
+        <div className="flex min-w-0 items-center gap-4">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/20">
             <Package className="h-7 w-7" />
           </div>
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          <div className="min-w-0">
+            <p className="mb-0.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Produits / Fiche produit
+            </p>
+            <h1 className="truncate text-3xl font-bold tracking-tight text-foreground">
               {article.name}
             </h1>
-            <p className="text-muted-foreground mt-1">
+            <p className="mt-1 text-muted-foreground">
               Détails et historique du produit{" "}
-              <span className="font-medium">#{article.id}</span>
+              <span className="font-medium text-foreground">
+                #{article.id}
+              </span>
             </p>
           </div>
         </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
+            <Package className="h-3.5 w-3.5 text-primary" />
+            Stock : {formatNumber(article.currentStock)}
+            {unitSuffix}
+          </span>
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium",
+              status.className,
+            )}
+          >
+            <span className={cn("h-1.5 w-1.5 rounded-full", status.dot)} />
+            {status.label}
+          </span>
+        </div>
       </div>
 
-      {/* ── Page Tabs: Analytics / Product Details ─────── */}
+      {/* ── Page Tabs: Informations / Modifier ──────────── */}
       <Tabs
         value={pageTab}
         onValueChange={(v) => setPageTab(v as PageTab)}
         className="w-full"
       >
-        <TabsList className="grid w-full max-w-md grid-cols-2">
-          <TabsTrigger value="analytics" className="gap-2">
-            <BarChart3 className="h-4 w-4" />
-            Analytics
-          </TabsTrigger>
-          <TabsTrigger value="details" className="gap-2">
+        <TabsList className="grid h-auto w-full max-w-md grid-cols-2 gap-1 rounded-xl bg-muted/70 p-1">
+          <TabsTrigger
+            value="informations"
+            className="gap-2 rounded-lg py-2 data-[state=active]:bg-background data-[state=active]:shadow-sm"
+          >
             <IdCard className="h-4 w-4" />
-            Détails du produit
+            Informations
+          </TabsTrigger>
+          <TabsTrigger
+            value="modify"
+            className="gap-2 rounded-lg py-2 data-[state=active]:bg-background data-[state=active]:shadow-sm"
+          >
+            <UserRoundPen className="h-4 w-4" />
+            Modifier
           </TabsTrigger>
         </TabsList>
 
-        {/* ── Analytics tab ─────────────────────────────── */}
-        <TabsContent value="analytics" className="mt-6">
-          <AnalyticsTab productId={productId} />
+        {/* ── Informations tab ──────────────────────────── */}
+        <TabsContent value="informations" className="mt-6">
+          <ProductInformationsTab productId={productId} article={article} />
         </TabsContent>
 
-        {/* ── Product Details tab ───────────────────────── */}
-        <TabsContent value="details" className="mt-6 space-y-6">
-          {canUpdateProduct && (
-            <EditModeToggle
-              isEditMode={isEditMode}
-              isLoading={updateLoading}
-              onToggle={handleEditToggle}
-            />
-          )}
-
-          <ProductDetailsTab
+        {/* ── Modify tab ────────────────────────────────── */}
+        <TabsContent value="modify" className="mt-6">
+          <ProductModifyTab
             article={article}
-            isEditMode={isEditMode}
-            isLoading={updateLoading}
+            canUpdate={canUpdateProduct}
+            isLoading={hook.isLoading}
             error={hook.error}
             hook={hook}
           />

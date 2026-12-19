@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState, useEffect } from "react";
 import { getAllUnits } from "@/services/unit.service";
 import { getAllWarehouses } from "@/services/warehouse.service";
+import { getAllTva } from "@/services/tva.service";
 import { productClient } from "@/services/product.service";
 import {
   productToArticleModel,
@@ -18,9 +19,10 @@ import axios from "axios";
 const createProductSchema = z.object({
   name: z.string().min(1, "Le nom est requis"),
   currentStock: z.string().min(1, "Le stock minimum est requis"),
-  warehouseId: z.string().min(1, "Le dépôt est requis"),
+  warehouseIds: z.array(z.string()).min(1, "Au moins un dépôt est requis"),
   unitId: z.string().min(1, "L'unité est requise"),
   categoryId: z.string().min(1, "La catégorie est requise"),
+  tvaId: z.string().min(1, "La TVA est requise"),
 });
 
 type CreateProductFormData = z.infer<typeof createProductSchema>;
@@ -39,6 +41,11 @@ interface UseCreateProductReturn {
   warehouseOptions: IconSelectOption[];
   loadingWarehouses: boolean;
   warehousesError: string | null;
+
+  // TVA
+  tvaOptions: IconSelectOption[];
+  loadingTvas: boolean;
+  tvasError: string | null;
 
   // Category
   categoryOptions: IconSelectOption[];
@@ -73,6 +80,11 @@ export function useCreateProduct(
   const [loadingWarehouses, setLoadingWarehouses] = useState(false);
   const [warehousesError, setWarehousesError] = useState<string | null>(null);
 
+  // ── TVA state ───────────────────────────────────────────
+  const [tvaOptions, setTvaOptions] = useState<IconSelectOption[]>([]);
+  const [loadingTvas, setLoadingTvas] = useState(false);
+  const [tvasError, setTvasError] = useState<string | null>(null);
+
   // ── Category state (fetched from the API on open / search, never cached) ──
   const {
     options: categoryOptions,
@@ -91,9 +103,10 @@ export function useCreateProduct(
     defaultValues: {
       name: "",
       currentStock: "",
-      warehouseId: "",
+      warehouseIds: [],
       unitId: "",
       categoryId: "",
+      tvaId: "",
     },
   });
 
@@ -106,6 +119,12 @@ export function useCreateProduct(
   // ── Load warehouses on mount (always fresh from the API)
   useEffect(() => {
     loadWarehousesFromApi();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ── Load TVA rates on mount (always fresh from the API)
+  useEffect(() => {
+    loadTvasFromApi();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -145,7 +164,13 @@ export function useCreateProduct(
     try {
       const response = await getAllWarehouses();
       const items = response.data;
-      setWarehouseOptions(items.map((w) => ({ value: w.id, label: w.name })));
+      setWarehouseOptions(
+        items.map((w) => ({
+          value: w.id,
+          label: w.name,
+          description: w.address ?? "",
+        })),
+      );
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
         if (err.response) {
@@ -167,6 +192,38 @@ export function useCreateProduct(
     }
   };
 
+  const loadTvasFromApi = async () => {
+    setLoadingTvas(true);
+    setTvasError(null);
+
+    try {
+      const response = await getAllTva();
+      const items = response.data;
+      setTvaOptions(
+        items.map((tva) => ({
+          value: tva.id,
+          label: `${Number(tva.amount).toLocaleString("fr-FR")} %`,
+        })),
+      );
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err)) {
+        if (err.response) {
+          const apiMessage = (err.response.data as { message?: string })
+            ?.message;
+          setTvasError(apiMessage || "Erreur lors du chargement des TVA");
+        } else {
+          setTvasError(
+            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
+          );
+        }
+      } else {
+        setTvasError("Erreur lors du chargement des TVA");
+      }
+    } finally {
+      setLoadingTvas(false);
+    }
+  };
+
   const onSubmit = async (data: CreateProductFormData) => {
     setIsLoading(true);
     setError(null);
@@ -176,8 +233,9 @@ export function useCreateProduct(
         name: data.name,
         minimumStock: Number(data.currentStock),
         unitId: Number(data.unitId),
-        warehouseId: Number(data.warehouseId),
+        warehouseIds: data.warehouseIds.map(Number),
         categoryId: Number(data.categoryId),
+        tvaId: Number(data.tvaId),
       };
 
       const response = await productClient.create(payload);
@@ -232,6 +290,11 @@ export function useCreateProduct(
     warehouseOptions,
     loadingWarehouses,
     warehousesError,
+
+    // TVA
+    tvaOptions,
+    loadingTvas,
+    tvasError,
 
     // Category
     categoryOptions,

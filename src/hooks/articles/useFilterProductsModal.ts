@@ -188,6 +188,27 @@ export function useFilterProductsModal(
       useProductStore.getState().setWarehouseFilter(warehouseInput);
       useProductStore.getState().setCategoryFilter(categoryInput);
 
+      // Keep human-readable labels so the list can show readable filter chips
+      const resolveOptionLabel = (
+        options: IconSelectOption[],
+        value: string,
+      ) =>
+        value
+          ? (options.find((option) => String(option.value) === String(value))
+              ?.label ?? "")
+          : "";
+      useProductStore.getState().setFilterLabels({
+        unitFilterLabel: resolveOptionLabel(unitOptions, unitInput),
+        warehouseFilterLabel: resolveOptionLabel(
+          warehouseOptions,
+          warehouseInput,
+        ),
+        categoryFilterLabel: resolveOptionLabel(
+          categoryOptions,
+          categoryInput,
+        ),
+      });
+
       // Apply filters (combines searchQuery + all advanced filters)
       await useProductStore.getState().applyFilters();
       toast("Filtres appliqués avec succès");
@@ -216,6 +237,9 @@ export function useFilterProductsModal(
     unitInput,
     warehouseInput,
     categoryInput,
+    unitOptions,
+    warehouseOptions,
+    categoryOptions,
     onClose,
   ]);
 

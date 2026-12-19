@@ -19,6 +19,8 @@ import { LucideIcon } from "lucide-react";
 export interface IconSelectOption {
   value: string | number;
   label: string;
+  /** Optional secondary text (e.g. a warehouse address). */
+  description?: string;
   icon?: LucideIcon;
   iconColor?: string;
 }

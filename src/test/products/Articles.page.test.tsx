@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -30,10 +30,6 @@ vi.mock("@/components/layout/DashboardLayout", () => ({
   ),
 }));
 
-vi.mock("@/components/modals/articles/CreateProductModal", () => ({
-  CreateProductModal: ({ open }: { open: boolean }) =>
-    open ? <div>Créer un produit modal</div> : null,
-}));
 vi.mock("@/components/modals/articles/FilterProductsModal", () => ({
   FilterProductsModal: ({ open }: { open: boolean }) =>
     open ? <div>Filtres avancés modal</div> : null,
@@ -51,8 +47,16 @@ const product = {
   minimumStock: 10,
   averagePrice: 12.5,
   unit: { id: 1, name: "Kg" },
-  warehouse: { id: 2, name: "Dépôt A" },
+  warehouseStocks: [
+    {
+      productId: 1,
+      warehouseId: 2,
+      stock: 4,
+      warehouse: { id: 2, name: "Dépôt A" },
+    },
+  ],
   category: { id: 3, name: "Matériaux" },
+  tva: { id: 5, amount: 19 },
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
   suppliers: [],
@@ -64,7 +68,14 @@ const secondProduct = {
   name: "Sable",
   stock: 50,
   unit: { id: 1, name: "Kg" },
-  warehouse: { id: 2, name: "Dépôt A" },
+  warehouseStocks: [
+    {
+      productId: 2,
+      warehouseId: 2,
+      stock: 50,
+      warehouse: { id: 2, name: "Dépôt A" },
+    },
+  ],
   category: { id: 3, name: "Matériaux" },
 };
 
@@ -108,8 +119,14 @@ const toAxiosError = (message: string) => ({
 
 const renderPage = () =>
   render(
-    <MemoryRouter>
-      <Products />
+    <MemoryRouter initialEntries={["/products"]}>
+      <Routes>
+        <Route path="/products" element={<Products />} />
+        <Route
+          path="/products/create"
+          element={<div>Page de création produit</div>}
+        />
+      </Routes>
     </MemoryRouter>,
   );
 
@@ -151,6 +168,13 @@ describe("Products page", () => {
     expect(screen.getByText("Dépôt A")).toBeInTheDocument();
     expect(screen.getByText("Kg")).toBeInTheDocument();
     expect(screen.getByText("Matériaux")).toBeInTheDocument();
+    // Stock cell reflects the product's own minimum stock threshold and unit
+    expect(screen.getByText("4 Kg")).toBeInTheDocument();
+    expect(screen.getByText("min 10")).toBeInTheDocument();
+    expect(screen.getByTitle("Stock faible")).toBeInTheDocument();
+    // Price and TVA columns
+    expect(screen.getByText("12,50 DT")).toBeInTheDocument();
+    expect(screen.getByText("19 %")).toBeInTheDocument();
     expect(screen.getByText("Produits totaux").parentElement).toHaveTextContent(
       "12",
     );
@@ -162,6 +186,25 @@ describe("Products page", () => {
     );
   });
 
+  it("renders without crashing when filter state is partially defined", async () => {
+    useProductStore.setState({
+      currentStockFilter: undefined as unknown as string,
+      minimumStockFilter: undefined as unknown as string,
+      averagePriceFilter: undefined as unknown as string,
+      unitFilter: undefined as unknown as string,
+      warehouseFilter: undefined as unknown as string,
+      categoryFilter: undefined as unknown as string,
+      searchQuery: undefined as unknown as string,
+    });
+
+    renderPage();
+
+    expect(await screen.findByText("Ciment")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Liste filtrée/),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows the empty state when there are no products", async () => {
     mocks.getFiltered.mockResolvedValue(listResponse([]));
 
@@ -169,6 +212,30 @@ describe("Products page", () => {
 
     expect(
       await screen.findByText("Aucun produit trouvé"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Votre catalogue est vide. Ajoutez un produit pour commencer à gérer votre stock.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a reset action in the empty state when filters are active", async () => {
+    useProductStore.setState({ currentStockFilter: "5" });
+    mocks.getFiltered.mockResolvedValue(listResponse([]));
+
+    renderPage();
+
+    expect(
+      await screen.findByText("Aucun produit trouvé"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Aucun produit ne correspond à votre recherche ou à vos filtres actuels.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Réinitialiser les filtres/ }),
     ).toBeInTheDocument();
   });
 
@@ -185,7 +252,7 @@ describe("Products page", () => {
     expect(screen.getByText("Erreur")).toBeInTheDocument();
   });
 
-  it("opens the create modal from the add button", async () => {
+  it("navigates to the dedicated creation page from the add button", async () => {
     renderPage();
     await screen.findByText("Ciment");
 
@@ -194,7 +261,7 @@ describe("Products page", () => {
     );
 
     expect(
-      await screen.findByText("Créer un produit modal"),
+      await screen.findByText("Page de création produit"),
     ).toBeInTheDocument();
   });
 
@@ -214,7 +281,7 @@ describe("Products page", () => {
     await screen.findByText("Ciment");
 
     const search = screen.getByPlaceholderText(
-      "Rechercher produits par nom",
+      "Rechercher un produit par nom",
     );
     fireEvent.change(search, { target: { value: "ciment" } });
     fireEvent.keyDown(search, { key: "Enter" });
@@ -227,6 +294,69 @@ describe("Products page", () => {
       }),
     );
     expect(await screen.findByText(/Liste filtrée/)).toBeInTheDocument();
+
+    // The active search is shown as a removable filter chip
+    expect(screen.getByText("Nom :")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retirer le filtre Nom" }),
+    );
+    await waitFor(() =>
+      expect(mocks.getFiltered).toHaveBeenLastCalledWith({
+        page: 1,
+        pageSize: 20,
+        filters: undefined,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(/Liste filtrée/)).not.toBeInTheDocument(),
+    );
+  });
+
+  it("renders active advanced filters as removable chips with a counter", async () => {
+    useProductStore.setState({
+      currentStockFilter: "5",
+      unitFilter: "1",
+      unitFilterLabel: "Kg",
+    });
+
+    renderPage();
+    await screen.findByText("Ciment");
+
+    expect(
+      screen.getByRole("button", { name: /Filtres avancés/ }),
+    ).toHaveTextContent("2");
+    expect(screen.getByText("Stock actuel :")).toBeInTheDocument();
+    expect(screen.getByText("Unité :")).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retirer le filtre Unité" }),
+    );
+
+    await waitFor(() =>
+      expect(useProductStore.getState().unitFilter).toBe(""),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Retirer le filtre Unité" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getByRole("button", { name: /Filtres avancés/ }),
+    ).toHaveTextContent("1");
+  });
+
+  it("links each product to its details and modify tabs", async () => {
+    renderPage();
+    await screen.findByText("Ciment");
+
+    expect(screen.getByRole("link", { name: "Voir détails" })).toHaveAttribute(
+      "href",
+      "/product/1",
+    );
+    expect(screen.getByRole("link", { name: "Modifier" })).toHaveAttribute(
+      "href",
+      "/product/1?tab=modify",
+    );
   });
 
   it("loads the next page from the pagination controls", async () => {
@@ -314,6 +444,9 @@ describe("Products page", () => {
 
     expect(
       screen.queryByRole("button", { name: /Ajouter un produit/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Modifier" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Supprimer" }),

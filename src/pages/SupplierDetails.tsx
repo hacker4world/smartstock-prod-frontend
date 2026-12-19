@@ -542,7 +542,10 @@ export function SupplierDetails() {
                               DZD
                             </TableCell>
                             <TableCell>
-                              {product.warehouse?.name ?? "—"}
+                              {product.warehouseStocks
+                                ?.map((entry) => entry.warehouse?.name)
+                                .filter(Boolean)
+                                .join(", ") || "—"}
                             </TableCell>
                             <TableCell>
                               {product.category?.name ?? "—"}

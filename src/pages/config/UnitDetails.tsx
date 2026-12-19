@@ -379,7 +379,12 @@ export function UnitDetails() {
                           )}{" "}
                           DZD
                         </TableCell>
-                        <TableCell>{product.warehouse?.name ?? "—"}</TableCell>
+                        <TableCell>
+                          {product.warehouseStocks
+                            ?.map((entry) => entry.warehouse?.name)
+                            .filter(Boolean)
+                            .join(", ") || "—"}
+                        </TableCell>
                         <TableCell>{product.category?.name ?? "—"}</TableCell>
                       </TableRow>
                     ))}

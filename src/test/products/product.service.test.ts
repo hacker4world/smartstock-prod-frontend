@@ -18,8 +18,9 @@ const createPayload: CreateProductRequest = {
   name: "Ciment",
   minimumStock: 5,
   unitId: 1,
-  warehouseId: 2,
+  warehouseIds: [2, 4],
   categoryId: 3,
+  tvaId: 7,
 };
 
 describe("product service — API contract", () => {
