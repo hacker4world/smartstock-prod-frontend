@@ -15,10 +15,12 @@ import { Units } from "./pages/config/Unit";
 import { Tva } from "./pages/config/Tva";
 import { Login } from "./pages/Login";
 import { Signup } from "./pages/Signup";
+import { ForgotPassword } from "./pages/ForgotPassword";
 import { Families } from "./pages/classement/Families";
 import { Subfamilies } from "./pages/classement/Subfamilies";
 import { Categories } from "./pages/classement/Categories";
 import { Sites } from "./pages/Sites";
+import { CreateSitePage } from "./pages/sites/CreateSitePage";
 import { PendingImports } from "./pages/imports/PendingImports";
 import { ConfirmedImports } from "./pages/imports/ConfirmedImports";
 import { PendingExports } from "./pages/exports/PendingExports";
@@ -30,6 +32,7 @@ import { PendingReturns } from "./pages/returns/PendingReturns";
 import { ConfirmedReturns } from "./pages/returns/ConfirmedReturns";
 import { Calendar } from "./pages/Calendar";
 import { Permissions } from "./pages/Permissions";
+import { CreateRolePage } from "./pages/roles/CreateRolePage";
 import { ProductDetails } from "./pages/ProductDetails";
 import { ConstructionSiteHistory } from "./pages/history/ConstructionSiteHistory";
 import { AccountDetails } from "./pages/accounts/AccountDetails";
@@ -69,6 +72,7 @@ const App = () => (
             {/* ── Public routes (no guard) ── */}
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
 
             {/* ── Root: redirect to the first accessible page ── */}
             <Route
@@ -448,6 +452,16 @@ const App = () => (
               }
             />
             <Route
+              path="/sites/create"
+              element={
+                <AuthGuard
+                  permission={PermissionName.CREATE_CONSTRUCTION_SITE}
+                >
+                  <CreateSitePage />
+                </AuthGuard>
+              }
+            />
+            <Route
               path="/construction-site/:id"
               element={
                 <AuthGuard permission={PermissionName.VIEW_CONSTRUCTION_SITE}>
@@ -484,6 +498,14 @@ const App = () => (
               element={
                 <AuthGuard permission={PermissionName.ACCESS_ROLES_PAGE}>
                   <Permissions />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/permissions/create"
+              element={
+                <AuthGuard permission={PermissionName.CREATE_ROLE}>
+                  <CreateRolePage />
                 </AuthGuard>
               }
             />

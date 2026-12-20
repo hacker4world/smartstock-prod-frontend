@@ -1,23 +1,22 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Package, Eye, EyeOff, Loader2 } from "lucide-react";
+import {
+  AtSign,
+  Eye,
+  EyeOff,
+  Loader2,
+  LockKeyhole,
+  UserPlus,
+  UserRound,
+} from "lucide-react";
 import { toast } from "sonner";
 import { isAxiosError } from "axios";
 
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { StatusBanner } from "@/components/reusables/status-banner";
-import { CustomSelect } from "@/components/reusables/CustomSelect";
+import { AuthLayout, AuthTrustNote } from "@/components/auth/AuthLayout";
 import { createAccount } from "@/services/account.service";
 import { AccountRole } from "@/models/Account.model";
 import {
@@ -85,138 +84,172 @@ export const Signup = () => {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-background to-primary/5 p-4">
-      {/* Theme toggle positioned top-right */}
-      <div className="absolute right-6 top-6">
-        <ThemeToggle />
-      </div>
+    <AuthLayout mode="signup">
+      <div className="overflow-hidden rounded-3xl border border-border/70 bg-card/85 p-6 shadow-[0_24px_70px_-32px_hsl(220_50%_3%/0.45)] backdrop-blur-xl sm:p-8">
+        {/* Form header */}
+        <div className="mb-7">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
+            <UserPlus className="h-3 w-3" />
+            Nouveau compte
+          </span>
+          <h1 className="mt-4 text-3xl font-bold tracking-tight text-foreground">
+            Créer un compte
+          </h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+            Rejoignez SmartStock et centralisez la gestion de vos produits, de
+            vos dépôts et de vos mouvements.
+          </p>
+        </div>
 
-      {/* Decorative background elements */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -left-40 -top-40 h-80 w-80 rounded-full bg-primary/5 blur-3xl" />
-        <div className="absolute -bottom-40 -right-40 h-80 w-80 rounded-full bg-primary/10 blur-3xl" />
-      </div>
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {error && (
+            <StatusBanner
+              variant="danger"
+              title="Erreur d'inscription"
+              description={error}
+            />
+          )}
 
-      <Card className="w-full max-w-xl animate-fade-in border-border/50 shadow-card backdrop-blur-sm">
-        <CardHeader className="space-y-1 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-green shadow-glow">
-            <Package className="h-7 w-7 text-white" />
-          </div>
-          <CardTitle className="text-2xl font-bold">Inscription</CardTitle>
-          <CardDescription>Créez votre compte SmartStock</CardDescription>
-        </CardHeader>
-
-        <form onSubmit={handleSubmit}>
-          <CardContent className="space-y-4">
-            {error && (
-              <StatusBanner
-                variant="danger"
-                title="Erreur d'inscription"
-                description={error}
-              />
-            )}
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="firstname">Prénom</Label>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label
+                htmlFor="firstname"
+                className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+              >
+                Prénom
+              </Label>
+              <div className="relative">
+                <UserRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="firstname"
                   type="text"
                   placeholder="Jean"
                   required
                   disabled={isLoading}
-                  className="h-11"
+                  className="h-12 rounded-xl border-border/80 bg-background pl-10 shadow-sm transition-shadow focus-visible:ring-2"
                   value={firstname}
                   onChange={(e) => setFirstname(e.target.value)}
                 />
               </div>
+            </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="lastname">Nom</Label>
+            <div className="space-y-2">
+              <Label
+                htmlFor="lastname"
+                className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+              >
+                Nom
+              </Label>
+              <div className="relative">
+                <UserRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="lastname"
                   type="text"
                   placeholder="Dupont"
                   required
                   disabled={isLoading}
-                  className="h-11"
+                  className="h-12 rounded-xl border-border/80 bg-background pl-10 shadow-sm transition-shadow focus-visible:ring-2"
                   value={lastname}
                   onChange={(e) => setLastname(e.target.value)}
                 />
               </div>
             </div>
+          </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="username">Nom d'utilisateur</Label>
+          <div className="space-y-2">
+            <Label
+              htmlFor="username"
+              className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+            >
+              Nom d'utilisateur
+            </Label>
+            <div className="relative">
+              <AtSign className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="username"
                 type="text"
                 placeholder="Votre nom d'utilisateur"
                 required
                 disabled={isLoading}
-                className="h-11"
+                className="h-12 rounded-xl border-border/80 bg-background pl-10 shadow-sm transition-shadow focus-visible:ring-2"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
               />
             </div>
+          </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="password">Mot de passe</Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Votre mot de passe"
-                  required
-                  disabled={isLoading}
-                  className="h-11 pr-10"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  tabIndex={-1}
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-            </div>
-          </CardContent>
-
-          <CardFooter className="flex flex-col gap-4">
-            <Button
-              type="submit"
-              className="h-11 w-full text-base font-medium"
-              disabled={isLoading}
+          <div className="space-y-2">
+            <Label
+              htmlFor="password"
+              className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
             >
-              {isLoading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Création en cours...
-                </>
-              ) : (
-                "Créer un compte"
-              )}
-            </Button>
-
-            <p className="text-center text-sm text-muted-foreground">
-              Vous avez déjà un compte ?{" "}
-              <Link
-                to="/login"
-                className="font-medium text-primary hover:text-primary/80 underline-offset-4 hover:underline transition-colors"
+              Mot de passe
+            </Label>
+            <div className="relative">
+              <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Votre mot de passe"
+                required
+                disabled={isLoading}
+                className="h-12 rounded-xl border-border/80 bg-background pl-10 pr-11 shadow-sm transition-shadow focus-visible:ring-2"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={
+                  showPassword
+                    ? "Masquer le mot de passe"
+                    : "Afficher le mot de passe"
+                }
+                className="absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                tabIndex={-1}
               >
-                Se connecter
-              </Link>
-            </p>
-          </CardFooter>
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          <Button
+            type="submit"
+            className="h-12 w-full gap-2 rounded-xl text-sm font-semibold shadow-lg shadow-primary/20 transition-all hover:shadow-xl hover:shadow-primary/25"
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Création en cours...
+              </>
+            ) : (
+              <>
+                <UserPlus className="h-4 w-4" />
+                Créer un compte
+              </>
+            )}
+          </Button>
+
+          <AuthTrustNote />
         </form>
-      </Card>
-    </div>
+
+        <div className="mt-7 border-t border-border/70 pt-5">
+          <p className="text-center text-sm text-muted-foreground">
+            Vous avez déjà un compte ?{" "}
+            <Link
+              to="/login"
+              className="font-semibold text-primary underline-offset-4 transition-colors hover:text-primary/80 hover:underline"
+            >
+              Se connecter
+            </Link>
+          </p>
+        </div>
+      </div>
+    </AuthLayout>
   );
 };

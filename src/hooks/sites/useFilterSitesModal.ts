@@ -2,7 +2,12 @@ import { useState, useCallback } from "react";
 import { useConstructionSiteStore } from "@/store/constructionSiteStore";
 import { useRemoteManagerOptions } from "@/hooks/sites/useRemoteManagerOptions";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
-import type { ConstructionSiteStatus } from "@/models/ConstructionSite.model";
+import type {
+  ConstructionSiteStatus,
+  SiteAdvancedFilterKey,
+  SiteFilterLabels,
+} from "@/models/ConstructionSite.model";
+import { SITE_STATUS_LABELS } from "@/lib/site-status";
 import axios from "axios";
 import { toast } from "sonner";
 
@@ -84,10 +89,48 @@ export function useFilterSitesModal(
 
     try {
       const store = useConstructionSiteStore.getState();
+      const previousManagerId = store.managerIdFilter;
+      const previousLabels = store.filterLabels;
+      const previousManagerLabel = previousLabels.managerId;
+
+      const resolveManagerLabel = (
+        key: SiteAdvancedFilterKey,
+        rawValue: number | undefined,
+        options: IconSelectOption[],
+      ): string | undefined => {
+        if (rawValue === undefined || rawValue === null) return undefined;
+        const value = String(rawValue);
+        if (
+          previousManagerId !== undefined &&
+          String(previousManagerId) === value &&
+          previousManagerLabel
+        ) {
+          return previousManagerLabel;
+        }
+        return (
+          options.find((option) => String(option.value) === value)?.label ??
+          `#${value}`
+        );
+      };
+
+      const labels: SiteFilterLabels = {};
+      const trimmedAddress = addressInput.trim();
+      if (trimmedAddress) labels.address = trimmedAddress;
+      if (managerIdInput !== undefined) {
+        labels.managerId = resolveManagerLabel(
+          "managerId",
+          managerIdInput,
+          managerOptions,
+        );
+      }
+      if (statusInput) {
+        labels.status = SITE_STATUS_LABELS[statusInput] ?? statusInput;
+      }
+
       store.setAddressFilter(addressInput);
       store.setManagerIdFilter(managerIdInput);
       store.setStatusFilter(statusInput);
-      await store.applyFilters();
+      await store.applyFilters(labels);
       toast("Filtres appliqués avec succès");
       onClose();
     } catch (err: unknown) {
@@ -107,7 +150,13 @@ export function useFilterSitesModal(
     } finally {
       setIsLoading(false);
     }
-  }, [addressInput, managerIdInput, statusInput, onClose]);
+  }, [
+    addressInput,
+    managerIdInput,
+    statusInput,
+    managerOptions,
+    onClose,
+  ]);
 
   const handleReset = useCallback(async () => {
     setIsLoading(true);

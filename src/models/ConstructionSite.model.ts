@@ -65,6 +65,12 @@ export interface ConstructionSiteFilters {
   status?: ConstructionSiteStatus;
 }
 
+/** Keys of the advanced (non-search) construction site filters. */
+export type SiteAdvancedFilterKey = "address" | "managerId" | "status";
+
+/** Human readable labels for the active advanced filter chips. */
+export type SiteFilterLabels = Partial<Record<SiteAdvancedFilterKey, string>>;
+
 export interface ListConstructionSiteRequest {
   page?: number;
   pageSize?: number;

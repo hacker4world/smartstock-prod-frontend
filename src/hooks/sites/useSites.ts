@@ -1,4 +1,5 @@
 import { SiteModel } from "@/models/Site.model";
+import type { SiteAdvancedFilterKey } from "@/models/ConstructionSite.model";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useConstructionSiteStore } from "@/store/constructionSiteStore";
@@ -27,7 +28,6 @@ function extractDeleteErrorMessage(err: unknown): string {
 export function useSites() {
   const [selectedSite, setSelectedSite] = useState<SiteModel>();
 
-  const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [filterModal, setFilterModal] = useState(false);
@@ -41,6 +41,10 @@ export function useSites() {
     pageSize,
     lastPage,
     searchQuery,
+    addressFilter,
+    managerIdFilter,
+    statusFilter,
+    filterLabels,
     isFiltered,
     isLoading,
     error,
@@ -51,6 +55,7 @@ export function useSites() {
     setSearchQuery,
     searchSites,
     clearSearch,
+    removeFilter,
     clearFilters,
     removeSite,
     clearError,
@@ -170,6 +175,20 @@ export function useSites() {
     void clearFilters().catch(() => {});
   };
 
+  const handleClearSearch = () => {
+    setSearchInput("");
+    void clearSearch().catch(() => {});
+  };
+
+  const handleRemoveFilter = (key: SiteAdvancedFilterKey) => {
+    void removeFilter(key).catch(() => {});
+  };
+
+  const advancedFilterCount =
+    (addressFilter.trim() ? 1 : 0) +
+    (managerIdFilter !== undefined ? 1 : 0) +
+    (statusFilter !== undefined ? 1 : 0);
+
   return {
     // Data
     sites,
@@ -188,7 +207,16 @@ export function useSites() {
     searchQuery,
     clearSearch,
     handleSearchSubmit,
+    handleClearSearch,
     handleResetFilters,
+
+    // Advanced filters
+    addressFilter,
+    managerIdFilter,
+    statusFilter,
+    filterLabels,
+    advancedFilterCount,
+    handleRemoveFilter,
 
     // Selected
     selectedSite,
@@ -197,8 +225,6 @@ export function useSites() {
     handleOpenDeleteModal,
 
     // Modals
-    showCreateModal,
-    setShowCreateModal,
     showDeleteModal,
     setShowDeleteModal,
     filterModal,

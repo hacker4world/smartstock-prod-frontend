@@ -2,17 +2,8 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { StatCard } from "@/components/dashboard/StatCard";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import {
   Pagination,
   PaginationContent,
@@ -25,7 +16,7 @@ import {
   AlertCircle,
   ArrowDown,
   ArrowLeft,
-  Filter,
+  HardHat,
   Layers,
   Truck,
   Loader2,
@@ -39,11 +30,14 @@ import {
   CalendarPlus,
   ListChecks,
   Plus,
+  Package,
   IdCard,
   List,
   CheckCircle2,
+  User,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SiteStatusBadge } from "@/lib/site-status";
 import {
   format,
   parseISO,
@@ -489,72 +483,122 @@ export function ConstructionSiteHistory() {
     }
   };
 
+  const tabTriggerClass =
+    "gap-2 rounded-lg py-2 text-xs font-medium data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm sm:text-sm";
+
   return (
     <DashboardLayout>
-      {/* Top bar */}
+      {/* ── Back button ─────────────────────────────────── */}
       <div className="mb-6 flex items-center justify-between">
         <Button
           variant="ghost"
           onClick={() => navigate("/sites")}
-          className="gap-2 text-muted-foreground hover:text-foreground -ml-3"
+          className="-ml-3 gap-2 text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Retour aux chantiers
         </Button>
       </div>
 
-      {/* Header */}
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
-            {site ? site.name : "Historique du chantier"}
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Mouvements du chantier{" "}
-            <span className="font-medium">#{siteId}</span>
-          </p>
+      {/* ── Header ──────────────────────────────────────── */}
+      <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex min-w-0 items-start gap-4">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/20">
+            <HardHat className="h-7 w-7" />
+          </div>
+          <div className="min-w-0">
+            <p className="mb-0.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Chantiers / Détails du chantier
+            </p>
+            <h1 className="truncate text-3xl font-bold tracking-tight text-foreground">
+              {site ? site.name : "Historique du chantier"}
+            </h1>
+            <p className="mt-1 text-muted-foreground">
+              Mouvements du chantier{" "}
+              <span className="font-medium text-foreground">#{siteId}</span>
+              {site?.managerName && site.managerName !== "—"
+                ? ` · Responsable : ${site.managerName}`
+                : ""}
+            </p>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {canUpdateSite && site && site.status !== "completed" && (
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-end">
+          <div className="flex flex-wrap items-center gap-2">
+            {site && <SiteStatusBadge status={site.status ?? "not_started"} />}
+            {site?.address?.trim() && (
+              <span className="inline-flex max-w-[260px] items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span className="truncate">{site.address}</span>
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {canUpdateSite && site && site.status !== "completed" && (
+              <Button
+                variant="default"
+                className="h-10 gap-2 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"
+                onClick={() => {
+                  setCompleteError(null);
+                  setCompleteModalOpen(true);
+                }}
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Marquer comme terminé
+              </Button>
+            )}
             <Button
-              variant="default"
-              className="gap-2 h-10 shadow-sm bg-emerald-600 hover:bg-emerald-700 text-white"
-              onClick={() => {
-                setCompleteError(null);
-                setCompleteModalOpen(true);
-              }}
+              variant="outline"
+              className="h-10 gap-2 border-border shadow-sm"
             >
-              <CheckCircle2 className="h-4 w-4" />
-              Marquer comme terminé
+              <ArrowDown className="h-4 w-4" />
+              Exporter historique
             </Button>
-          )}
-          <Button variant="outline" className="gap-2 h-10 shadow-sm">
-            <ArrowDown className="h-4 w-4" />
-            Exporter historique
-          </Button>
+          </div>
         </div>
       </div>
 
-      {/* Stat Cards */}
-      <div className="grid gap-4 md:grid-cols-3 mb-8">
-        <StatCard
-          title="Sorties"
-          value={String(exportsTotal)}
-          icon={Truck}
-          delay={0}
-        />
-        <StatCard
-          title="Demandes"
-          value={String(requestsTotal)}
-          icon={Layers}
-          delay={0}
-        />
-        <StatCard
-          title="Retours"
-          value={String(returnsTotal)}
-          icon={AlertCircle}
-          delay={0}
-        />
+      {/* ── Stat Cards ──────────────────────────────────── */}
+      <div className="mb-6 rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="rounded-xl border border-border/70 bg-background p-4 shadow-sm">
+            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <Truck className="h-3.5 w-3.5" />
+              Sorties
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
+              {exportsTotal}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Sorties enregistrées pour ce chantier
+            </p>
+          </div>
+          <div className="rounded-xl border border-border/70 bg-background p-4 shadow-sm">
+            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <Layers className="h-3.5 w-3.5" />
+              Demandes
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
+              {requestsTotal}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Demandes adressées à ce chantier
+            </p>
+          </div>
+          <div className="rounded-xl border border-border/70 bg-background p-4 shadow-sm">
+            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <AlertCircle className="h-3.5 w-3.5" />
+              Retours
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
+              {returnsTotal}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Retours enregistrés pour ce chantier
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* Outer Tabs: history / informations */}
@@ -563,16 +607,16 @@ export function ConstructionSiteHistory() {
         onValueChange={handleOuterTabChange}
         className="w-full"
       >
-        <TabsList className="grid w-full grid-cols-2 mb-6">
-          <TabsTrigger value="historique" className="gap-2">
+        <TabsList className="grid h-auto w-full max-w-lg grid-cols-2 gap-1 rounded-xl bg-muted/70 p-1">
+          <TabsTrigger value="historique" className={tabTriggerClass}>
             <List className="h-4 w-4" /> Historique
           </TabsTrigger>
-          <TabsTrigger value="informations" className="gap-2">
+          <TabsTrigger value="informations" className={tabTriggerClass}>
             <IdCard className="h-4 w-4" /> Informations du chantier
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="historique" className="space-y-4 focus-visible:outline-none">
+        <TabsContent value="historique" className="mt-6 space-y-4 focus-visible:outline-none">
       {/* Tabs */}
       <Tabs
         value={activeTab}
@@ -581,82 +625,143 @@ export function ConstructionSiteHistory() {
       >
         <TabsList
           className={cn(
-            "grid w-full",
+            "grid h-auto w-full gap-1 rounded-xl bg-muted/70 p-1",
             canViewTask ? "grid-cols-5" : "grid-cols-4",
           )}
         >
-          <TabsTrigger value="sorties" className="gap-2">
+          <TabsTrigger value="sorties" className={tabTriggerClass}>
             <Truck className="h-4 w-4" /> Sorties
           </TabsTrigger>
-          <TabsTrigger value="demandes" className="gap-2">
+          <TabsTrigger value="demandes" className={tabTriggerClass}>
             <Layers className="h-4 w-4" /> Demandes
           </TabsTrigger>
-          <TabsTrigger value="retours" className="gap-2">
+          <TabsTrigger value="retours" className={tabTriggerClass}>
             <AlertCircle className="h-4 w-4" /> Retours
           </TabsTrigger>
           {canViewTask && (
-            <TabsTrigger value="tasks" className="gap-2">
+            <TabsTrigger value="tasks" className={tabTriggerClass}>
               <ListChecks className="h-4 w-4" /> Tâches
             </TabsTrigger>
           )}
-          <TabsTrigger value="calendar" className="gap-2">
+          <TabsTrigger value="calendar" className={tabTriggerClass}>
             <CalendarIcon className="h-4 w-4" /> Calendrier
           </TabsTrigger>
         </TabsList>
 
         {/* Sorties Tab */}
-        <TabsContent value="sorties" className="mt-6 space-y-4">
+        <TabsContent value="sorties" className="mt-6">
           {exportsLoading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card py-14 shadow-sm">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">
+                Chargement des sorties...
+              </p>
             </div>
           ) : exports.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <Truck className="mx-auto h-8 w-8 mb-2 opacity-50" />
-              <p>Aucune sortie trouvée pour ce chantier.</p>
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card py-14 text-center shadow-sm">
+              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <Truck className="h-6 w-6" />
+              </div>
+              <p className="text-sm font-medium text-foreground">
+                Aucune sortie trouvée pour ce chantier
+              </p>
+              <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+                Les sorties enregistrées pour ce chantier apparaîtront ici.
+              </p>
             </div>
           ) : (
-            <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>N° Sortie</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Magasinier</TableHead>
-                    <TableHead>Produits</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {exports.map((exp) => {
-                    const typeLabel =
-                      exp.exportType === "to-construction-site"
-                        ? "Chantier"
-                        : exp.exportType === "to-warehouse"
-                          ? "Dépôt"
-                          : "Externe";
-                    return (
-                      <TableRow key={exp.id}>
-                        <TableCell className="font-medium">#{exp.id}</TableCell>
-                        <TableCell className="whitespace-nowrap">
-                          {format(parseISO(exp.date), "dd MMM yyyy", {
-                            locale: fr,
-                          })}
-                        </TableCell>
-                        <TableCell>{typeLabel}</TableCell>
-                        <TableCell>
-                          {exp.account
-                            ? `${exp.account.firstname} ${exp.account.lastname}`
-                            : "—"}
-                        </TableCell>
-                        <TableCell>
-                          {exp.exportItems?.length ?? 0} article(s)
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+            <div className="space-y-4">
+              <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full caption-bottom text-sm">
+                    <thead className="[&_tr]:border-b">
+                      <tr className="border-b border-border/50 bg-muted/30">
+                        <th className="h-12 px-6 text-left align-middle font-medium text-muted-foreground">
+                          <div className="flex items-center gap-2">
+                            <Truck className="h-4 w-4 text-primary" />
+                            <span className="text-xs uppercase tracking-wider">
+                              N° Sortie
+                            </span>
+                          </div>
+                        </th>
+                        <th className="h-12 px-6 text-left align-middle font-medium text-muted-foreground">
+                          <div className="flex items-center gap-2">
+                            <CalendarIcon className="h-4 w-4 text-primary/70" />
+                            <span className="text-xs uppercase tracking-wider">
+                              Date
+                            </span>
+                          </div>
+                        </th>
+                        <th className="h-12 px-6 text-left align-middle font-medium text-muted-foreground">
+                          <div className="flex items-center gap-2">
+                            <Layers className="h-4 w-4 text-primary/70" />
+                            <span className="text-xs uppercase tracking-wider">
+                              Type
+                            </span>
+                          </div>
+                        </th>
+                        <th className="h-12 px-6 text-left align-middle font-medium text-muted-foreground">
+                          <div className="flex items-center gap-2">
+                            <User className="h-4 w-4 text-primary/70" />
+                            <span className="text-xs uppercase tracking-wider">
+                              Magasinier
+                            </span>
+                          </div>
+                        </th>
+                        <th className="h-12 px-6 text-left align-middle font-medium text-muted-foreground">
+                          <div className="flex items-center gap-2">
+                            <Package className="h-4 w-4 text-primary/70" />
+                            <span className="text-xs uppercase tracking-wider">
+                              Produits
+                            </span>
+                          </div>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="[&_tr:last-child]:border-0">
+                      {exports.map((exp) => {
+                        const typeLabel =
+                          exp.exportType === "to-construction-site"
+                            ? "Chantier"
+                            : exp.exportType === "to-warehouse"
+                              ? "Dépôt"
+                              : "Externe";
+                        return (
+                          <tr
+                            key={exp.id}
+                            className="border-b border-border/50 transition-colors hover:bg-muted/50"
+                          >
+                            <td className="px-6 py-4 align-middle font-medium text-foreground">
+                              #{exp.id}
+                            </td>
+                            <td className="whitespace-nowrap px-6 py-4 align-middle text-foreground/80">
+                              {format(parseISO(exp.date), "dd MMM yyyy", {
+                                locale: fr,
+                              })}
+                            </td>
+                            <td className="px-6 py-4 align-middle">
+                              <span className="inline-flex items-center rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-xs font-medium text-foreground/80">
+                                {typeLabel}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 align-middle text-foreground/80">
+                              {exp.account
+                                ? `${exp.account.firstname} ${exp.account.lastname}`
+                                : "—"}
+                            </td>
+                            <td className="px-6 py-4 align-middle">
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-xs font-medium text-foreground/80">
+                                <Package className="h-3 w-3 text-muted-foreground" />
+                                {exp.exportItems?.length ?? 0} article(s)
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
 
               <Pagination>
                 <PaginationContent>
@@ -694,53 +799,103 @@ export function ConstructionSiteHistory() {
                   </PaginationItem>
                 </PaginationContent>
               </Pagination>
-            </>
+            </div>
           )}
         </TabsContent>
 
         {/* Demandes Tab */}
-        <TabsContent value="demandes" className="mt-6 space-y-4">
+        <TabsContent value="demandes" className="mt-6">
           {requestsLoading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card py-14 shadow-sm">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">
+                Chargement des demandes...
+              </p>
             </div>
           ) : requests.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <Layers className="mx-auto h-8 w-8 mb-2 opacity-50" />
-              <p>Aucune demande trouvée pour ce chantier.</p>
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card py-14 text-center shadow-sm">
+              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <Layers className="h-6 w-6" />
+              </div>
+              <p className="text-sm font-medium text-foreground">
+                Aucune demande trouvée pour ce chantier
+              </p>
+              <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+                Les demandes adressées à ce chantier apparaîtront ici.
+              </p>
             </div>
           ) : (
-            <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>N° Demande</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Demandeur</TableHead>
-                    <TableHead>Produits</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {requests.map((req) => (
-                    <TableRow key={req.id}>
-                      <TableCell className="font-medium">#{req.id}</TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {format(parseISO(req.date), "dd MMM yyyy", {
-                          locale: fr,
-                        })}
-                      </TableCell>
-                      <TableCell>
-                        {req.account
-                          ? `${req.account.firstname} ${req.account.lastname}`
-                          : "—"}
-                      </TableCell>
-                      <TableCell>
-                        {req.requestItems?.length ?? 0} article(s)
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            <div className="space-y-4">
+              <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full caption-bottom text-sm">
+                    <thead className="[&_tr]:border-b">
+                      <tr className="border-b border-border/50 bg-muted/30">
+                        <th className="h-12 px-6 text-left align-middle font-medium text-muted-foreground">
+                          <div className="flex items-center gap-2">
+                            <Layers className="h-4 w-4 text-primary" />
+                            <span className="text-xs uppercase tracking-wider">
+                              N° Demande
+                            </span>
+                          </div>
+                        </th>
+                        <th className="h-12 px-6 text-left align-middle font-medium text-muted-foreground">
+                          <div className="flex items-center gap-2">
+                            <CalendarIcon className="h-4 w-4 text-primary/70" />
+                            <span className="text-xs uppercase tracking-wider">
+                              Date
+                            </span>
+                          </div>
+                        </th>
+                        <th className="h-12 px-6 text-left align-middle font-medium text-muted-foreground">
+                          <div className="flex items-center gap-2">
+                            <User className="h-4 w-4 text-primary/70" />
+                            <span className="text-xs uppercase tracking-wider">
+                              Demandeur
+                            </span>
+                          </div>
+                        </th>
+                        <th className="h-12 px-6 text-left align-middle font-medium text-muted-foreground">
+                          <div className="flex items-center gap-2">
+                            <Package className="h-4 w-4 text-primary/70" />
+                            <span className="text-xs uppercase tracking-wider">
+                              Produits
+                            </span>
+                          </div>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="[&_tr:last-child]:border-0">
+                      {requests.map((req) => (
+                        <tr
+                          key={req.id}
+                          className="border-b border-border/50 transition-colors hover:bg-muted/50"
+                        >
+                          <td className="px-6 py-4 align-middle font-medium text-foreground">
+                            #{req.id}
+                          </td>
+                          <td className="whitespace-nowrap px-6 py-4 align-middle text-foreground/80">
+                            {format(parseISO(req.date), "dd MMM yyyy", {
+                              locale: fr,
+                            })}
+                          </td>
+                          <td className="px-6 py-4 align-middle text-foreground/80">
+                            {req.account
+                              ? `${req.account.firstname} ${req.account.lastname}`
+                              : "—"}
+                          </td>
+                          <td className="px-6 py-4 align-middle">
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-xs font-medium text-foreground/80">
+                              <Package className="h-3 w-3 text-muted-foreground" />
+                              {req.requestItems?.length ?? 0} article(s)
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
 
               <Pagination>
                 <PaginationContent>
@@ -780,59 +935,116 @@ export function ConstructionSiteHistory() {
                   </PaginationItem>
                 </PaginationContent>
               </Pagination>
-            </>
+            </div>
           )}
         </TabsContent>
 
         {/* Retours Tab */}
-        <TabsContent value="retours" className="mt-6 space-y-4">
+        <TabsContent value="retours" className="mt-6">
           {returnsLoading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card py-14 shadow-sm">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">
+                Chargement des retours...
+              </p>
             </div>
           ) : returns.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <AlertCircle className="mx-auto h-8 w-8 mb-2 opacity-50" />
-              <p>Aucun retour trouvé pour ce chantier.</p>
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card py-14 text-center shadow-sm">
+              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <AlertCircle className="h-6 w-6" />
+              </div>
+              <p className="text-sm font-medium text-foreground">
+                Aucun retour trouvé pour ce chantier
+              </p>
+              <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+                Les retours enregistrés pour ce chantier apparaîtront ici.
+              </p>
             </div>
           ) : (
-            <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>N° Retour</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Demandeur</TableHead>
-                    <TableHead>Chauffeur</TableHead>
-                    <TableHead>Produits</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {returns.map((ret) => (
-                    <TableRow key={ret.id}>
-                      <TableCell className="font-medium">#{ret.id}</TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {format(parseISO(ret.date), "dd MMM yyyy", {
-                          locale: fr,
-                        })}
-                      </TableCell>
-                      <TableCell>
-                        {ret.account
-                          ? `${ret.account.firstname} ${ret.account.lastname}`
-                          : "—"}
-                      </TableCell>
-                      <TableCell>
-                        {ret.transporterName
-                          ? `${ret.transporterName} (${ret.transporterMatricule})`
-                          : "—"}
-                      </TableCell>
-                      <TableCell>
-                        {ret.returnItems?.length ?? 0} article(s)
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            <div className="space-y-4">
+              <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full caption-bottom text-sm">
+                    <thead className="[&_tr]:border-b">
+                      <tr className="border-b border-border/50 bg-muted/30">
+                        <th className="h-12 px-6 text-left align-middle font-medium text-muted-foreground">
+                          <div className="flex items-center gap-2">
+                            <AlertCircle className="h-4 w-4 text-primary" />
+                            <span className="text-xs uppercase tracking-wider">
+                              N° Retour
+                            </span>
+                          </div>
+                        </th>
+                        <th className="h-12 px-6 text-left align-middle font-medium text-muted-foreground">
+                          <div className="flex items-center gap-2">
+                            <CalendarIcon className="h-4 w-4 text-primary/70" />
+                            <span className="text-xs uppercase tracking-wider">
+                              Date
+                            </span>
+                          </div>
+                        </th>
+                        <th className="h-12 px-6 text-left align-middle font-medium text-muted-foreground">
+                          <div className="flex items-center gap-2">
+                            <User className="h-4 w-4 text-primary/70" />
+                            <span className="text-xs uppercase tracking-wider">
+                              Demandeur
+                            </span>
+                          </div>
+                        </th>
+                        <th className="h-12 px-6 text-left align-middle font-medium text-muted-foreground">
+                          <div className="flex items-center gap-2">
+                            <Truck className="h-4 w-4 text-primary/70" />
+                            <span className="text-xs uppercase tracking-wider">
+                              Chauffeur
+                            </span>
+                          </div>
+                        </th>
+                        <th className="h-12 px-6 text-left align-middle font-medium text-muted-foreground">
+                          <div className="flex items-center gap-2">
+                            <Package className="h-4 w-4 text-primary/70" />
+                            <span className="text-xs uppercase tracking-wider">
+                              Produits
+                            </span>
+                          </div>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="[&_tr:last-child]:border-0">
+                      {returns.map((ret) => (
+                        <tr
+                          key={ret.id}
+                          className="border-b border-border/50 transition-colors hover:bg-muted/50"
+                        >
+                          <td className="px-6 py-4 align-middle font-medium text-foreground">
+                            #{ret.id}
+                          </td>
+                          <td className="whitespace-nowrap px-6 py-4 align-middle text-foreground/80">
+                            {format(parseISO(ret.date), "dd MMM yyyy", {
+                              locale: fr,
+                            })}
+                          </td>
+                          <td className="px-6 py-4 align-middle text-foreground/80">
+                            {ret.account
+                              ? `${ret.account.firstname} ${ret.account.lastname}`
+                              : "—"}
+                          </td>
+                          <td className="px-6 py-4 align-middle text-foreground/80">
+                            {ret.transporterName
+                              ? `${ret.transporterName} (${ret.transporterMatricule})`
+                              : "—"}
+                          </td>
+                          <td className="px-6 py-4 align-middle">
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-xs font-medium text-foreground/80">
+                              <Package className="h-3 w-3 text-muted-foreground" />
+                              {ret.returnItems?.length ?? 0} article(s)
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
 
               <Pagination>
                 <PaginationContent>
@@ -870,7 +1082,7 @@ export function ConstructionSiteHistory() {
                   </PaginationItem>
                 </PaginationContent>
               </Pagination>
-            </>
+            </div>
           )}
         </TabsContent>
 
@@ -930,7 +1142,7 @@ export function ConstructionSiteHistory() {
           <div className="space-y-4">
             {/* Controls */}
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 bg-card p-1 rounded-lg border border-border shadow-sm">
+              <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-1 shadow-sm">
                 <Button
                   variant="ghost"
                   size="icon"
@@ -989,7 +1201,7 @@ export function ConstructionSiteHistory() {
 
             {/* Calendar Grid */}
             {!calendarLoading && !calendarError && (
-              <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden flex flex-col">
+              <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
                 <div className="grid grid-cols-7 border-b border-border bg-muted/30">
                   {weekDays.map((day) => (
                     <div
@@ -1061,7 +1273,7 @@ export function ConstructionSiteHistory() {
         {/* Informations Tab */}
         <TabsContent
           value="informations"
-          className="space-y-4 focus-visible:outline-none"
+          className="mt-6 focus-visible:outline-none"
         >
           <SiteInformationsTab site={site} onSuccess={fetchSite} />
         </TabsContent>

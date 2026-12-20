@@ -90,8 +90,12 @@ function getExportTotalAmount(exp: ExportEntity): number {
 
 function getExportDestination(exp: ExportEntity): string {
   switch (exp.exportType) {
-    case ExportType.TO_WAREHOUSE:
-      return exp.warehouse?.name?.trim() || "Dépôt non défini";
+    case ExportType.TO_WAREHOUSE: {
+      const destination = exp.warehouse?.name?.trim();
+      const source = exp.fromWarehouse?.name?.trim();
+      if (source && destination) return `${source} → ${destination}`;
+      return destination || source || "Dépôt non défini";
+    }
     case ExportType.TO_CONSTRUCTION_SITE:
       return (
         (exp.constructionSite?.name ?? exp.constructionSiteName)?.trim() ||

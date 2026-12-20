@@ -10,16 +10,23 @@ export enum ExportType {
   EXTERNAL = "external",
 }
 
+export interface ExportItemWarehouseStockDto {
+  warehouseId: number;
+  exitedStock: number;
+}
+
 export interface CreateExportItemDto {
   productId: number;
   exitedStock: number;
   unitPrice: number;
+  warehouseStocks?: ExportItemWarehouseStockDto[];
 }
 
 export interface CreateExportDto {
   date: string;
   observation?: string;
   exportType: ExportType;
+  fromWarehouseId?: number;
   warehouseId?: number;
   constructionSiteId?: number;
   entrepriseName?: string;
@@ -38,12 +45,14 @@ export interface UpdateExportItemDto {
   productId: number;
   exitedStock: number;
   unitPrice: number;
+  warehouseStocks?: ExportItemWarehouseStockDto[];
 }
 
 export interface UpdateExportDto {
   date?: string;
   observation?: string;
   exportType?: ExportType;
+  fromWarehouseId?: number;
   warehouseId?: number;
   constructionSiteId?: number;
   entrepriseName?: string;
@@ -67,11 +76,21 @@ export interface ListExportDto {
 // Response types
 // ---------------------------------------------------------------------------
 
+export interface ExportItemWarehouseStock {
+  id: number;
+  warehouseId?: number | null;
+  exitedStock: number;
+  warehouse: WarehouseModel | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface ExportItem {
   id: number;
   exitedStock: number;
   unitPrice: number;
   product: Product;
+  warehouseStocks?: ExportItemWarehouseStock[];
   createdAt: string;
   updatedAt: string;
 }
@@ -82,6 +101,7 @@ export interface ExportEntity {
   observation: string | null;
   confirmed: boolean;
   exportType: ExportType;
+  fromWarehouse: WarehouseModel | null;
   warehouse: WarehouseModel | null;
   constructionSite: ConstructionSite | null;
   constructionSiteName?: string | null;
@@ -139,6 +159,7 @@ export const EXPORT_TYPE_ICONS: Record<ExportType, LucideIcon> = {
 export interface ExportFilters {
   observation?: string;
   exportType?: ExportType;
+  fromWarehouseId?: number;
   warehouseId?: number;
   constructionSiteId?: number;
   confirmed?: boolean;

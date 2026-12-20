@@ -8,6 +8,18 @@ export const ExportTypeEnum = z.enum([
 
 export type ExportType = z.infer<typeof ExportTypeEnum>;
 
+export const exportWarehouseStockSchema = z.object({
+  warehouseId: z.coerce
+    .number({
+      required_error: "Le dépôt est requis",
+      invalid_type_error: "Le dépôt est requis",
+    })
+    .min(1, "Le dépôt est requis"),
+  exitedStock: z
+    .string()
+    .regex(/^\d*$/, "Le stock doit être un nombre entier positif"),
+});
+
 export const exportItemSchema = z.object({
   productId: z.coerce
     .number({
@@ -17,14 +29,14 @@ export const exportItemSchema = z.object({
     .min(1, "Le produit est requis"),
   exitedStock: z
     .string()
-    .min(1, "Le stock sorti est requis")
-    .regex(/^\d+$/, "Le stock doit être un nombre entier positif"),
+    .regex(/^\d*$/, "Le stock doit être un nombre entier positif"),
   unitPrice: z
     .string()
     .min(1, "Le prix unitaire est requis")
     .refine((val) => !isNaN(Number(val)) && Number(val) >= 0, {
       message: "Le prix unitaire doit être un nombre positif",
     }),
+  warehouseStocks: z.array(exportWarehouseStockSchema),
 });
 
 export const createExportSchema = z
@@ -32,6 +44,7 @@ export const createExportSchema = z
     date: z.string().min(1, "La date est requise"),
     observation: z.string().optional(),
     exportType: ExportTypeEnum,
+    fromWarehouseId: z.coerce.number().optional(),
     warehouseId: z.coerce.number().optional(),
     constructionSiteId: z.coerce.number().optional(),
     // ── External export fields ──────────────────────────
@@ -49,10 +62,41 @@ export const createExportSchema = z
   })
   .superRefine((data, ctx) => {
     if (data.exportType === "to-warehouse") {
+      data.exportItems.forEach((item, index) => {
+        if (!item.exitedStock || Number(item.exitedStock) <= 0) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Le stock sorti est requis",
+            path: ["exportItems", index, "exitedStock"],
+          });
+        }
+      });
+
+      if (!data.fromWarehouseId || data.fromWarehouseId < 1) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message:
+            "Le dépôt source est requis pour une sortie interne vers dépôt",
+          path: ["fromWarehouseId"],
+        });
+      }
       if (!data.warehouseId || data.warehouseId < 1) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Le dépôt est requis pour une sortie interne vers dépôt",
+          message:
+            "Le dépôt de destination est requis pour une sortie interne vers dépôt",
+          path: ["warehouseId"],
+        });
+      }
+      if (
+        data.fromWarehouseId &&
+        data.warehouseId &&
+        data.fromWarehouseId === data.warehouseId
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message:
+            "Le dépôt source et le dépôt de destination doivent être différents",
           path: ["warehouseId"],
         });
       }
@@ -120,7 +164,36 @@ export const createExportSchema = z
         }
       }
     }
+
+    if (
+      data.exportType === "to-construction-site" ||
+      data.exportType === "external"
+    ) {
+      data.exportItems.forEach((item, index) => {
+        if (item.warehouseStocks.length === 0) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Aucun dépôt associé à ce produit",
+            path: ["exportItems", index, "warehouseStocks"],
+          });
+          return;
+        }
+        const hasPositive = item.warehouseStocks.some(
+          (entry) => Number(entry.exitedStock) > 0,
+        );
+        if (!hasPositive) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Veuillez saisir une quantité sortie pour au moins un dépôt",
+            path: ["exportItems", index, "warehouseStocks"],
+          });
+        }
+      });
+    }
   });
 
+export type ExportWarehouseStockFormData = z.infer<
+  typeof exportWarehouseStockSchema
+>;
 export type ExportItemFormData = z.infer<typeof exportItemSchema>;
 export type CreateExportFormData = z.infer<typeof createExportSchema>;

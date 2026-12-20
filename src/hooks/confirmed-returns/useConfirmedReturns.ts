@@ -1,7 +1,10 @@
 // src/hooks/confirmed-returns/useConfirmedReturns.ts
 import { useState, useEffect } from "react";
 import { useConfirmedReturnStore } from "@/store/confirmedReturnsStore";
-import { ReturnEntity } from "@/models/return.model";
+import {
+  ReturnAdvancedFilterKey,
+  ReturnEntity,
+} from "@/models/return.model";
 import { exportReturnsToExcel } from "@/services/return.service";
 import { useExcelExport } from "@/hooks/useExcelExport";
 
@@ -27,14 +30,40 @@ export function useConfirmedReturns() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Keep the visible search box aligned with the store (e.g. when filters are
+  // reset from the filter modal).
+  useEffect(() => {
+    setSearchInput(store.searchQuery);
+  }, [store.searchQuery]);
+
   const handleSearchSubmit = () => {
     store.setSearchQuery(searchInput);
     if (searchInput.trim() === "") {
-      store.clearSearch();
+      void store.clearSearch().catch(() => {});
     } else {
-      store.searchReturns();
+      void store.searchReturns().catch(() => {});
     }
   };
+
+  const handleClearSearch = () => {
+    setSearchInput("");
+    void store.clearSearch().catch(() => {});
+  };
+
+  const handleResetFilters = () => {
+    setSearchInput("");
+    void store.clearFilters().catch(() => {});
+  };
+
+  const handleRemoveFilter = (key: ReturnAdvancedFilterKey) => {
+    void store.removeFilter(key).catch(() => {});
+  };
+
+  const advancedFilterCount = store.filters
+    ? Object.values(store.filters).filter(
+        (value) => value !== undefined && value !== null && value !== "",
+      ).length
+    : 0;
 
   const handleLoadNextPage = () => {
     if (!store.lastPage && !store.isLoading) store.loadNextPage();
@@ -67,8 +96,15 @@ export function useConfirmedReturns() {
     error: store.error,
     isFiltered: store.isFiltered,
     searchInput,
+    searchQuery: store.searchQuery,
     setSearchInput,
     handleSearchSubmit,
+    handleClearSearch,
+    handleResetFilters,
+    filters: store.filters,
+    filterLabels: store.filterLabels,
+    advancedFilterCount,
+    handleRemoveFilter,
     handleLoadNextPage,
     handleLoadPreviousPage,
     handleRefreshReturns,

@@ -60,7 +60,11 @@ function formatPrice(value: number): string {
   })} DT`;
 }
 
-type ProductFieldKey = "productId" | "exitedStock" | "unitPrice";
+type ProductFieldKey =
+  | "productId"
+  | "exitedStock"
+  | "unitPrice"
+  | "warehouseStocks";
 
 export function CreateExportPage() {
   const navigate = useNavigate();
@@ -82,6 +86,7 @@ export function CreateExportPage() {
     handleSiteOpen,
     handleSiteSearch,
     handleSiteLoadMore,
+    productsById,
     productOptions,
     loadingProducts,
     productsError,
@@ -94,6 +99,7 @@ export function CreateExportPage() {
     addItem,
     removeItem,
     updateItem,
+    updateWarehouseStock,
     isLoading,
     error,
     onSubmit,
@@ -114,6 +120,7 @@ export function CreateExportPage() {
 
   const watchedDate = form.watch("date");
   const watchedExportType = form.watch("exportType");
+  const watchedFromWarehouseId = form.watch("fromWarehouseId");
   const watchedWarehouseId = form.watch("warehouseId");
   const watchedConstructionSiteId = form.watch("constructionSiteId");
   const watchedEntrepriseName = form.watch("entrepriseName");
@@ -136,9 +143,22 @@ export function CreateExportPage() {
     EXPORT_TYPE_OPTIONS,
     watchedExportType,
   );
+  const selectedFromWarehouseLabel = resolveLabel(
+    warehouseOptions,
+    watchedFromWarehouseId,
+  );
   const selectedWarehouseLabel = resolveLabel(
     warehouseOptions,
     watchedWarehouseId,
+  );
+
+  // For a depot-to-depot transfer, the same depot cannot be both source and
+  // destination; hide the opposite selection from each list.
+  const sourceWarehouseOptions = warehouseOptions.filter(
+    (option) => String(option.value) !== String(watchedWarehouseId),
+  );
+  const destinationWarehouseOptions = warehouseOptions.filter(
+    (option) => String(option.value) !== String(watchedFromWarehouseId),
   );
   const selectedSiteLabel = resolveLabel(
     siteOptions,
@@ -195,13 +215,15 @@ export function CreateExportPage() {
     productId: getProductError(index, "productId"),
     exitedStock: getProductError(index, "exitedStock"),
     unitPrice: getProductError(index, "unitPrice"),
+    warehouseStocks: getProductError(index, "warehouseStocks"),
   }));
 
   const hasProductErrors = productErrors.some(
     (itemErrors) =>
       Boolean(itemErrors.productId) ||
       Boolean(itemErrors.exitedStock) ||
-      Boolean(itemErrors.unitPrice),
+      Boolean(itemErrors.unitPrice) ||
+      Boolean(itemErrors.warehouseStocks),
   );
 
   return (
@@ -266,10 +288,10 @@ export function CreateExportPage() {
                         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
                         <p>
                           {selectedExportType === "to-warehouse"
-                            ? "Sortie interne vers un dépôt : sélectionnez le dépôt de destination et renseignez le chauffeur."
+                            ? "Sortie interne vers un dépôt : sélectionnez le dépôt source et le dépôt de destination, puis renseignez le chauffeur. Le stock sera transféré du dépôt source vers le dépôt de destination."
                             : selectedExportType === "to-construction-site"
-                              ? "Sortie interne vers un chantier : sélectionnez le chantier de destination et renseignez le chauffeur."
-                              : "Sortie externe : renseignez les informations du client, de l'entreprise et, si besoin, du chauffeur."}
+                              ? "Sortie interne vers un chantier : sélectionnez le chantier de destination, renseignez le chauffeur et précisez les quantités sorties par dépôt pour chaque produit."
+                              : "Sortie externe : renseignez les informations du client, de l'entreprise et, si besoin, du chauffeur, puis précisez les quantités sorties par dépôt pour chaque produit."}
                         </p>
                       </div>
                     )}
@@ -325,38 +347,71 @@ export function CreateExportPage() {
                         )}
                       />
 
-                      {/* Warehouse — visible when type is to-warehouse */}
+                      {/* Warehouses — visible when type is to-warehouse */}
                       {selectedExportType === "to-warehouse" && (
-                        <FormField
-                          control={form.control}
-                          name="warehouseId"
-                          render={({ field }) => (
-                            <FormItem className="md:col-span-2">
-                              <FormLabel className="flex items-center gap-2">
-                                <Warehouse className="h-3.5 w-3.5 text-muted-foreground" />
-                                Dépôt
-                                <span className="text-destructive">*</span>
-                              </FormLabel>
-                              <FormControl>
-                                <CustomSelect
-                                  options={warehouseOptions}
-                                  value={field.value}
-                                  onValueChange={(value) =>
-                                    field.onChange(Number(value))
-                                  }
-                                  onSearch={handleWarehouseSearch}
-                                  isLoading={loadingWarehouses}
-                                  error={warehousesError}
-                                  placeholder="Sélectionner un dépôt"
-                                  searchable
-                                  disabled={isLoading}
-                                  className="h-11"
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
+                        <>
+                          <FormField
+                            control={form.control}
+                            name="fromWarehouseId"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="flex items-center gap-2">
+                                  <Warehouse className="h-3.5 w-3.5 text-muted-foreground" />
+                                  Dépôt source
+                                  <span className="text-destructive">*</span>
+                                </FormLabel>
+                                <FormControl>
+                                  <CustomSelect
+                                    options={sourceWarehouseOptions}
+                                    value={field.value || ""}
+                                    onValueChange={(value) =>
+                                      field.onChange(Number(value))
+                                    }
+                                    onSearch={handleWarehouseSearch}
+                                    isLoading={loadingWarehouses}
+                                    error={warehousesError}
+                                    placeholder="Sélectionner le dépôt source"
+                                    searchable
+                                    disabled={isLoading}
+                                    className="h-11"
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={form.control}
+                            name="warehouseId"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="flex items-center gap-2">
+                                  <Warehouse className="h-3.5 w-3.5 text-muted-foreground" />
+                                  Dépôt de destination
+                                  <span className="text-destructive">*</span>
+                                </FormLabel>
+                                <FormControl>
+                                  <CustomSelect
+                                    options={destinationWarehouseOptions}
+                                    value={field.value || ""}
+                                    onValueChange={(value) =>
+                                      field.onChange(Number(value))
+                                    }
+                                    onSearch={handleWarehouseSearch}
+                                    isLoading={loadingWarehouses}
+                                    error={warehousesError}
+                                    placeholder="Sélectionner le dépôt de destination"
+                                    searchable
+                                    disabled={isLoading}
+                                    className="h-11"
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </>
                       )}
 
                       {/* Construction Site — visible when type is to-construction-site */}
@@ -683,7 +738,38 @@ export function CreateExportPage() {
                         const hasItemError =
                           Boolean(itemErrors?.productId) ||
                           Boolean(itemErrors?.exitedStock) ||
-                          Boolean(itemErrors?.unitPrice);
+                          Boolean(itemErrors?.unitPrice) ||
+                          Boolean(itemErrors?.warehouseStocks);
+
+                        const selectedProduct = item.productId
+                          ? productsById[Number(item.productId)]
+                          : undefined;
+                        const stockEntries =
+                          selectedProduct?.warehouseStocks ?? [];
+                        const isDepotTransfer =
+                          selectedExportType === "to-warehouse";
+                        const sourceEntry = isDepotTransfer
+                          ? stockEntries.find(
+                              (entry) =>
+                                Number(entry.warehouseId) ===
+                                Number(watchedFromWarehouseId),
+                            )
+                          : undefined;
+                        const destinationEntry = isDepotTransfer
+                          ? stockEntries.find(
+                              (entry) =>
+                                Number(entry.warehouseId) ===
+                                Number(watchedWarehouseId),
+                            )
+                          : undefined;
+                        const sourceLinked = Boolean(sourceEntry);
+                        const destinationLinked = Boolean(destinationEntry);
+                        const totalAvailable = stockEntries.length
+                          ? stockEntries.reduce(
+                              (sum, entry) => sum + Number(entry.stock ?? 0),
+                              0,
+                            )
+                          : Number(selectedProduct?.stock ?? 0);
 
                         return (
                           <div
@@ -768,50 +854,230 @@ export function CreateExportPage() {
                                   {itemErrors.productId}
                                 </p>
                               )}
+
+                              {selectedProduct && isDepotTransfer && (
+                                <div className="mt-2 space-y-1 rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-xs">
+                                  {watchedFromWarehouseId ? (
+                                    sourceLinked ? (
+                                      <p className="text-muted-foreground">
+                                        Stock dans le dépôt source{" "}
+                                        <span className="font-medium text-foreground">
+                                          {selectedFromWarehouseLabel}
+                                        </span>{" "}
+                                        :{" "}
+                                        <span className="font-semibold text-foreground">
+                                          {Number(sourceEntry?.stock ?? 0)}
+                                        </span>
+                                      </p>
+                                    ) : (
+                                      <p className="font-medium text-destructive">
+                                        Ce produit n'est pas associé au dépôt
+                                        source{" "}
+                                        {selectedFromWarehouseLabel
+                                          ? `« ${selectedFromWarehouseLabel} »`
+                                          : ""}
+                                        .
+                                      </p>
+                                    )
+                                  ) : null}
+                                  {watchedWarehouseId ? (
+                                    destinationLinked ? (
+                                      <p className="text-muted-foreground">
+                                        Dépôt de destination{" "}
+                                        <span className="font-medium text-foreground">
+                                          {selectedWarehouseLabel}
+                                        </span>{" "}
+                                        associé (stock actuel :{" "}
+                                        {Number(destinationEntry?.stock ?? 0)})
+                                      </p>
+                                    ) : (
+                                      <p className="font-medium text-destructive">
+                                        Ce produit n'est pas associé au dépôt de
+                                        destination{" "}
+                                        {selectedWarehouseLabel
+                                          ? `« ${selectedWarehouseLabel} »`
+                                          : ""}
+                                        .
+                                      </p>
+                                    )
+                                  ) : null}
+                                </div>
+                              )}
+
+                              {selectedProduct &&
+                                !isDepotTransfer &&
+                                selectedExportType && (
+                                  <div className="mt-3 rounded-lg border border-border/70 bg-muted/30 p-3">
+                                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                      <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                                        <Warehouse className="h-3.5 w-3.5 text-primary" />
+                                        Stock sorti par dépôt
+                                      </p>
+                                      <span className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                                        {Number(item.exitedStock) || 0} unité
+                                        {(Number(item.exitedStock) || 0) > 1
+                                          ? "s"
+                                          : ""}{" "}
+                                        au total
+                                      </span>
+                                    </div>
+
+                                    {stockEntries.length === 0 ? (
+                                      <p className="text-xs font-medium text-destructive">
+                                        Aucun dépôt associé à ce produit.
+                                      </p>
+                                    ) : item.warehouseStocks.length === 0 ? (
+                                      <p className="text-xs text-muted-foreground">
+                                        Chargement des dépôts du produit...
+                                      </p>
+                                    ) : (
+                                      <div className="space-y-2">
+                                        {item.warehouseStocks.map(
+                                          (entry, warehouseIndex) => {
+                                            const stockEntry = stockEntries.find(
+                                              (stock) =>
+                                                Number(
+                                                  stock.warehouseId ??
+                                                    stock.warehouse?.id,
+                                                ) ===
+                                                Number(entry.warehouseId),
+                                            );
+                                            const warehouseLabel =
+                                              stockEntry?.warehouse?.name ??
+                                              warehouseOptions.find(
+                                                (option) =>
+                                                  Number(option.value) ===
+                                                  Number(entry.warehouseId),
+                                              )?.label ??
+                                              `Dépôt #${entry.warehouseId}`;
+
+                                            return (
+                                              <div
+                                                key={`${entry.warehouseId}-${warehouseIndex}`}
+                                                className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_180px] sm:items-start"
+                                              >
+                                                <div className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border/70 bg-background px-3 py-2">
+                                                  <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+                                                    <Warehouse className="h-4 w-4 text-primary" />
+                                                    {warehouseLabel}
+                                                  </span>
+                                                  <span className="text-xs text-muted-foreground">
+                                                    Disponible :{" "}
+                                                    {Number(
+                                                      stockEntry?.stock ?? 0,
+                                                    )}
+                                                  </span>
+                                                </div>
+                                                <div>
+                                                  <Input
+                                                    type="number"
+                                                    min="0"
+                                                    step="1"
+                                                    inputMode="numeric"
+                                                    placeholder="Quantité sortie"
+                                                    value={entry.exitedStock}
+                                                    onChange={(e) => {
+                                                      const value =
+                                                        e.target.value;
+                                                      if (/^\d*$/.test(value)) {
+                                                        updateWarehouseStock(
+                                                          index,
+                                                          warehouseIndex,
+                                                          value,
+                                                        );
+                                                      }
+                                                    }}
+                                                    onKeyDown={(e) => {
+                                                      if (
+                                                        e.key === "." ||
+                                                        e.key === "," ||
+                                                        e.key === "e" ||
+                                                        e.key === "E" ||
+                                                        e.key === "+" ||
+                                                        e.key === "-"
+                                                      ) {
+                                                        e.preventDefault();
+                                                      }
+                                                    }}
+                                                    disabled={isLoading}
+                                                    className="h-11"
+                                                  />
+                                                </div>
+                                              </div>
+                                            );
+                                          },
+                                        )}
+                                      </div>
+                                    )}
+
+                                    {itemErrors?.warehouseStocks && (
+                                      <p className="mt-2 text-xs font-medium text-destructive">
+                                        {itemErrors.warehouseStocks}
+                                      </p>
+                                    )}
+
+                                    <p className="mt-2 text-[11px] text-muted-foreground">
+                                      Stock total disponible tous dépôts
+                                      confondus :{" "}
+                                      <span className="font-medium text-foreground">
+                                        {totalAvailable}
+                                      </span>
+                                    </p>
+                                  </div>
+                                )}
                             </div>
 
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                              {/* Exited stock */}
-                              <div>
-                                <Label className="flex items-center gap-2 text-xs">
-                                  <Boxes className="h-3.5 w-3.5 text-muted-foreground" />
-                                  Stock sorti
-                                  <span className="text-destructive">*</span>
-                                </Label>
-                                <Input
-                                  type="number"
-                                  min="0"
-                                  step="1"
-                                  inputMode="numeric"
-                                  placeholder="0"
-                                  value={item.exitedStock}
-                                  onChange={(e) => {
-                                    const value = e.target.value;
-                                    if (/^\d*$/.test(value)) {
-                                      updateItem(index, "exitedStock", value);
-                                    }
-                                  }}
-                                  onKeyDown={(e) => {
-                                    if (
-                                      e.key === "." ||
-                                      e.key === "," ||
-                                      e.key === "e" ||
-                                      e.key === "E" ||
-                                      e.key === "+" ||
-                                      e.key === "-"
-                                    ) {
-                                      e.preventDefault();
-                                    }
-                                  }}
-                                  disabled={isLoading}
-                                  className="mt-1 h-11"
-                                />
-                                {itemErrors?.exitedStock && (
-                                  <p className="mt-1 text-xs font-medium text-destructive">
-                                    {itemErrors.exitedStock}
-                                  </p>
-                                )}
-                              </div>
+                            <div
+                              className={cn(
+                                "grid grid-cols-1 gap-4",
+                                isDepotTransfer && "sm:grid-cols-2",
+                              )}
+                            >
+                              {/* Exited stock — manual only for depot transfers;
+                                  site/external exports derive it from the
+                                  per-warehouse split above. */}
+                              {isDepotTransfer && (
+                                <div>
+                                  <Label className="flex items-center gap-2 text-xs">
+                                    <Boxes className="h-3.5 w-3.5 text-muted-foreground" />
+                                    Stock sorti
+                                    <span className="text-destructive">*</span>
+                                  </Label>
+                                  <Input
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    inputMode="numeric"
+                                    placeholder="0"
+                                    value={item.exitedStock}
+                                    onChange={(e) => {
+                                      const value = e.target.value;
+                                      if (/^\d*$/.test(value)) {
+                                        updateItem(index, "exitedStock", value);
+                                      }
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (
+                                        e.key === "." ||
+                                        e.key === "," ||
+                                        e.key === "e" ||
+                                        e.key === "E" ||
+                                        e.key === "+" ||
+                                        e.key === "-"
+                                      ) {
+                                        e.preventDefault();
+                                      }
+                                    }}
+                                    disabled={isLoading}
+                                    className="mt-1 h-11"
+                                  />
+                                  {itemErrors?.exitedStock && (
+                                    <p className="mt-1 text-xs font-medium text-destructive">
+                                      {itemErrors.exitedStock}
+                                    </p>
+                                  )}
+                                </div>
+                              )}
 
                               {/* Unit price */}
                               <div>
@@ -915,6 +1181,14 @@ export function CreateExportPage() {
                     value={selectedTypeLabel}
                     placeholder="Non renseigné"
                   />
+                  {selectedExportType === "to-warehouse" && (
+                    <SummaryRow
+                      icon={<Warehouse className="h-3.5 w-3.5" />}
+                      label="Dépôt source"
+                      value={selectedFromWarehouseLabel}
+                      placeholder="Non renseigné"
+                    />
+                  )}
                   <SummaryRow
                     icon={destinationSummary.icon}
                     label={destinationSummary.label}
@@ -954,8 +1228,9 @@ export function CreateExportPage() {
                 <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3.5 text-sm text-primary">
                   <Info className="mt-0.5 h-4 w-4 shrink-0" />
                   <p className="text-xs leading-relaxed text-foreground/80">
-                    Le stock sorti sera déduit du stock des produits dès la
-                    confirmation de la sortie.
+                    {selectedExportType === "to-warehouse"
+                      ? "À la confirmation, le stock sera transféré du dépôt source vers le dépôt de destination pour chaque produit."
+                      : "À la confirmation, le stock sorti sera déduit de chaque dépôt selon les quantités saisies par produit."}
                   </p>
                 </div>
               </aside>

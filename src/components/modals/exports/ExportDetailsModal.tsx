@@ -256,6 +256,34 @@ export function ExportDetailsModal({
                           />
                         </div>
                       </div>
+
+                      {(item.warehouseStocks?.length ?? 0) > 0 && (
+                        <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
+                          <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                            <Warehouse className="h-3.5 w-3.5 text-primary" />
+                            Stock sorti par dépôt
+                          </p>
+                          <div className="space-y-2">
+                            {item.warehouseStocks!.map((entry, stockIndex) => (
+                              <div
+                                key={
+                                  entry.id ?? `${entry.warehouseId}-${stockIndex}`
+                                }
+                                className="flex items-center justify-between gap-3 rounded-md border border-border/70 bg-background px-3 py-2"
+                              >
+                                <span className="flex items-center gap-2 text-sm text-foreground">
+                                  <Warehouse className="h-3.5 w-3.5 text-primary" />
+                                  {entry.warehouse?.name ??
+                                    `Dépôt #${entry.warehouseId ?? "—"}`}
+                                </span>
+                                <span className="text-sm font-semibold text-foreground">
+                                  {Number(entry.exitedStock ?? 0)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -270,20 +298,34 @@ export function ExportDetailsModal({
                   <div className="flex items-center gap-2 mb-2">
                     <Warehouse className="h-5 w-5 text-blue-600" />
                     <h3 className="text-base font-semibold text-foreground">
-                      Destination : Dépôt
+                      Transfert entre dépôts
                     </h3>
                   </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
-                      <Warehouse className="h-3.5 w-3.5 text-muted-foreground" />
-                      Dépôt
-                    </label>
-                    <Input
-                      value={exportData.warehouse?.name ?? "—"}
-                      readOnly
-                      disabled
-                      className="bg-muted/30 cursor-default"
-                    />
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
+                        <Warehouse className="h-3.5 w-3.5 text-muted-foreground" />
+                        Dépôt source
+                      </label>
+                      <Input
+                        value={exportData.fromWarehouse?.name ?? "—"}
+                        readOnly
+                        disabled
+                        className="bg-muted/30 cursor-default"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
+                        <Warehouse className="h-3.5 w-3.5 text-muted-foreground" />
+                        Dépôt de destination
+                      </label>
+                      <Input
+                        value={exportData.warehouse?.name ?? "—"}
+                        readOnly
+                        disabled
+                        className="bg-muted/30 cursor-default"
+                      />
+                    </div>
                   </div>
                 </div>
               )}

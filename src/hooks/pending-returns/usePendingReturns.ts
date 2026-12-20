@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
-import { ReturnEntity } from "@/models/return.model";
+import {
+  ReturnAdvancedFilterKey,
+  ReturnEntity,
+} from "@/models/return.model";
 import { usePendingReturnStore } from "@/store/pendingReturnsStore";
 import { removeReturn } from "@/services/return.service";
 import { isAxiosError } from "axios";
@@ -42,14 +45,40 @@ export function usePendingReturns() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Keep the visible search box aligned with the store (e.g. when filters are
+  // reset from the filter modal).
+  useEffect(() => {
+    setSearchInput(store.searchQuery);
+  }, [store.searchQuery]);
+
   const handleSearchSubmit = () => {
     store.setSearchQuery(searchInput);
     if (searchInput.trim() === "") {
-      store.clearSearch();
+      void store.clearSearch().catch(() => {});
     } else {
-      store.searchReturns();
+      void store.searchReturns().catch(() => {});
     }
   };
+
+  const handleClearSearch = () => {
+    setSearchInput("");
+    void store.clearSearch().catch(() => {});
+  };
+
+  const handleResetFilters = () => {
+    setSearchInput("");
+    void store.clearFilters().catch(() => {});
+  };
+
+  const handleRemoveFilter = (key: ReturnAdvancedFilterKey) => {
+    void store.removeFilter(key).catch(() => {});
+  };
+
+  const advancedFilterCount = store.filters
+    ? Object.values(store.filters).filter(
+        (value) => value !== undefined && value !== null && value !== "",
+      ).length
+    : 0;
 
   const handleConfirmDelete = async (): Promise<boolean> => {
     if (!selectedReturn) return true;
@@ -110,8 +139,15 @@ export function usePendingReturns() {
     error: store.error,
     isFiltered: store.isFiltered,
     searchInput,
+    searchQuery: store.searchQuery,
     setSearchInput,
     handleSearchSubmit,
+    handleClearSearch,
+    handleResetFilters,
+    filters: store.filters,
+    filterLabels: store.filterLabels,
+    advancedFilterCount,
+    handleRemoveFilter,
     selectedReturn,
     setSelectedReturn,
     deleteError,

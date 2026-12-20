@@ -5,3 +5,7 @@
 - responsive design
 - relationship cascade tweaks
 - fix export to excel
+- construction site projects
+- purchase requests
+- TVA in exports
+- Inventory correction

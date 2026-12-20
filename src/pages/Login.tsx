@@ -1,26 +1,24 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Package, Eye, EyeOff, Loader2 } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  Loader2,
+  LockKeyhole,
+  LogIn,
+  UserRound,
+} from "lucide-react";
 import { toast } from "sonner";
 import { isAxiosError } from "axios";
 
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { StatusBanner } from "@/components/reusables/status-banner";
+import { AuthLayout, AuthTrustNote } from "@/components/auth/AuthLayout";
 import { login } from "@/services/account.service";
 import { useAuthStore } from "@/store/authStore";
 import { useNotificationStore } from "@/store/notificationStore";
-import { AccountRole } from "@/models/Account.model";
 
 export const Login = () => {
   const navigate = useNavigate();
@@ -50,7 +48,7 @@ export const Login = () => {
       navigate("/");
     } catch (err: unknown) {
       console.log(err);
-      
+
       if (isAxiosError(err)) {
         if (err.response?.data?.message) {
           setError(err.response.data.message);
@@ -72,110 +70,134 @@ export const Login = () => {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-background to-primary/5 p-4">
-      {/* Theme toggle positioned top-right */}
-      <div className="absolute right-6 top-6">
-        <ThemeToggle />
-      </div>
+    <AuthLayout mode="login">
+      <div className="overflow-hidden rounded-3xl border border-border/70 bg-card/85 p-6 shadow-[0_24px_70px_-32px_hsl(220_50%_3%/0.45)] backdrop-blur-xl sm:p-8">
+        {/* Form header */}
+        <div className="mb-7">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
+            <LockKeyhole className="h-3 w-3" />
+            Espace sécurisé
+          </span>
+          <h1 className="mt-4 text-3xl font-bold tracking-tight text-foreground">
+            Connexion
+          </h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+            Connectez-vous à votre espace SmartStock pour retrouver vos dépôts,
+            vos chantiers et vos mouvements.
+          </p>
+        </div>
 
-      {/* Decorative background elements */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -left-40 -top-40 h-80 w-80 rounded-full bg-primary/5 blur-3xl" />
-        <div className="absolute -bottom-40 -right-40 h-80 w-80 rounded-full bg-primary/10 blur-3xl" />
-      </div>
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {error && (
+            <StatusBanner
+              variant="danger"
+              title="Erreur de connexion"
+              description={error}
+            />
+          )}
 
-      <Card className="w-full max-w-xl animate-fade-in border-border/50 shadow-card backdrop-blur-sm">
-        <CardHeader className="space-y-1 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-green shadow-glow">
-            <Package className="h-7 w-7 text-white" />
-          </div>
-          <CardTitle className="text-2xl font-bold">Connexion</CardTitle>
-          <CardDescription>
-            Connectez-vous à votre espace SmartStock
-          </CardDescription>
-        </CardHeader>
-
-        <form onSubmit={handleSubmit}>
-          <CardContent className="space-y-4">
-            {error && (
-              <StatusBanner
-                variant="danger"
-                title="Erreur de connexion"
-                description={error}
-              />
-            )}
-
-            <div className="space-y-2">
-              <Label htmlFor="username">Nom d'utilisateur</Label>
+          <div className="space-y-2">
+            <Label
+              htmlFor="username"
+              className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+            >
+              Nom d'utilisateur
+            </Label>
+            <div className="relative">
+              <UserRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="username"
                 type="text"
                 placeholder="Votre nom d'utilisateur"
                 required
                 disabled={isLoading}
-                className="h-11"
+                className="h-12 rounded-xl border-border/80 bg-background pl-10 shadow-sm transition-shadow focus-visible:ring-2"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
               />
             </div>
+          </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="password">Mot de passe</Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Votre mot de passe"
-                  required
-                  disabled={isLoading}
-                  className="h-11 pr-10"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  tabIndex={-1}
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-            </div>
-          </CardContent>
-
-          <CardFooter className="flex flex-col gap-4">
-            <Button
-              type="submit"
-              className="h-11 w-full text-base font-medium"
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Connexion en cours...
-                </>
-              ) : (
-                "Se connecter"
-              )}
-            </Button>
-
-            <p className="text-center text-sm text-muted-foreground">
-              Vous n'avez pas de compte ?{" "}
-              <Link
-                to="/signup"
-                className="font-medium text-primary hover:text-primary/80 underline-offset-4 hover:underline transition-colors"
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label
+                htmlFor="password"
+                className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
               >
-                Créer un compte
+                Mot de passe
+              </Label>
+              <Link
+                to="/forgot-password"
+                className="text-xs font-medium text-primary underline-offset-4 transition-colors hover:text-primary/80 hover:underline"
+              >
+                Mot de passe oublié ?
               </Link>
-            </p>
-          </CardFooter>
+            </div>
+            <div className="relative">
+              <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Votre mot de passe"
+                required
+                disabled={isLoading}
+                className="h-12 rounded-xl border-border/80 bg-background pl-10 pr-11 shadow-sm transition-shadow focus-visible:ring-2"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={
+                  showPassword
+                    ? "Masquer le mot de passe"
+                    : "Afficher le mot de passe"
+                }
+                className="absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                tabIndex={-1}
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          <Button
+            type="submit"
+            className="h-12 w-full gap-2 rounded-xl text-sm font-semibold shadow-lg shadow-primary/20 transition-all hover:shadow-xl hover:shadow-primary/25"
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Connexion en cours...
+              </>
+            ) : (
+              <>
+                <LogIn className="h-4 w-4" />
+                Se connecter
+              </>
+            )}
+          </Button>
+
+          <AuthTrustNote />
         </form>
-      </Card>
-    </div>
+
+        <div className="mt-7 border-t border-border/70 pt-5">
+          <p className="text-center text-sm text-muted-foreground">
+            Vous n'avez pas de compte ?{" "}
+            <Link
+              to="/signup"
+              className="font-semibold text-primary underline-offset-4 transition-colors hover:text-primary/80 hover:underline"
+            >
+              Créer un compte
+            </Link>
+          </p>
+        </div>
+      </div>
+    </AuthLayout>
   );
 };

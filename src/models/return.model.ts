@@ -17,6 +17,8 @@ export interface ReturnEntity {
   transporterMatricule: string;
   bonRetour: string;
   returnItems?: ReturnItemEntity[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface ReturnItemEntity {
@@ -38,6 +40,19 @@ export interface ReturnFilters {
   accountId?: number;
   productId?: number;
 }
+
+/** Keys of the advanced (non-search) return filters. */
+export type ReturnAdvancedFilterKey =
+  | "constructionSiteId"
+  | "dateFrom"
+  | "dateTo"
+  | "productId"
+  | "accountId";
+
+/** Human readable labels for the active advanced filter chips. */
+export type ReturnFilterLabels = Partial<
+  Record<ReturnAdvancedFilterKey, string>
+>;
 
 export interface ListReturnDto {
   page?: number;

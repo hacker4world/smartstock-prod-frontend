@@ -405,6 +405,13 @@ function ExportOverview({ exportData }: { exportData: ExportEntity }) {
               </div>
             ) : (
               <div className="divide-y divide-border/60">
+                {exportData.exportType === ExportType.TO_WAREHOUSE && (
+                  <DetailRow
+                    icon={<Warehouse className="h-3.5 w-3.5 text-muted-foreground" />}
+                    label="Dépôt source"
+                    value={exportData.fromWarehouse?.name || "Non renseigné"}
+                  />
+                )}
                 <DetailRow
                   icon={
                     exportData.exportType === ExportType.TO_WAREHOUSE ? (
@@ -415,7 +422,7 @@ function ExportOverview({ exportData }: { exportData: ExportEntity }) {
                   }
                   label={
                     exportData.exportType === ExportType.TO_WAREHOUSE
-                      ? "Dépôt"
+                      ? "Dépôt de destination"
                       : "Chantier"
                   }
                   value={destination}
@@ -467,18 +474,35 @@ function ExportDestinationTab({ exportData }: { exportData: ExportEntity }) {
       <div className="p-6">
         {/* TO_WAREHOUSE */}
         {exportData.exportType === ExportType.TO_WAREHOUSE && (
-          <div className="rounded-xl border border-border/70 bg-background p-5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 ring-1 ring-blue-500/20 dark:text-blue-400">
-                <Warehouse className="h-5 w-5" />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="rounded-xl border border-border/70 bg-background p-5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 ring-1 ring-blue-500/20 dark:text-blue-400">
+                  <Warehouse className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Dépôt source
+                  </p>
+                  <p className="truncate text-base font-semibold text-foreground">
+                    {exportData.fromWarehouse?.name ?? "Non renseigné"}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Dépôt de destination
-                </p>
-                <p className="truncate text-base font-semibold text-foreground">
-                  {exportData.warehouse?.name ?? "Non renseigné"}
-                </p>
+            </div>
+            <div className="rounded-xl border border-border/70 bg-background p-5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 ring-1 ring-blue-500/20 dark:text-blue-400">
+                  <Warehouse className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Dépôt de destination
+                  </p>
+                  <p className="truncate text-base font-semibold text-foreground">
+                    {exportData.warehouse?.name ?? "Non renseigné"}
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -718,6 +742,45 @@ function ExportProductsTab({ exportData }: { exportData: ExportEntity }) {
                   </span>
                 </div>
               </div>
+
+              {(item.warehouseStocks?.length ?? 0) > 0 && (
+                <div className="border-t border-border/70 bg-muted/10 px-4 py-3">
+                  <p className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    <Warehouse className="h-3.5 w-3.5 text-primary" />
+                    Quantité sortie par dépôt
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {item.warehouseStocks!.map((entry, stockIndex) => (
+                      <div
+                        key={entry.id ?? `${entry.warehouseId}-${stockIndex}`}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-background px-3 py-2"
+                      >
+                        <span className="flex min-w-0 items-center gap-2 text-sm text-foreground">
+                          <Warehouse className="h-3.5 w-3.5 shrink-0 text-primary" />
+                          <span className="truncate">
+                            {entry.warehouse?.name ??
+                              `Dépôt #${entry.warehouseId ?? "—"}`}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-sm font-semibold text-foreground">
+                          {formatNumber(Number(entry.exitedStock ?? 0))}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(item.warehouseStocks?.length ?? 0) === 0 && (
+                <div className="border-t border-border/70 bg-muted/10 px-4 py-3">
+                  <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                    <Warehouse className="h-3.5 w-3.5 text-primary" />
+                    {exportData.exportType === ExportType.TO_WAREHOUSE
+                      ? `Transfert depuis ${exportData.fromWarehouse?.name ?? "le dépôt source"} vers ${exportData.warehouse?.name ?? "le dépôt de destination"}`
+                      : "Aucune répartition par dépôt enregistrée pour ce produit."}
+                  </p>
+                </div>
+              )}
             </div>
           );
         })}

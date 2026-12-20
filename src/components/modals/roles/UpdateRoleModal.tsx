@@ -35,351 +35,10 @@ import {
   Shield,
   ListChecks,
   ChevronDown,
-  Package,
-  Percent,
-  Building2,
-  Factory,
-  HardHat,
-  FolderTree,
-  Grid3X3,
-  Tags,
-  Calendar,
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  ClipboardList,
-  RotateCcw,
-  Clock,
-  CheckCircle2,
-  Bell,
-  Smartphone,
 } from "lucide-react";
 import { updateRole } from "@/services/role.service";
 import { RoleResponse } from "@/models/Role.model";
-
-// --- Constantes (Idéalement à déplacer dans un fichier partagé plus tard) ---
-const permissionGroups = [
-  {
-    entity: "Produits",
-    icon: Package,
-    permissions: [
-      "ACCESS_PRODUCTS_PAGE",
-      "VIEW_PRODUCT",
-      "CREATE_PRODUCT",
-      "UPDATE_PRODUCT",
-      "DELETE_PRODUCT",
-    ],
-  },
-  {
-    entity: "Fournisseurs",
-    icon: Building2,
-    permissions: [
-      "ACCESS_SUPPLIERS_PAGE",
-      "VIEW_SUPPLIER",
-      "CREATE_SUPPLIER",
-      "UPDATE_SUPPLIER",
-      "DELETE_SUPPLIER",
-    ],
-  },
-  {
-    entity: "Fabricants",
-    icon: Factory,
-    permissions: [
-      "ACCESS_MANUFACTURERS_PAGE",
-      "VIEW_MANUFACTURER",
-      "CREATE_MANUFACTURER",
-      "UPDATE_MANUFACTURER",
-      "DELETE_MANUFACTURER",
-    ],
-  },
-  {
-    entity: "Chantiers",
-    icon: HardHat,
-    permissions: [
-      "ACCESS_CONSTRUCTION_SITES_PAGE",
-      "VIEW_CONSTRUCTION_SITE",
-      "CREATE_CONSTRUCTION_SITE",
-      "UPDATE_CONSTRUCTION_SITE",
-      "DELETE_CONSTRUCTION_SITE",
-    ],
-  },
-  {
-    entity: "Entrepôts",
-    icon: Package,
-    permissions: [
-      "ACCESS_WAREHOUSES_PAGE",
-      "VIEW_WAREHOUSE",
-      "CREATE_WAREHOUSE",
-      "UPDATE_WAREHOUSE",
-      "DELETE_WAREHOUSE",
-    ],
-  },
-  {
-    entity: "Calendrier",
-    icon: Calendar,
-    permissions: [
-      "ACCESS_CALENDAR_PAGE",
-      "VIEW_CALENDAR",
-      "CREATE_CALENDAR_EVENT",
-      "UPDATE_CALENDAR_EVENT",
-      "DELETE_CALENDAR_EVENT",
-    ],
-  },
-  {
-    entity: "Familles",
-    icon: FolderTree,
-    permissions: [
-      "ACCESS_FAMILIES_PAGE",
-      "VIEW_FAMILY",
-      "CREATE_FAMILY",
-      "UPDATE_FAMILY",
-      "DELETE_FAMILY",
-    ],
-  },
-  {
-    entity: "Sous‑familles",
-    icon: Grid3X3,
-    permissions: [
-      "ACCESS_SUBFAMILIES_PAGE",
-      "VIEW_SUBFAMILY",
-      "CREATE_SUBFAMILY",
-      "UPDATE_SUBFAMILY",
-      "DELETE_SUBFAMILY",
-    ],
-  },
-  {
-    entity: "Catégories",
-    icon: Tags,
-    permissions: [
-      "ACCESS_CATEGORIES_PAGE",
-      "VIEW_CATEGORY",
-      "CREATE_CATEGORY",
-      "UPDATE_CATEGORY",
-      "DELETE_CATEGORY",
-    ],
-  },
-  {
-    entity: "Entrées",
-    icon: ArrowDownToLine,
-    permissions: [
-      "ACCESS_IMPORTS_PAGE",
-      "VIEW_IMPORT",
-      "CREATE_IMPORT",
-      "CONFIRM_IMPORT",
-      "DENY_IMPORT",
-    ],
-  },
-  {
-    entity: "Sorties",
-    icon: ArrowUpFromLine,
-    permissions: [
-      "ACCESS_EXPORTS_PAGE",
-      "VIEW_EXPORT",
-      "CREATE_EXPORT",
-      "CONFIRM_EXPORT",
-      "DENY_EXPORT",
-    ],
-  },
-  {
-    entity: "Demandes d'articles",
-    icon: ClipboardList,
-    permissions: [
-      "ACCESS_REQUESTS_PAGE",
-      "VIEW_REQUEST",
-      "CONFIRM_REQUEST",
-      "DENY_REQUEST",
-    ],
-  },
-  {
-    entity: "Retours d'articles",
-    icon: RotateCcw,
-    permissions: [
-      "ACCESS_RETURNS_PAGE",
-      "VIEW_RETURN",
-      "CONFIRM_RETURN",
-      "DENY_RETURN",
-    ],
-  },
-  {
-    entity: "Comptes en attente",
-    icon: Clock,
-    permissions: [
-      "ACCESS_PENDING_ACCOUNTS_PAGE",
-      "VIEW_PENDING_ACCOUNT",
-      "CONFIRM_PENDING_ACCOUNT",
-      "DELETE_PENDING_ACCOUNT",
-    ],
-  },
-  {
-    entity: "Comptes confirmés",
-    icon: CheckCircle2,
-    permissions: [
-      "ACCESS_CONFIRMED_ACCOUNTS_PAGE",
-      "VIEW_CONFIRMED_ACCOUNT",
-      "UPDATE_CONFIRMED_ACCOUNT",
-      "DELETE_CONFIRMED_ACCOUNT",
-    ],
-  },
-  {
-    entity: "Rôles",
-    icon: Shield,
-    permissions: [
-      "ACCESS_ROLES_PAGE",
-      "VIEW_ROLE",
-      "CREATE_ROLE",
-      "UPDATE_ROLE",
-      "DELETE_ROLE",
-    ],
-  },
-  {
-    entity: "Unités",
-    icon: Package, // or consider Ruler from lucide-react
-    permissions: [
-      "ACCESS_UNITS_PAGE",
-      "VIEW_UNIT",
-      "CREATE_UNIT",
-      "UPDATE_UNIT",
-      "DELETE_UNIT",
-    ],
-  },
-  {
-    entity: "Notifications",
-    icon: Bell, // add Bell to the lucide-react imports
-    permissions: ["ACCESS_NOTIFICATIONS_PAGE", "VIEW_NOTIFICATION"],
-  },
-  {
-    entity: "Tâches",
-    icon: ListChecks,
-    permissions: [
-      "VIEW_TASK",
-      "CREATE_TASK",
-      "UPDATE_TASK",
-      "UPDATE_TASK_STATUS",
-      "DELETE_TASK",
-    ],
-  },
-  {
-    entity: "TVA",
-    icon: Percent,
-    permissions: [
-      "ACCESS_TVA_PAGE",
-      "VIEW_TVA",
-      "CREATE_TVA",
-      "UPDATE_TVA",
-      "DELETE_TVA",
-    ],
-  },
-  {
-    entity: "Application mobile",
-    icon: Smartphone,
-    permissions: ["ACCESS_MOBILE_APP", "MANAGE_ALL_CONSTRUCTION_SITES"],
-  },
-];
-
-const permissionLabels: Record<string, string> = {
-  ACCESS_PRODUCTS_PAGE: "Accès à la page",
-  VIEW_PRODUCT: "Voir",
-  CREATE_PRODUCT: "Créer",
-  UPDATE_PRODUCT: "Modifier",
-  DELETE_PRODUCT: "Supprimer",
-  ACCESS_SUPPLIERS_PAGE: "Accès à la page",
-  VIEW_SUPPLIER: "Voir",
-  CREATE_SUPPLIER: "Créer",
-  UPDATE_SUPPLIER: "Modifier",
-  DELETE_SUPPLIER: "Supprimer",
-  ACCESS_MANUFACTURERS_PAGE: "Accès à la page",
-  VIEW_MANUFACTURER: "Voir",
-  CREATE_MANUFACTURER: "Créer",
-  UPDATE_MANUFACTURER: "Modifier",
-  DELETE_MANUFACTURER: "Supprimer",
-  ACCESS_CONSTRUCTION_SITES_PAGE: "Accès à la page",
-  VIEW_CONSTRUCTION_SITE: "Voir",
-  CREATE_CONSTRUCTION_SITE: "Créer",
-  UPDATE_CONSTRUCTION_SITE: "Modifier",
-  DELETE_CONSTRUCTION_SITE: "Supprimer",
-  ACCESS_WAREHOUSES_PAGE: "Accès à la page",
-  VIEW_WAREHOUSE: "Voir",
-  CREATE_WAREHOUSE: "Créer",
-  UPDATE_WAREHOUSE: "Modifier",
-  DELETE_WAREHOUSE: "Supprimer",
-  ACCESS_CALENDAR_PAGE: "Accès à la page",
-  VIEW_CALENDAR: "Voir le calendrier",
-  CREATE_CALENDAR_EVENT: "Créer un événement",
-  ACCESS_FAMILIES_PAGE: "Accès à la page",
-  VIEW_FAMILY: "Voir",
-  CREATE_FAMILY: "Créer",
-  UPDATE_FAMILY: "Modifier",
-  DELETE_FAMILY: "Supprimer",
-  ACCESS_SUBFAMILIES_PAGE: "Accès à la page",
-  VIEW_SUBFAMILY: "Voir",
-  CREATE_SUBFAMILY: "Créer",
-  UPDATE_SUBFAMILY: "Modifier",
-  DELETE_SUBFAMILY: "Supprimer",
-  ACCESS_CATEGORIES_PAGE: "Accès à la page",
-  VIEW_CATEGORY: "Voir",
-  CREATE_CATEGORY: "Créer",
-  UPDATE_CATEGORY: "Modifier",
-  DELETE_CATEGORY: "Supprimer",
-  ACCESS_IMPORTS_PAGE: "Accès à la page",
-  VIEW_IMPORT: "Voir",
-  CREATE_IMPORT: "Créer",
-  CONFIRM_IMPORT: "Confirmer",
-  DENY_IMPORT: "Refuser",
-  ACCESS_EXPORTS_PAGE: "Accès à la page",
-  VIEW_EXPORT: "Voir",
-  CREATE_EXPORT: "Créer",
-  CONFIRM_EXPORT: "Confirmer",
-  DENY_EXPORT: "Refuser",
-  ACCESS_REQUESTS_PAGE: "Accès à la page",
-  VIEW_REQUEST: "Voir",
-  CONFIRM_REQUEST: "Confirmer",
-  DENY_REQUEST: "Refuser",
-  ACCESS_RETURNS_PAGE: "Accès à la page",
-  VIEW_RETURN: "Voir",
-  CONFIRM_RETURN: "Confirmer",
-  DENY_RETURN: "Refuser",
-  ACCESS_PENDING_ACCOUNTS_PAGE: "Accès à la page",
-  VIEW_PENDING_ACCOUNT: "Voir",
-  CONFIRM_PENDING_ACCOUNT: "Confirmer",
-  DELETE_PENDING_ACCOUNT: "Supprimer",
-  ACCESS_CONFIRMED_ACCOUNTS_PAGE: "Accès à la page",
-  VIEW_CONFIRMED_ACCOUNT: "Voir",
-  UPDATE_CONFIRMED_ACCOUNT: "Modifier",
-  DELETE_CONFIRMED_ACCOUNT: "Supprimer",
-  // Roles
-  ACCESS_ROLES_PAGE: "Accès à la page",
-  VIEW_ROLE: "Voir",
-  CREATE_ROLE: "Créer",
-  UPDATE_ROLE: "Modifier",
-  DELETE_ROLE: "Supprimer",
-  // Units
-  ACCESS_UNITS_PAGE: "Accès à la page",
-  VIEW_UNIT: "Voir",
-  CREATE_UNIT: "Créer",
-  UPDATE_UNIT: "Modifier",
-  DELETE_UNIT: "Supprimer",
-  // Notifications
-  ACCESS_NOTIFICATIONS_PAGE: "Accès à la page",
-  VIEW_NOTIFICATION: "Voir les notifications",
-  UPDATE_CALENDAR_EVENT: "Modifier un événement",
-  DELETE_CALENDAR_EVENT: "Supprimer un événement",
-  // Tasks
-  ACCESS_TASKS_PAGE: "Accès à la page",
-  VIEW_TASK: "Voir",
-  CREATE_TASK: "Créer",
-  UPDATE_TASK: "Modifier",
-  UPDATE_TASK_STATUS: "Modifier le statut",
-  DELETE_TASK: "Supprimer",
-  // TVA
-  ACCESS_TVA_PAGE: "Accès à la page",
-  VIEW_TVA: "Voir",
-  CREATE_TVA: "Créer",
-  UPDATE_TVA: "Modifier",
-  DELETE_TVA: "Supprimer",
-  // Mobile app
-  ACCESS_MOBILE_APP: "Accéder à l'application mobile",
-  MANAGE_ALL_CONSTRUCTION_SITES: "Gérer tous les chantiers",
-};
-// -----------------------------------------------------------------------------------------
+import { permissionGroups, permissionLabels } from "@/lib/role-permissions";
 
 const roleNameSchema = z.object({
   name: z.string().min(1, "Le nom du rôle est requis"),
@@ -491,10 +150,12 @@ export function UpdateRoleModal({
         if (!newOpen) resetAndClose();
       }}
     >
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="sm:max-w-xl rounded-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
-            <Shield className="h-5 w-5" />
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
+              <Shield className="h-4 w-4" />
+            </span>
             Modifier le rôle
           </DialogTitle>
         </DialogHeader>
@@ -516,12 +177,18 @@ export function UpdateRoleModal({
               onValueChange={setActiveTab}
               className="w-full"
             >
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="name" className="gap-2">
+              <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-xl bg-muted/70 p-1">
+                <TabsTrigger
+                  value="name"
+                  className="gap-2 rounded-lg py-2 text-xs font-medium data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm sm:text-sm"
+                >
                   <Shield className="h-4 w-4" />
                   Nom du rôle
                 </TabsTrigger>
-                <TabsTrigger value="permissions" className="gap-2">
+                <TabsTrigger
+                  value="permissions"
+                  className="gap-2 rounded-lg py-2 text-xs font-medium data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm sm:text-sm"
+                >
                   <ListChecks className="h-4 w-4" />
                   Permissions
                 </TabsTrigger>
@@ -533,11 +200,15 @@ export function UpdateRoleModal({
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Nom du rôle</FormLabel>
+                      <FormLabel className="flex items-center gap-2">
+                        <Shield className="h-3.5 w-3.5 text-muted-foreground" />
+                        Nom du rôle
+                      </FormLabel>
                       <FormControl>
                         <Input
                           placeholder="Ex: Administrateur, Gestionnaire..."
                           disabled={isLoading}
+                          className="h-11"
                           {...field}
                         />
                       </FormControl>
@@ -552,6 +223,7 @@ export function UpdateRoleModal({
                     variant="outline"
                     onClick={resetAndClose}
                     disabled={isLoading}
+                    className="h-10"
                   >
                     Annuler
                   </Button>
@@ -559,6 +231,7 @@ export function UpdateRoleModal({
                     type="button"
                     onClick={handleNextTab}
                     disabled={isLoading}
+                    className="h-10"
                   >
                     Suivant
                   </Button>
@@ -582,11 +255,11 @@ export function UpdateRoleModal({
                               [group.entity]: open,
                             }))
                           }
-                          className="rounded-lg border border-border bg-card p-3 transition-colors hover:border-border/80"
+                          className="rounded-xl border border-border/70 bg-background p-3 shadow-sm transition-colors hover:border-border"
                         >
                           <CollapsibleTrigger className="flex w-full items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+                              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20">
                                 <Icon className="h-4 w-4" />
                               </div>
                               <span className="text-sm font-medium">
@@ -603,7 +276,7 @@ export function UpdateRoleModal({
                             {group.permissions.map((permKey) => (
                               <div
                                 key={permKey}
-                                className="flex items-center justify-between rounded-md px-3 py-2 hover:bg-muted/50"
+                                className="flex items-center justify-between rounded-md px-3 py-2 transition-colors hover:bg-muted/50"
                               >
                                 <Label
                                   htmlFor={`update-perm-${permKey}`}
@@ -637,10 +310,15 @@ export function UpdateRoleModal({
                     variant="outline"
                     onClick={() => setActiveTab("name")}
                     disabled={isLoading}
+                    className="h-10"
                   >
                     Retour
                   </Button>
-                  <Button type="submit" disabled={isLoading} className="gap-2">
+                  <Button
+                    type="submit"
+                    disabled={isLoading}
+                    className="h-10 gap-2 shadow-sm"
+                  >
                     {isLoading ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (

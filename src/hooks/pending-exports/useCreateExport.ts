@@ -10,6 +10,7 @@ import {
   createExportSchema,
   CreateExportFormData,
   ExportItemFormData,
+  ExportWarehouseStockFormData,
   exportItemSchema,
   ExportType,
 } from "@/models/form-validations/export.schema";
@@ -27,6 +28,7 @@ const EMPTY_ITEM: ExportItemFormData = {
   productId: 0,
   exitedStock: "",
   unitPrice: "",
+  warehouseStocks: [],
 };
 
 type ProductFieldErrors = Record<number, Record<string, string>>;
@@ -34,6 +36,22 @@ type ProductFieldErrors = Record<number, Record<string, string>>;
 /** Products keep their stock hint in the export select, as before. */
 function toExportProductLabel(product: Product): string {
   return `${product.name} (stock: ${Math.trunc(Number(product.stock))})`;
+}
+
+/** Builds the empty per-warehouse split for a product's linked warehouses. */
+function buildWarehouseStocksForProduct(
+  product: Product | undefined,
+): ExportWarehouseStockFormData[] {
+  if (!product) return [];
+  const seen = new Set<number>();
+  const stocks: ExportWarehouseStockFormData[] = [];
+  for (const entry of product.warehouseStocks ?? []) {
+    const warehouseId = Number(entry.warehouseId ?? entry.warehouse?.id ?? 0);
+    if (!warehouseId || seen.has(warehouseId)) continue;
+    seen.add(warehouseId);
+    stocks.push({ warehouseId, exitedStock: "" });
+  }
+  return stocks;
 }
 
 interface UseCreateExportReturn {
@@ -65,6 +83,9 @@ interface UseCreateExportReturn {
   handleSiteSearch: (query: string) => Promise<void>;
   handleSiteLoadMore: () => void;
 
+  // Products loaded so far, keyed by id (used for warehouse-aware hints)
+  productsById: Record<number, Product>;
+
   // Product options (for product items)
   productOptions: IconSelectOption[];
   loadingProducts: boolean;
@@ -83,6 +104,11 @@ interface UseCreateExportReturn {
     index: number,
     field: keyof ExportItemFormData,
     value: string | number,
+  ) => void;
+  updateWarehouseStock: (
+    index: number,
+    warehouseIndex: number,
+    value: string,
   ) => void;
 
   // Submission
@@ -125,6 +151,20 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
     [],
   );
 
+  // Remember loaded product data (including warehouseStocks) across pages.
+  const [productsById, setProductsById] = useState<Record<number, Product>>(
+    {},
+  );
+  const handleProductsLoaded = useCallback((products: Product[]) => {
+    setProductsById((prev) => {
+      const next = { ...prev };
+      for (const product of products) {
+        next[product.id] = product;
+      }
+      return next;
+    });
+  }, []);
+
   // ── Product options (fetched from the API on open / search) ──
   const {
     options: remoteProductOptions,
@@ -139,6 +179,7 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
   } = useRemoteProductOptions({
     getLabel: toExportProductLabel,
     selectedOptions: selectedProducts,
+    onProductsLoaded: handleProductsLoaded,
   });
 
   const productOptions = useMemo(() => {
@@ -155,7 +196,7 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
 
   // ── Product items local state ──────────────────────────
   const [exportItems, setExportItems] = useState<ExportItemFormData[]>([
-    { ...EMPTY_ITEM },
+    { ...EMPTY_ITEM, warehouseStocks: [] },
   ]);
 
   // Drop remembered labels for products that are no longer selected.
@@ -179,6 +220,7 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
       date: "",
       observation: "",
       exportType: undefined,
+      fromWarehouseId: 0,
       warehouseId: 0,
       constructionSiteId: 0,
       // External fields
@@ -190,7 +232,7 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
       transporterName: "",
       transporterMatricule: "",
       // Products
-      exportItems: [{ ...EMPTY_ITEM }],
+      exportItems: [{ ...EMPTY_ITEM, warehouseStocks: [] }],
     },
   });
 
@@ -222,8 +264,10 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
     if (selectedExportType === "to-warehouse") {
       form.setValue("constructionSiteId", 0, { shouldValidate: false });
     } else if (selectedExportType === "to-construction-site") {
+      form.setValue("fromWarehouseId", 0, { shouldValidate: false });
       form.setValue("warehouseId", 0, { shouldValidate: false });
     } else if (selectedExportType === "external") {
+      form.setValue("fromWarehouseId", 0, { shouldValidate: false });
       form.setValue("warehouseId", 0, { shouldValidate: false });
       form.setValue("constructionSiteId", 0, { shouldValidate: false });
     }
@@ -241,6 +285,37 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
       form.setValue("withTransporter", false, { shouldValidate: false });
     }
   }, [selectedExportType, form, isInternalType, isExternalType]);
+
+  // Keep per-warehouse splits in sync with the selected export type and the
+  // product's linked warehouses.
+  useEffect(() => {
+    if (!selectedExportType) return;
+
+    setExportItems((prev) => {
+      let changed = false;
+
+      const next = prev.map((item) => {
+        if (!item.productId) return item;
+
+        if (selectedExportType === "to-warehouse") {
+          if (item.warehouseStocks.length === 0) return item;
+          changed = true;
+          return { ...item, warehouseStocks: [] };
+        }
+
+        const product = productsById[Number(item.productId)];
+        const linked = buildWarehouseStocksForProduct(product);
+        if (item.warehouseStocks.length > 0 || linked.length === 0) {
+          return item;
+        }
+
+        changed = true;
+        return { ...item, warehouseStocks: linked, exitedStock: "" };
+      });
+
+      return changed ? next : prev;
+    });
+  }, [selectedExportType, productsById]);
 
   // ── Load warehouses on mount (not paginated, always fresh) ──
   useEffect(() => {
@@ -322,6 +397,7 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
       const fieldsToValidate: Array<
         | "date"
         | "exportType"
+        | "fromWarehouseId"
         | "warehouseId"
         | "constructionSiteId"
         | "clientName"
@@ -334,6 +410,7 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
 
       if (selectedExportType === "to-warehouse") {
         fieldsToValidate.push(
+          "fromWarehouseId",
           "warehouseId",
           "transporterName",
           "transporterMatricule",
@@ -379,7 +456,10 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
   // ── Product items management ───────────────────────────
 
   const addItem = useCallback(() => {
-    setExportItems((prev) => [...prev, { ...EMPTY_ITEM }]);
+    setExportItems((prev) => [
+      ...prev,
+      { ...EMPTY_ITEM, warehouseStocks: [] },
+    ]);
   }, []);
 
   const removeItem = useCallback((index: number) => {
@@ -396,9 +476,29 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
       value: string | number,
     ) => {
       setExportItems((prev) =>
-        prev.map((item, i) =>
-          i === index ? { ...item, [field]: value } : item,
-        ),
+        prev.map((item, i) => {
+          if (i !== index) return item;
+
+          if (field === "productId") {
+            const selectedId = Number(value);
+            if (Number(item.productId) === selectedId) return item;
+
+            const isPerWarehouse =
+              selectedExportType !== undefined &&
+              selectedExportType !== "to-warehouse";
+
+            return {
+              ...item,
+              productId: selectedId,
+              exitedStock: isPerWarehouse ? "" : item.exitedStock,
+              warehouseStocks: isPerWarehouse
+                ? buildWarehouseStocksForProduct(productsById[selectedId])
+                : [],
+            };
+          }
+
+          return { ...item, [field]: value };
+        }),
       );
 
       if (field === "productId") {
@@ -419,7 +519,15 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
 
       setProductsValidationErrors((prev) => {
         if (!prev[index]) return prev;
-        const { [field]: _, ...rest } = prev[index];
+        const rest = { ...prev[index] };
+        delete rest[field as string];
+        if (field === "productId") {
+          for (const key of Object.keys(rest)) {
+            if (key === "warehouseStocks" || key.startsWith("warehouseStocks.")) {
+              delete rest[key];
+            }
+          }
+        }
         if (Object.keys(rest).length === 0) {
           const updated = { ...prev };
           delete updated[index];
@@ -428,7 +536,49 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
         return { ...prev, [index]: rest };
       });
     },
-    [remoteProductOptions],
+    [remoteProductOptions, selectedExportType, productsById],
+  );
+
+  const updateWarehouseStock = useCallback(
+    (index: number, warehouseIndex: number, value: string) => {
+      setExportItems((prev) =>
+        prev.map((item, i) => {
+          if (i !== index) return item;
+          const warehouseStocks = item.warehouseStocks.map((entry, wi) =>
+            wi === warehouseIndex ? { ...entry, exitedStock: value } : entry,
+          );
+          const total = warehouseStocks.reduce(
+            (sum, entry) => sum + (Number(entry.exitedStock) || 0),
+            0,
+          );
+          const hasAnyValue = warehouseStocks.some(
+            (entry) => entry.exitedStock.trim() !== "",
+          );
+          return {
+            ...item,
+            warehouseStocks,
+            exitedStock: total > 0 || hasAnyValue ? String(total) : "",
+          };
+        }),
+      );
+
+      setProductsValidationErrors((prev) => {
+        if (!prev[index]) return prev;
+        const rest = { ...prev[index] };
+        for (const key of Object.keys(rest)) {
+          if (key === "warehouseStocks" || key.startsWith("warehouseStocks.")) {
+            delete rest[key];
+          }
+        }
+        if (Object.keys(rest).length === 0) {
+          const updated = { ...prev };
+          delete updated[index];
+          return updated;
+        }
+        return { ...prev, [index]: rest };
+      });
+    },
+    [],
   );
 
   // ── Form submission ────────────────────────────────────
@@ -440,16 +590,39 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
     try {
       const currentAccount = useAuthStore.getState().account;
 
-      const exportItemsDto: CreateExportItemDto[] = exportItems.map((item) => ({
-        productId: item.productId,
-        exitedStock: Number(item.exitedStock),
-        unitPrice: Number(item.unitPrice),
-      }));
+      const exportItemsDto: CreateExportItemDto[] = exportItems.map((item) => {
+        if (data.exportType === "to-warehouse") {
+          return {
+            productId: item.productId,
+            exitedStock: Number(item.exitedStock),
+            unitPrice: Number(item.unitPrice),
+          };
+        }
+
+        const warehouseStocks = item.warehouseStocks
+          .map((entry) => ({
+            warehouseId: Number(entry.warehouseId),
+            exitedStock: Number(entry.exitedStock || 0),
+          }))
+          .filter((entry) => entry.exitedStock > 0);
+
+        return {
+          productId: item.productId,
+          exitedStock: warehouseStocks.reduce(
+            (sum, entry) => sum + entry.exitedStock,
+            0,
+          ),
+          unitPrice: Number(item.unitPrice),
+          warehouseStocks,
+        };
+      });
 
       const payload = {
         date: data.date,
         observation: data.observation || undefined,
         exportType: data.exportType,
+        fromWarehouseId:
+          data.exportType === "to-warehouse" ? data.fromWarehouseId : undefined,
         warehouseId:
           data.exportType === "to-warehouse" ? data.warehouseId : undefined,
         constructionSiteId:
@@ -505,8 +678,9 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
 
   const reset = () => {
     form.reset();
-    setExportItems([{ ...EMPTY_ITEM }]);
+    setExportItems([{ ...EMPTY_ITEM, warehouseStocks: [] }]);
     setSelectedProducts([]);
+    setProductsById({});
     setActiveTab("basic");
     setError(null);
     setProductsValidationErrors({});
@@ -534,6 +708,7 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
     handleSiteOpen,
     handleSiteSearch,
     handleSiteLoadMore,
+    productsById,
     productOptions,
     loadingProducts,
     productsError,
@@ -546,6 +721,7 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
     addItem,
     removeItem,
     updateItem,
+    updateWarehouseStock,
     isLoading,
     error,
     onSubmit,

@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import {
+  ReturnAdvancedFilterKey,
   ReturnEntity,
+  ReturnFilterLabels,
   ReturnFilters,
   ListReturnDto,
 } from "@/models/return.model";
@@ -16,6 +18,7 @@ interface PendingReturnState {
   lastPage: boolean;
   searchQuery: string;
   filters: ReturnFilters | null;
+  filterLabels: ReturnFilterLabels;
   isFiltered: boolean;
   isLoading: boolean;
   error: string | null;
@@ -36,7 +39,11 @@ interface PendingReturnState {
   reset: () => void;
   clearError: () => void;
 
-  applyFilters: (filters: ReturnFilters) => Promise<void>;
+  applyFilters: (
+    filters: ReturnFilters,
+    labels?: ReturnFilterLabels,
+  ) => Promise<void>;
+  removeFilter: (key: ReturnAdvancedFilterKey) => Promise<void>;
   clearFilters: () => Promise<void>;
 }
 
@@ -48,6 +55,7 @@ const initialState = {
   lastPage: false,
   searchQuery: "",
   filters: null,
+  filterLabels: {} as ReturnFilterLabels,
   isFiltered: false,
   isLoading: false,
   error: null,
@@ -226,11 +234,37 @@ export const usePendingReturnStore = create<PendingReturnState>()(
     clearError: () => set({ error: null }),
 
     // ── Advanced filters ──────────────────────────
-    applyFilters: async (filters: ReturnFilters) => {
+    applyFilters: async (filters, labels = {}) => {
       set({
         filters,
+        filterLabels: labels,
         page: 1,
         isFiltered: true,
+        error: null,
+      });
+
+      await get().goToPage(1, true, true);
+    },
+
+    removeFilter: async (key: ReturnAdvancedFilterKey) => {
+      const state = get();
+      if (!state.filters) return;
+
+      const nextFilters: ReturnFilters = { ...state.filters };
+      delete nextFilters[key];
+
+      const nextLabels: ReturnFilterLabels = { ...state.filterLabels };
+      delete nextLabels[key];
+
+      const hasAdvancedFilters = Object.values(nextFilters).some(
+        (value) => value !== undefined && value !== null && value !== "",
+      );
+
+      set({
+        filters: hasAdvancedFilters ? nextFilters : null,
+        filterLabels: hasAdvancedFilters ? nextLabels : {},
+        page: 1,
+        isFiltered: Boolean(state.searchQuery.trim()) || hasAdvancedFilters,
         error: null,
       });
 
@@ -240,6 +274,7 @@ export const usePendingReturnStore = create<PendingReturnState>()(
     clearFilters: async () => {
       set({
         filters: null,
+        filterLabels: {},
         searchQuery: "",
         isFiltered: false,
         page: 1,
