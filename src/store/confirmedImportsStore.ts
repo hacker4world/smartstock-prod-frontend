@@ -1,9 +1,15 @@
 import {
+  ImportAdvancedFilterKey,
+  ImportFilterLabels,
   ImportFilters,
   ImportResponse,
+  ImportStats,
   ListImportDto,
 } from "@/models/import-export.dtos";
-import { findFilteredImports } from "@/services/import-export.service";
+import {
+  findFilteredImports,
+  getImportStats,
+} from "@/services/import-export.service";
 import { create } from "zustand";
 import { isAxiosError } from "axios";
 import { createPageCache } from "@/store/pageCache";
@@ -19,7 +25,13 @@ interface ConfirmedImportState {
   // Search & filters
   searchQuery: string;
   filters: ImportFilters | null;
+  filterLabels: ImportFilterLabels;
   isFiltered: boolean;
+
+  // Dashboard stats
+  stats: ImportStats | null;
+  statsLoading: boolean;
+  statsError: string | null;
 
   // UI state
   isLoading: boolean;
@@ -32,6 +44,8 @@ interface ConfirmedImportState {
     throwOnError?: boolean,
   ) => Promise<void>;
   fetchImports: (reset?: boolean) => Promise<void>;
+  refreshImports: () => Promise<void>;
+  fetchStats: () => Promise<void>;
   loadNextPage: () => Promise<void>;
   loadPreviousPage: () => Promise<void>;
   setSearchQuery: (query: string) => void;
@@ -44,7 +58,11 @@ interface ConfirmedImportState {
   addImport: (importItem: ImportResponse) => void;
 
   // Advanced filters
-  applyFilters: (filters: ImportFilters) => Promise<void>;
+  applyFilters: (
+    filters: ImportFilters,
+    labels?: ImportFilterLabels,
+  ) => Promise<void>;
+  removeFilter: (key: ImportAdvancedFilterKey) => Promise<void>;
   clearFilters: () => Promise<void>;
 }
 
@@ -56,7 +74,11 @@ const initialState = {
   lastPage: false,
   searchQuery: "",
   filters: null as ImportFilters | null,
+  filterLabels: {} as ImportFilterLabels,
   isFiltered: false,
+  stats: null as ImportStats | null,
+  statsLoading: false,
+  statsError: null as string | null,
   isLoading: false,
   error: null as string | null,
 };
@@ -105,6 +127,8 @@ function buildFilters(
       filters.dateTo = advancedFilters.dateTo;
     if (advancedFilters.productId !== undefined)
       filters.productId = advancedFilters.productId;
+    if (advancedFilters.warehouseId !== undefined)
+      filters.warehouseId = advancedFilters.warehouseId;
     if (advancedFilters.unitPriceFrom !== undefined)
       filters.unitPriceFrom = advancedFilters.unitPriceFrom;
     if (advancedFilters.unitPriceTo !== undefined)
@@ -194,6 +218,28 @@ export const useConfirmedImportStore = create<ConfirmedImportState>()((set, get)
     await get().goToPage(targetPage, reset);
   },
 
+  refreshImports: async () => {
+    if (get().isLoading) return;
+    await Promise.all([get().goToPage(1, true), get().fetchStats()]);
+  },
+
+  fetchStats: async () => {
+    set({ statsLoading: true, statsError: null });
+    try {
+      const response = await getImportStats(true);
+      set({ stats: response.data });
+    } catch (err: unknown) {
+      set({
+        statsError: extractErrorMessage(
+          err,
+          "Impossible de charger les statistiques",
+        ),
+      });
+    } finally {
+      set({ statsLoading: false });
+    }
+  },
+
   loadNextPage: async () => {
     const state = get();
     if (state.lastPage || state.isLoading) return;
@@ -260,11 +306,37 @@ export const useConfirmedImportStore = create<ConfirmedImportState>()((set, get)
 
   // ── Advanced filters ─────────────────────────
 
-  applyFilters: async (filters: ImportFilters) => {
+  applyFilters: async (filters: ImportFilters, labels = {}) => {
     set({
       filters,
+      filterLabels: labels,
       page: 1,
       isFiltered: true,
+      error: null,
+    });
+
+    await get().goToPage(1, true, true);
+  },
+
+  removeFilter: async (key: ImportAdvancedFilterKey) => {
+    const state = get();
+    if (!state.filters) return;
+
+    const nextFilters: ImportFilters = { ...state.filters };
+    delete nextFilters[key];
+
+    const nextLabels: ImportFilterLabels = { ...state.filterLabels };
+    delete nextLabels[key];
+
+    const hasAdvancedFilters = Object.values(nextFilters).some(
+      (value) => value !== undefined && value !== null && value !== "",
+    );
+
+    set({
+      filters: hasAdvancedFilters ? nextFilters : null,
+      filterLabels: hasAdvancedFilters ? nextLabels : {},
+      page: 1,
+      isFiltered: Boolean(state.searchQuery.trim()) || hasAdvancedFilters,
       error: null,
     });
 
@@ -274,6 +346,7 @@ export const useConfirmedImportStore = create<ConfirmedImportState>()((set, get)
   clearFilters: async () => {
     set({
       filters: null,
+      filterLabels: {},
       searchQuery: "",
       isFiltered: false,
       page: 1,

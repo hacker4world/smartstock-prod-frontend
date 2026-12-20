@@ -2,7 +2,11 @@
 import { useState, useEffect, useCallback } from "react";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
 import { usePendingRequestStore } from "@/store/pendingRequestsStore";
-import { ProductRequestFilters } from "@/models/request.model";
+import {
+  ProductRequestFilters,
+  RequestAdvancedFilterKey,
+  RequestFilterLabels,
+} from "@/models/request.model";
 import { useRemoteSiteOptions } from "@/hooks/sites/useRemoteSiteOptions";
 import { useRemoteProductOptions } from "@/hooks/articles/useRemoteProductOptions";
 import { useRemoteAccountOptions } from "@/hooks/accounts/useRemoteAccountOptions";
@@ -149,7 +153,58 @@ export function useFilterPendingRequestsModal(
     setError(null);
     try {
       const filters = buildFilterFromInputs();
-      await usePendingRequestStore.getState().applyFilters(filters);
+
+      const currentState = usePendingRequestStore.getState();
+      const previousFilters = currentState.filters;
+      const previousLabels = currentState.filterLabels;
+
+      const resolveOptionLabel = (
+        key: RequestAdvancedFilterKey,
+        rawValue: string,
+        options: IconSelectOption[],
+      ): string | undefined => {
+        const value = rawValue.trim();
+        if (!value) return undefined;
+        const previousValue = previousFilters?.[key];
+        if (
+          previousValue !== undefined &&
+          String(previousValue) === value &&
+          previousLabels[key]
+        ) {
+          return previousLabels[key];
+        }
+        return (
+          options.find((option) => String(option.value) === value)?.label ??
+          `#${value}`
+        );
+      };
+
+      const labels: RequestFilterLabels = {};
+      if (filters.constructionSiteId !== undefined) {
+        labels.constructionSiteId = resolveOptionLabel(
+          "constructionSiteId",
+          constructionSiteInput,
+          constructionSiteOptions,
+        );
+      }
+      if (filters.dateFrom !== undefined) labels.dateFrom = filters.dateFrom;
+      if (filters.dateTo !== undefined) labels.dateTo = filters.dateTo;
+      if (filters.productId !== undefined) {
+        labels.productId = resolveOptionLabel(
+          "productId",
+          productInput,
+          productOptions,
+        );
+      }
+      if (filters.accountId !== undefined) {
+        labels.accountId = resolveOptionLabel(
+          "accountId",
+          accountInput,
+          accountOptions,
+        );
+      }
+
+      await usePendingRequestStore.getState().applyFilters(filters, labels);
       toast.success("Filtres appliqués avec succès");
       onClose();
     } catch (err) {
@@ -160,7 +215,16 @@ export function useFilterPendingRequestsModal(
     } finally {
       setIsLoading(false);
     }
-  }, [buildFilterFromInputs, onClose]);
+  }, [
+    buildFilterFromInputs,
+    onClose,
+    constructionSiteInput,
+    constructionSiteOptions,
+    productInput,
+    productOptions,
+    accountInput,
+    accountOptions,
+  ]);
 
   const handleReset = useCallback(async () => {
     setIsLoading(true);

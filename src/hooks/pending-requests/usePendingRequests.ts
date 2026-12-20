@@ -1,4 +1,7 @@
-import { ProductRequestEntity } from "@/models/request.model";
+import {
+  ProductRequestEntity,
+  RequestAdvancedFilterKey,
+} from "@/models/request.model";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { usePendingRequestStore } from "@/store/pendingRequestsStore";
@@ -38,13 +41,35 @@ export function usePendingRequests() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Keep the visible search box aligned with the store (e.g. after reset).
+  useEffect(() => {
+    setSearchInput(store.searchQuery);
+  }, [store.searchQuery]);
+
   const handleSearchSubmit = () => {
     store.setSearchQuery(searchInput);
     if (searchInput.trim() === "") {
-      store.clearSearch();
+      void store.clearSearch().catch(() => {});
     } else {
-      store.searchRequests();
+      void store.searchRequests().catch(() => {});
     }
+  };
+
+  // Clear only the search query, preserving any active advanced filters.
+  const handleClearSearch = () => {
+    setSearchInput("");
+    void store.clearSearch().catch(() => {});
+  };
+
+  // Reset the search and every advanced filter, then reload an unfiltered page 1.
+  const handleResetFilters = () => {
+    setSearchInput("");
+    void store.clearFilters().catch(() => {});
+  };
+
+  // Remove a single advanced filter chip from the list.
+  const handleRemoveFilter = (key: RequestAdvancedFilterKey) => {
+    void store.removeFilter(key).catch(() => {});
   };
 
   const handleConfirmDelete = async (): Promise<boolean> => {
@@ -100,6 +125,13 @@ export function usePendingRequests() {
     void store.clearFilters().catch(() => {});
   };
 
+  // Number of advanced filter fields currently applied.
+  const advancedFilterCount = store.filters
+    ? Object.values(store.filters).filter(
+        (value) => value !== undefined && value !== null && value !== "",
+      ).length
+    : 0;
+
   return {
     // Data
     requests: store.requests,
@@ -111,10 +143,17 @@ export function usePendingRequests() {
     error: store.error,
     isFiltered: store.isFiltered,
 
-    // Search
+    // Search & filters
     searchInput,
+    searchQuery: store.searchQuery,
     setSearchInput,
     handleSearchSubmit,
+    handleClearSearch,
+    handleResetFilters,
+    filters: store.filters,
+    filterLabels: store.filterLabels,
+    advancedFilterCount,
+    handleRemoveFilter,
     clearSearch: store.clearSearch,
 
     // Delete

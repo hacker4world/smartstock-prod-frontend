@@ -56,17 +56,6 @@ export interface UpdateExportDto {
   exportItems?: UpdateExportItemDto[];
 }
 
-export interface ExportFilters {
-  observation?: string;
-  exportType?: ExportType;
-  warehouseId?: number;
-  constructionSiteId?: number;
-  confirmed?: boolean;
-  dateFrom?: string;
-  dateTo?: string;
-  productId?: number;
-}
-
 export interface ListExportDto {
   page?: number;
   pageSize?: number;
@@ -158,3 +147,16 @@ export interface ExportFilters {
   productId?: number;
   accountId?: number; // ← NEW
 }
+
+export type ExportAdvancedFilterKey =
+  | "exportType"
+  | "warehouseId"
+  | "constructionSiteId"
+  | "dateFrom"
+  | "dateTo"
+  | "productId"
+  | "accountId";
+
+export type ExportFilterLabels = Partial<
+  Record<ExportAdvancedFilterKey, string>
+>;

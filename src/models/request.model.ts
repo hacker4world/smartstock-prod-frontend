@@ -25,6 +25,17 @@ export interface ProductRequestEntity {
   ficheExpedition: string;
 }
 
+export type RequestAdvancedFilterKey =
+  | "constructionSiteId"
+  | "dateFrom"
+  | "dateTo"
+  | "productId"
+  | "accountId";
+
+export type RequestFilterLabels = Partial<
+  Record<RequestAdvancedFilterKey, string>
+>;
+
 export interface ProductRequestFilters {
   observation?: string;
   confirmed?: boolean;

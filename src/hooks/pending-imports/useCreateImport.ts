@@ -7,6 +7,7 @@ import {
   createImportSchema,
   CreateImportFormData,
   ImportItemFormData,
+  ImportWarehouseStockFormData,
   importItemSchema,
 } from "@/models/form-validations/import.schema";
 import axios from "axios";
@@ -17,6 +18,7 @@ import { usePendingImportStore } from "@/store/pendingImportStore";
 import { useRemoteSupplierOptions } from "@/hooks/suppliers/useRemoteSupplierOptions";
 import { useRemoteManufacturerOptions } from "@/hooks/manufacturers/useRemoteManufacturerOptions";
 import { useRemoteProductOptions } from "@/hooks/articles/useRemoteProductOptions";
+import type { Product } from "@/models/Product.model";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/authStore";
 
@@ -24,11 +26,42 @@ export type ImportTab = "basic" | "products" | "documents";
 
 const EMPTY_ITEM: ImportItemFormData = {
   productId: 0,
-  enteredStock: "",
   unitPrice: "",
+  warehouseStocks: [],
 };
 
 type ProductFieldErrors = Record<number, Record<string, string>>;
+
+/**
+ * Validates the product rows and returns per-item, per-field error messages.
+ * Shared by the section navigation and the submit handler so the same errors
+ * are surfaced whichever action the user takes.
+ */
+function collectProductErrors(
+  items: ImportItemFormData[],
+): ProductFieldErrors {
+  const result = z.array(importItemSchema).safeParse(items);
+  if (result.success) return {};
+
+  const fieldErrors: ProductFieldErrors = {};
+  for (const issue of result.error.issues) {
+    const path = issue.path;
+    if (path.length < 2) continue;
+    const itemIndex = Number(path[0]);
+    const fieldName = path
+      .slice(1)
+      .map((segment) => String(segment))
+      .join(".");
+    if (!fieldErrors[itemIndex]) {
+      fieldErrors[itemIndex] = {};
+    }
+    // Only set the first error per field (Zod may return multiple)
+    if (!fieldErrors[itemIndex][fieldName]) {
+      fieldErrors[itemIndex][fieldName] = issue.message;
+    }
+  }
+  return fieldErrors;
+}
 
 interface UseCreateImportReturn {
   form: ReturnType<typeof useForm<CreateImportFormData>>;
@@ -71,12 +104,18 @@ interface UseCreateImportReturn {
 
   // Product items management
   importItems: ImportItemFormData[];
+  getWarehouseOptionsForProduct: (productId: number) => IconSelectOption[];
   addItem: () => void;
   removeItem: (index: number) => void;
   updateItem: (
     index: number,
-    field: keyof ImportItemFormData,
+    field: "productId" | "unitPrice",
     value: string | number,
+  ) => void;
+  updateWarehouseStock: (
+    index: number,
+    warehouseIndex: number,
+    value: string,
   ) => void;
 
   // Files
@@ -89,6 +128,8 @@ interface UseCreateImportReturn {
   isLoading: boolean;
   error: string | null;
   onSubmit: (data: CreateImportFormData) => Promise<void>;
+  /** Validates the product rows and surfaces their inline errors. */
+  validateItems: () => boolean;
   reset: () => void;
   productsValidationErrors: ProductFieldErrors;
   documentsError: string | null;
@@ -128,6 +169,21 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
   const [selectedProducts, setSelectedProducts] = useState<IconSelectOption[]>(
     [],
   );
+  // Full product data (including linked warehouses) indexed by product id.
+  const [productDetails, setProductDetails] = useState<
+    Record<number, Product>
+  >({});
+
+  const handleProductsLoaded = useCallback((products: Product[]) => {
+    if (products.length === 0) return;
+    setProductDetails((prev) => {
+      const next = { ...prev };
+      for (const product of products) {
+        next[Number(product.id)] = product;
+      }
+      return next;
+    });
+  }, []);
 
   const {
     options: remoteProductOptions,
@@ -139,7 +195,46 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
     handleSearch: handleProductSearch,
     loadMore: handleProductLoadMore,
     reset: resetProductOptions,
-  } = useRemoteProductOptions({ selectedOptions: selectedProducts });
+  } = useRemoteProductOptions({
+    selectedOptions: selectedProducts,
+    onProductsLoaded: handleProductsLoaded,
+  });
+
+  const getWarehouseOptionsForProduct = useCallback(
+    (productId: number): IconSelectOption[] => {
+      const product = productDetails[Number(productId)];
+      if (!product) return [];
+      return (product.warehouseStocks ?? [])
+        .map((entry) => {
+          const warehouseId = Number(
+            entry.warehouseId ?? entry.warehouse?.id ?? 0,
+          );
+          const label = entry.warehouse?.name || `Dépôt #${warehouseId}`;
+          return {
+            value: warehouseId,
+            label,
+            description: `Stock actuel : ${Number(entry.stock ?? 0)}`,
+          };
+        })
+        .filter((option) => option.value > 0);
+    },
+    [productDetails],
+  );
+
+  const buildWarehouseStocks = useCallback(
+    (productId: number): ImportWarehouseStockFormData[] => {
+      const seen = new Set<number>();
+      const stocks: ImportWarehouseStockFormData[] = [];
+      for (const option of getWarehouseOptionsForProduct(productId)) {
+        const warehouseId = Number(option.value);
+        if (seen.has(warehouseId)) continue;
+        seen.add(warehouseId);
+        stocks.push({ warehouseId, enteredStock: "" });
+      }
+      return stocks;
+    },
+    [getWarehouseOptionsForProduct],
+  );
 
   const productOptions = useMemo(() => {
     const map = new Map<string, IconSelectOption>();
@@ -185,6 +280,15 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
 
   const [documentsError, setDocumentsError] = useState<string | null>(null);
 
+  // Clear the document error as soon as both required files are provided.
+  useEffect(() => {
+    if (!bonDeCommandeFile || !bonDeLivraisonFile) return;
+    if (documentsError) {
+      setDocumentsError(null);
+      setError((current) => (current === documentsError ? null : current));
+    }
+  }, [bonDeCommandeFile, bonDeLivraisonFile, documentsError]);
+
   const form = useForm<CreateImportFormData>({
     resolver: zodResolver(createImportSchema),
     defaultValues: {
@@ -197,49 +301,26 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
   });
 
   useEffect(() => {
-    form.setValue(
-      "importItems",
-      importItems as [
-        typeof importItemSchema._type,
-        ...(typeof importItemSchema._type)[],
-      ],
-      {
-        shouldValidate: false,
-        shouldDirty: false,
-      },
-    );
+    form.setValue("importItems", importItems, {
+      shouldValidate: false,
+      shouldDirty: false,
+    });
   }, [importItems, form]);
 
   // ── Tab navigation ──────────────────────────────────────
+  const validateItems = useCallback(() => {
+    const fieldErrors = collectProductErrors(importItems);
+    setProductsValidationErrors(fieldErrors);
+    return Object.keys(fieldErrors).length === 0;
+  }, [importItems]);
+
   const goToNextTab = useCallback(async () => {
     let isValid = true;
 
     if (activeTab === "basic") {
       isValid = await form.trigger(["date", "supplierId", "manufacturerId"]);
     } else if (activeTab === "products") {
-      const result = z.array(importItemSchema).safeParse(importItems);
-      if (!result.success) {
-        isValid = false;
-        // Parse Zod issues into per-item, per-field errors
-        const fieldErrors: ProductFieldErrors = {};
-        for (const issue of result.error.issues) {
-          const path = issue.path;
-          if (path.length >= 2) {
-            const itemIndex = path[0] as number;
-            const fieldName = path[1] as string;
-            if (!fieldErrors[itemIndex]) {
-              fieldErrors[itemIndex] = {};
-            }
-            // Only set the first error per field (Zod may return multiple)
-            if (!fieldErrors[itemIndex][fieldName]) {
-              fieldErrors[itemIndex][fieldName] = issue.message;
-            }
-          }
-        }
-        setProductsValidationErrors(fieldErrors);
-      } else {
-        setProductsValidationErrors({});
-      }
+      isValid = validateItems();
     }
 
     if (isValid) {
@@ -249,7 +330,7 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
         return prev;
       });
     }
-  }, [activeTab, form, importItems]);
+  }, [activeTab, form, validateItems]);
 
   const goToPrevTab = useCallback(() => {
     setActiveTab((prev) => {
@@ -271,16 +352,50 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
     });
   }, []);
 
+  const clearItemValidationErrors = useCallback(
+    (index: number, field: string) => {
+      setProductsValidationErrors((prev) => {
+        if (!prev[index]) return prev;
+        const rest = { ...prev[index] };
+        delete rest[field];
+        if (field === "productId") {
+          for (const key of Object.keys(rest)) {
+            if (key === "warehouseStocks" || key.startsWith("warehouseStocks.")) {
+              delete rest[key];
+            }
+          }
+        }
+        if (Object.keys(rest).length === 0) {
+          const updated = { ...prev };
+          delete updated[index];
+          return updated;
+        }
+        return { ...prev, [index]: rest };
+      });
+    },
+    [],
+  );
+
   const updateItem = useCallback(
     (
       index: number,
-      field: keyof ImportItemFormData,
+      field: "productId" | "unitPrice",
       value: string | number,
     ) => {
       setImportItems((prev) =>
-        prev.map((item, i) =>
-          i === index ? { ...item, [field]: value } : item,
-        ),
+        prev.map((item, i) => {
+          if (i !== index) return item;
+          if (field === "productId") {
+            const selectedId = Number(value);
+            if (Number(item.productId) === selectedId) return item;
+            return {
+              ...item,
+              productId: selectedId,
+              warehouseStocks: buildWarehouseStocks(selectedId),
+            };
+          }
+          return { ...item, unitPrice: String(value) };
+        }),
       );
 
       if (field === "productId") {
@@ -299,9 +414,35 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
         }
       }
 
+      clearItemValidationErrors(index, field);
+    },
+    [remoteProductOptions, buildWarehouseStocks, clearItemValidationErrors],
+  );
+
+  const updateWarehouseStock = useCallback(
+    (index: number, warehouseIndex: number, value: string) => {
+      setImportItems((prev) =>
+        prev.map((item, i) => {
+          if (i !== index) return item;
+          return {
+            ...item,
+            warehouseStocks: item.warehouseStocks.map((entry, wi) =>
+              wi === warehouseIndex
+                ? { ...entry, enteredStock: value }
+                : entry,
+            ),
+          };
+        }),
+      );
+
       setProductsValidationErrors((prev) => {
         if (!prev[index]) return prev;
-        const { [field]: _, ...rest } = prev[index];
+        const rest = { ...prev[index] };
+        for (const key of Object.keys(rest)) {
+          if (key === "warehouseStocks" || key.startsWith("warehouseStocks.")) {
+            delete rest[key];
+          }
+        }
         if (Object.keys(rest).length === 0) {
           const updated = { ...prev };
           delete updated[index];
@@ -310,17 +451,35 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
         return { ...prev, [index]: rest };
       });
     },
-    [remoteProductOptions],
+    [],
   );
 
   // ── Form submission (placeholder) ───────────────────────
   const onSubmit = async (data: CreateImportFormData) => {
     setError(null);
+    setDocumentsError(null);
 
-    if (!bonDeCommandeFile && !bonDeLivraisonFile) {
-      setDocumentsError(
-        "Veuillez joindre au moins un document (bon de commande ou bon de livraison).",
+    // Validate the product rows first: they are not bound to a FormField, so
+    // their errors would otherwise be invisible.
+    if (!validateItems()) {
+      setError(
+        "Veuillez compléter les informations des produits avant de créer l'entrée.",
       );
+      return;
+    }
+
+    // Both documents (bon de commande AND bon de livraison) are mandatory.
+    const missingDocuments: string[] = [];
+    if (!bonDeCommandeFile) missingDocuments.push("bon de commande");
+    if (!bonDeLivraisonFile) missingDocuments.push("bon de livraison");
+    if (missingDocuments.length > 0) {
+      const message = `Veuillez joindre ${
+        missingDocuments.length > 1
+          ? "les documents suivants"
+          : "le document suivant"
+      } : ${missingDocuments.join(" et ")}.`;
+      setDocumentsError(message);
+      setError(message);
       return;
     }
 
@@ -332,8 +491,13 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
       // Convert form items to DTO format (strings → numbers)
       const importItemsDto: CreateImportItemDto[] = importItems.map((item) => ({
         productId: item.productId,
-        enteredStock: Number(item.enteredStock),
         unitPrice: Number(item.unitPrice),
+        warehouseStocks: item.warehouseStocks
+          .map((entry) => ({
+            warehouseId: Number(entry.warehouseId),
+            enteredStock: Number(entry.enteredStock || 0),
+          }))
+          .filter((entry) => entry.enteredStock > 0),
       }));
 
       const payload = {
@@ -387,6 +551,7 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
     form.reset();
     setImportItems([{ ...EMPTY_ITEM }]);
     setSelectedProducts([]);
+    setProductDetails({});
     setBonDeCommandeFile(null);
     setBonDeLivraisonFile(null);
     setActiveTab("basic");
@@ -431,9 +596,11 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
     handleProductSearch,
     handleProductLoadMore,
     importItems,
+    getWarehouseOptionsForProduct,
     addItem,
     removeItem,
     updateItem,
+    updateWarehouseStock,
     bonDeCommandeFile,
     bonDeLivraisonFile,
     setBonDeCommandeFile,
@@ -442,6 +609,7 @@ export function useCreateImport(onSuccess: () => void): UseCreateImportReturn {
     productsValidationErrors,
     error,
     onSubmit,
+    validateItems,
     reset,
     documentsError,
   };

@@ -4,6 +4,7 @@ import {
   ListImportDto,
   SuccessResponse,
   ImportResponse,
+  ImportStats,
   PaginatedImportsResponse,
 } from "@/models/import-export.dtos";
 import { apiClient } from "./axios.client";
@@ -122,9 +123,21 @@ export async function deleteImport(id: number): Promise<SuccessResponse<null>> {
   return response.data;
 }
 
-/** GET /imports/export/excel — Download every import as an Excel file */
-export function exportImportsToExcel() {
+/** GET /imports/stats?confirmed=... — Aggregated counters for the listing cards */
+export async function getImportStats(
+  confirmed: boolean,
+): Promise<SuccessResponse<ImportStats>> {
+  const response = await apiClient.get<SuccessResponse<ImportStats>>(
+    `${BASE_URL}/stats`,
+    { params: { confirmed } },
+  );
+  return response.data;
+}
+
+/** GET /imports/export/excel?confirmed=... — Download matching imports as an Excel file */
+export function exportImportsToExcel(confirmed?: boolean) {
   return apiClient.get<Blob>(`${BASE_URL}/export/excel`, {
+    params: confirmed === undefined ? undefined : { confirmed },
     responseType: "blob",
     timeout: 60000,
   });

@@ -4,6 +4,8 @@ import {
   ProductRequestEntity,
   ProductRequestFilters,
   ListProductRequestDto,
+  RequestAdvancedFilterKey,
+  RequestFilterLabels,
 } from "@/models/request.model";
 import { findFilteredRequests } from "@/services/request.service";
 import { isAxiosError } from "axios";
@@ -17,6 +19,7 @@ interface ConfirmedRequestState {
   lastPage: boolean;
   searchQuery: string;
   filters: ProductRequestFilters | null;
+  filterLabels: RequestFilterLabels;
   isFiltered: boolean;
   isLoading: boolean;
   error: string | null;
@@ -32,7 +35,11 @@ interface ConfirmedRequestState {
   setSearchQuery: (query: string) => void;
   searchRequests: () => Promise<void>;
   clearSearch: () => Promise<void>;
-  applyFilters: (filters: ProductRequestFilters) => Promise<void>;
+  applyFilters: (
+    filters: ProductRequestFilters,
+    labels?: RequestFilterLabels,
+  ) => Promise<void>;
+  removeFilter: (key: RequestAdvancedFilterKey) => Promise<void>;
   clearFilters: () => Promise<void>;
   removeRequest: (id: number) => void; // still needed if ever we want to remove from UI
   reset: () => void;
@@ -46,7 +53,8 @@ const initialState = {
   pageSize: 20,
   lastPage: false,
   searchQuery: "",
-  filters: null,
+  filters: null as ProductRequestFilters | null,
+  filterLabels: {} as RequestFilterLabels,
   isFiltered: false,
   isLoading: false,
   error: null,
@@ -194,9 +202,10 @@ export const useConfirmedRequestStore = create<ConfirmedRequestState>()(
       await get().goToPage(1, true);
     },
 
-    applyFilters: async (filters: ProductRequestFilters) => {
+    applyFilters: async (filters: ProductRequestFilters, labels = {}) => {
       set({
         filters,
+        filterLabels: labels,
         page: 1,
         isFiltered: true,
         error: null,
@@ -204,9 +213,35 @@ export const useConfirmedRequestStore = create<ConfirmedRequestState>()(
       await get().goToPage(1, true, true);
     },
 
+    removeFilter: async (key: RequestAdvancedFilterKey) => {
+      const state = get();
+      if (!state.filters) return;
+
+      const nextFilters: ProductRequestFilters = { ...state.filters };
+      delete nextFilters[key];
+
+      const nextLabels: RequestFilterLabels = { ...state.filterLabels };
+      delete nextLabels[key];
+
+      const hasAdvancedFilters = Object.values(nextFilters).some(
+        (value) => value !== undefined && value !== null && value !== "",
+      );
+
+      set({
+        filters: hasAdvancedFilters ? nextFilters : null,
+        filterLabels: hasAdvancedFilters ? nextLabels : {},
+        page: 1,
+        isFiltered: Boolean(state.searchQuery.trim()) || hasAdvancedFilters,
+        error: null,
+      });
+
+      await get().goToPage(1, true, true);
+    },
+
     clearFilters: async () => {
       set({
         filters: null,
+        filterLabels: {},
         searchQuery: "",
         isFiltered: false,
         page: 1,

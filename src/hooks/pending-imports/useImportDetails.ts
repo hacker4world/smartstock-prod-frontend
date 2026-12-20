@@ -71,17 +71,18 @@ export function useImportDetails(
       // The supplier may have been deleted after the import was created;
       // the import then simply has no supplier.
       const supplier = confirmedImport.supplier;
+      const supplierDetails = supplier as Partial<SupplierModel> | null;
       const supplierModel: SupplierModel | null = supplier
         ? {
             id: supplier.id,
             name: supplier.name,
             contact: supplier.contact,
-            createdAt:
-              (supplier as SupplierModel).createdAt ??
-              new Date().toISOString(),
-            updatedAt:
-              (supplier as SupplierModel).updatedAt ??
-              new Date().toISOString(),
+            address: supplierDetails?.address ?? null,
+            locationType: supplierDetails?.locationType ?? "manual",
+            lat: supplierDetails?.lat ?? null,
+            long: supplierDetails?.long ?? null,
+            createdAt: supplierDetails?.createdAt ?? new Date().toISOString(),
+            updatedAt: supplierDetails?.updatedAt ?? new Date().toISOString(),
           }
         : null;
 
@@ -93,9 +94,20 @@ export function useImportDetails(
             ? existingArticle.suppliers?.some((s) => s.id === supplierModel.id)
             : false;
 
+          const productWarehouses = item.product.warehouseStocks?.map(
+            (entry) => ({
+              warehouseId: Number(
+                entry.warehouseId ?? entry.warehouse?.id ?? 0,
+              ),
+              warehouseName: entry.warehouse?.name ?? "",
+              stock: Number(entry.stock ?? 0),
+            }),
+          );
+
           updateArticle(item.product.id, {
-            currentStock: item.product.stock,
-            averagePrice: item.product.averagePrice,
+            currentStock: Number(item.product.stock),
+            averagePrice: Number(item.product.averagePrice),
+            ...(productWarehouses ? { warehouses: productWarehouses } : {}),
             suppliers:
               supplierModel && !supplierExists
                 ? [...(existingArticle.suppliers || []), supplierModel]

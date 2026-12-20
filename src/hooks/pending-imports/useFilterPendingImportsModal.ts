@@ -1,11 +1,16 @@
 import { useState, useEffect, useCallback } from "react";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
 import { usePendingImportStore } from "@/store/pendingImportStore";
-import { ImportFilters } from "@/models/import-export.dtos";
+import {
+  ImportAdvancedFilterKey,
+  ImportFilterLabels,
+  ImportFilters,
+} from "@/models/import-export.dtos";
 import { useRemoteSupplierOptions } from "@/hooks/suppliers/useRemoteSupplierOptions";
 import { useRemoteManufacturerOptions } from "@/hooks/manufacturers/useRemoteManufacturerOptions";
 import { useRemoteProductOptions } from "@/hooks/articles/useRemoteProductOptions";
 import { useRemoteAccountOptions } from "@/hooks/accounts/useRemoteAccountOptions";
+import { getAllWarehouses } from "@/services/warehouse.service";
 import axios from "axios";
 import { toast } from "sonner";
 
@@ -21,6 +26,8 @@ interface UseFilterPendingImportsModalReturn {
   setDateToInput: (value: string) => void;
   productInput: string;
   setProductInput: (value: string) => void;
+  warehouseInput: string;
+  setWarehouseInput: (value: string) => void;
   unitPriceFromInput: string;
   setUnitPriceFromInput: (value: string) => void;
   unitPriceToInput: string;
@@ -62,6 +69,11 @@ interface UseFilterPendingImportsModalReturn {
   handleProductSearch: (query: string) => Promise<void>;
   handleProductLoadMore: () => void;
 
+  // Warehouse options
+  warehouseOptions: IconSelectOption[];
+  loadingWarehouses: boolean;
+  warehousesError: string | null;
+
   // Account options
   accountOptions: IconSelectOption[];
   loadingAccounts: boolean;
@@ -91,6 +103,7 @@ export function useFilterPendingImportsModal(
   const [dateFromInput, setDateFromInput] = useState("");
   const [dateToInput, setDateToInput] = useState("");
   const [productInput, setProductInput] = useState("");
+  const [warehouseInput, setWarehouseInput] = useState("");
   const [unitPriceFromInput, setUnitPriceFromInput] = useState("");
   const [unitPriceToInput, setUnitPriceToInput] = useState("");
   const [enteredStockFromInput, setEnteredStockFromInput] = useState("");
@@ -110,6 +123,8 @@ export function useFilterPendingImportsModal(
         setDateToInput(storeFilters.dateTo);
       if (storeFilters.productId !== undefined)
         setProductInput(String(storeFilters.productId));
+      if (storeFilters.warehouseId !== undefined)
+        setWarehouseInput(String(storeFilters.warehouseId));
       if (storeFilters.unitPriceFrom !== undefined)
         setUnitPriceFromInput(String(storeFilters.unitPriceFrom));
       if (storeFilters.unitPriceTo !== undefined)
@@ -125,6 +140,50 @@ export function useFilterPendingImportsModal(
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // ── Warehouse options (not paginated) ───────────
+  const [warehouseOptions, setWarehouseOptions] = useState<IconSelectOption[]>(
+    [],
+  );
+  const [loadingWarehouses, setLoadingWarehouses] = useState(false);
+  const [warehousesError, setWarehousesError] = useState<string | null>(null);
+
+  const loadWarehousesFromApi = useCallback(async () => {
+    setLoadingWarehouses(true);
+    setWarehousesError(null);
+
+    try {
+      const response = await getAllWarehouses();
+      setWarehouseOptions(
+        response.data.map((warehouse) => ({
+          value: warehouse.id,
+          label: warehouse.name,
+        })),
+      );
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err)) {
+        if (err.response) {
+          const apiMessage = (err.response.data as { message?: string })
+            ?.message;
+          setWarehousesError(
+            apiMessage || "Erreur lors du chargement des dépôts",
+          );
+        } else {
+          setWarehousesError(
+            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
+          );
+        }
+      } else {
+        setWarehousesError("Erreur lors du chargement des dépôts");
+      }
+    } finally {
+      setLoadingWarehouses(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadWarehousesFromApi();
+  }, [loadWarehousesFromApi]);
 
   // ── Relationship options (fetched from the API on open / search, never cached) ──
   const {
@@ -199,6 +258,9 @@ export function useFilterPendingImportsModal(
     if (productInput.trim()) {
       filters.productId = Number(productInput);
     }
+    if (warehouseInput.trim()) {
+      filters.warehouseId = Number(warehouseInput);
+    }
     if (unitPriceFromInput.trim()) {
       filters.unitPriceFrom = Number(unitPriceFromInput);
     }
@@ -222,6 +284,7 @@ export function useFilterPendingImportsModal(
     dateFromInput,
     dateToInput,
     productInput,
+    warehouseInput,
     unitPriceFromInput,
     unitPriceToInput,
     enteredStockFromInput,
@@ -236,7 +299,84 @@ export function useFilterPendingImportsModal(
 
     try {
       const filters = buildFilterFromInputs();
-      await usePendingImportStore.getState().applyFilters(filters);
+
+      const currentState = usePendingImportStore.getState();
+      const previousFilters = currentState.filters;
+      const previousLabels = currentState.filterLabels;
+
+      const resolveOptionLabel = (
+        key: ImportAdvancedFilterKey,
+        rawValue: string,
+        options: IconSelectOption[],
+      ): string | undefined => {
+        const value = rawValue.trim();
+        if (!value) return undefined;
+        const previousValue = previousFilters?.[key];
+        if (
+          previousValue !== undefined &&
+          String(previousValue) === value &&
+          previousLabels[key]
+        ) {
+          return previousLabels[key];
+        }
+        return (
+          options.find((option) => String(option.value) === value)?.label ??
+          `#${value}`
+        );
+      };
+
+      const labels: ImportFilterLabels = {};
+      if (filters.supplierId !== undefined) {
+        labels.supplierId = resolveOptionLabel(
+          "supplierId",
+          supplierInput,
+          supplierOptions,
+        );
+      }
+      if (filters.manufacturerId !== undefined) {
+        labels.manufacturerId = resolveOptionLabel(
+          "manufacturerId",
+          manufacturerInput,
+          manufacturerOptions,
+        );
+      }
+      if (filters.dateFrom !== undefined) labels.dateFrom = filters.dateFrom;
+      if (filters.dateTo !== undefined) labels.dateTo = filters.dateTo;
+      if (filters.productId !== undefined) {
+        labels.productId = resolveOptionLabel(
+          "productId",
+          productInput,
+          productOptions,
+        );
+      }
+      if (filters.warehouseId !== undefined) {
+        labels.warehouseId = resolveOptionLabel(
+          "warehouseId",
+          warehouseInput,
+          warehouseOptions,
+        );
+      }
+      if (filters.unitPriceFrom !== undefined) {
+        labels.unitPriceFrom = String(filters.unitPriceFrom);
+      }
+      if (filters.unitPriceTo !== undefined) {
+        labels.unitPriceTo = String(filters.unitPriceTo);
+      }
+      if (filters.enteredStockFrom !== undefined) {
+        labels.enteredStockFrom = String(filters.enteredStockFrom);
+      }
+      if (filters.enteredStockTo !== undefined) {
+        labels.enteredStockTo = String(filters.enteredStockTo);
+      }
+      if (filters.accountId !== undefined) {
+        labels.accountId = resolveOptionLabel(
+          "accountId",
+          accountInput,
+          accountOptions,
+        );
+      }
+
+      await usePendingImportStore.getState().applyFilters(filters, labels);
       toast.success("Filtres appliqués avec succès");
       onClose();
     } catch (err: unknown) {
@@ -256,7 +396,20 @@ export function useFilterPendingImportsModal(
     } finally {
       setIsLoading(false);
     }
-  }, [buildFilterFromInputs, onClose]);
+  }, [
+    buildFilterFromInputs,
+    onClose,
+    supplierInput,
+    supplierOptions,
+    manufacturerInput,
+    manufacturerOptions,
+    productInput,
+    productOptions,
+    warehouseInput,
+    warehouseOptions,
+    accountInput,
+    accountOptions,
+  ]);
 
   // ── Reset filters ───────────────────────────────
   const handleReset = useCallback(async () => {
@@ -269,6 +422,7 @@ export function useFilterPendingImportsModal(
     setDateFromInput("");
     setDateToInput("");
     setProductInput("");
+    setWarehouseInput("");
     setUnitPriceFromInput("");
     setUnitPriceToInput("");
     setEnteredStockFromInput("");
@@ -314,6 +468,8 @@ export function useFilterPendingImportsModal(
     setDateToInput,
     productInput,
     setProductInput,
+    warehouseInput,
+    setWarehouseInput,
     unitPriceFromInput,
     setUnitPriceFromInput,
     unitPriceToInput,
@@ -354,6 +510,11 @@ export function useFilterPendingImportsModal(
     handleProductOpen,
     handleProductSearch,
     handleProductLoadMore,
+
+    // Warehouse
+    warehouseOptions,
+    loadingWarehouses,
+    warehousesError,
 
     // Account
     accountOptions,

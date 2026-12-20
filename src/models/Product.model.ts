@@ -29,10 +29,15 @@ export interface Product {
   suppliers: SupplierModel[];
 }
 
-/** Lightweight product option used to populate select inputs (id + name only) */
+/** Lightweight product option used to populate select inputs (with linked warehouses) */
 export interface ProductOption {
   id: number;
   name: string;
+  warehouseStocks?: {
+    warehouseId: number;
+    stock: number;
+    warehouse: { id: number; name: string } | null;
+  }[];
 }
 
 /** Aggregated counts used by the product list dashboard cards */

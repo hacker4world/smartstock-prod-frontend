@@ -4,6 +4,8 @@ import {
   ProductRequestEntity,
   ProductRequestFilters,
   ListProductRequestDto,
+  RequestAdvancedFilterKey,
+  RequestFilterLabels,
 } from "@/models/request.model";
 import { findFilteredRequests } from "@/services/request.service";
 import { isAxiosError } from "axios";
@@ -18,6 +20,7 @@ interface PendingRequestState {
   lastPage: boolean;
   searchQuery: string;
   filters: ProductRequestFilters | null;
+  filterLabels: RequestFilterLabels;
   isFiltered: boolean;
   isLoading: boolean;
   error: string | null;
@@ -40,7 +43,11 @@ interface PendingRequestState {
   clearError: () => void;
 
   // NEW ── Advanced filters
-  applyFilters: (filters: ProductRequestFilters) => Promise<void>;
+  applyFilters: (
+    filters: ProductRequestFilters,
+    labels?: RequestFilterLabels,
+  ) => Promise<void>;
+  removeFilter: (key: RequestAdvancedFilterKey) => Promise<void>;
   clearFilters: () => Promise<void>;
 }
 
@@ -52,6 +59,7 @@ const initialState = {
   lastPage: false,
   searchQuery: "",
   filters: null as ProductRequestFilters | null,
+  filterLabels: {} as RequestFilterLabels,
   isFiltered: false,
   isLoading: false,
   error: null,
@@ -223,11 +231,37 @@ export const usePendingRequestStore = create<PendingRequestState>()(
     clearError: () => set({ error: null }),
 
     // ── NEW Advanced filters ───────────────────────
-    applyFilters: async (filters: ProductRequestFilters) => {
+    applyFilters: async (filters: ProductRequestFilters, labels = {}) => {
       set({
         filters,
+        filterLabels: labels,
         page: 1,
         isFiltered: true,
+        error: null,
+      });
+
+      await get().goToPage(1, true, true);
+    },
+
+    removeFilter: async (key: RequestAdvancedFilterKey) => {
+      const state = get();
+      if (!state.filters) return;
+
+      const nextFilters: ProductRequestFilters = { ...state.filters };
+      delete nextFilters[key];
+
+      const nextLabels: RequestFilterLabels = { ...state.filterLabels };
+      delete nextLabels[key];
+
+      const hasAdvancedFilters = Object.values(nextFilters).some(
+        (value) => value !== undefined && value !== null && value !== "",
+      );
+
+      set({
+        filters: hasAdvancedFilters ? nextFilters : null,
+        filterLabels: hasAdvancedFilters ? nextLabels : {},
+        page: 1,
+        isFiltered: Boolean(state.searchQuery.trim()) || hasAdvancedFilters,
         error: null,
       });
 
@@ -237,6 +271,7 @@ export const usePendingRequestStore = create<PendingRequestState>()(
     clearFilters: async () => {
       set({
         filters: null,
+        filterLabels: {},
         searchQuery: "",
         isFiltered: false,
         page: 1,

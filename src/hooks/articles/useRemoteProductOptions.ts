@@ -15,6 +15,8 @@ interface UseRemoteProductOptionsParams {
   selectedOptions?: IconSelectOption[];
   /** Custom label builder (e.g. to append the current stock). Defaults to the product name. */
   getLabel?: (product: Product) => string;
+  /** Called with every fetched page of products (e.g. to read their linked warehouses). */
+  onProductsLoaded?: (products: Product[]) => void;
 }
 
 function extractErrorMessage(err: unknown, fallback: string): string {
@@ -42,6 +44,7 @@ export function useRemoteProductOptions({
   selectedLabel = null,
   selectedOptions,
   getLabel,
+  onProductsLoaded,
 }: UseRemoteProductOptionsParams = {}) {
   const keepOptions = selectedOptions ?? [];
   const selectedOption: IconSelectOption | null =
@@ -94,6 +97,8 @@ export function useRemoteProductOptions({
 
         // Ignore stale responses from a previous keystroke / reload.
         if (requestId !== requestIdRef.current) return;
+
+        onProductsLoaded?.(response.data.data.items);
 
         const results: IconSelectOption[] = response.data.data.items.map(
           (product) => ({
@@ -161,7 +166,7 @@ export function useRemoteProductOptions({
         }
       }
     },
-    [selectedId, selectedLabel, keepOptions, getLabel],
+    [selectedId, selectedLabel, keepOptions, getLabel, onProductsLoaded],
   );
 
   const handleOpen = useCallback(() => {

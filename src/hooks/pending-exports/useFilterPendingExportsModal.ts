@@ -1,7 +1,13 @@
 import { useState, useEffect, useCallback } from "react";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
 import { usePendingExportStore } from "@/store/pendingExportsStore";
-import { ExportFilters, ExportType } from "@/models/export.model";
+import {
+  EXPORT_TYPE_LABELS,
+  ExportAdvancedFilterKey,
+  ExportFilterLabels,
+  ExportFilters,
+  ExportType,
+} from "@/models/export.model";
 import { getAllWarehouses } from "@/services/warehouse.service";
 import { useRemoteSiteOptions } from "@/hooks/sites/useRemoteSiteOptions";
 import { useRemoteProductOptions } from "@/hooks/articles/useRemoteProductOptions";
@@ -234,7 +240,68 @@ export function useFilterPendingExportsModal(
 
     try {
       const filters = buildFilterFromInputs();
-      await usePendingExportStore.getState().applyFilters(filters);
+
+      const currentState = usePendingExportStore.getState();
+      const previousFilters = currentState.filters;
+      const previousLabels = currentState.filterLabels;
+
+      const resolveOptionLabel = (
+        key: ExportAdvancedFilterKey,
+        rawValue: string,
+        options: IconSelectOption[],
+      ): string | undefined => {
+        const value = rawValue.trim();
+        if (!value) return undefined;
+        const previousValue = previousFilters?.[key];
+        if (
+          previousValue !== undefined &&
+          String(previousValue) === value &&
+          previousLabels[key]
+        ) {
+          return previousLabels[key];
+        }
+        return (
+          options.find((option) => String(option.value) === value)?.label ??
+          `#${value}`
+        );
+      };
+
+      const labels: ExportFilterLabels = {};
+      if (filters.exportType !== undefined) {
+        labels.exportType = EXPORT_TYPE_LABELS[filters.exportType];
+      }
+      if (filters.warehouseId !== undefined) {
+        labels.warehouseId = resolveOptionLabel(
+          "warehouseId",
+          warehouseInput,
+          warehouseOptions,
+        );
+      }
+      if (filters.constructionSiteId !== undefined) {
+        labels.constructionSiteId = resolveOptionLabel(
+          "constructionSiteId",
+          constructionSiteInput,
+          constructionSiteOptions,
+        );
+      }
+      if (filters.dateFrom !== undefined) labels.dateFrom = filters.dateFrom;
+      if (filters.dateTo !== undefined) labels.dateTo = filters.dateTo;
+      if (filters.productId !== undefined) {
+        labels.productId = resolveOptionLabel(
+          "productId",
+          productInput,
+          productOptions,
+        );
+      }
+      if (filters.accountId !== undefined) {
+        labels.accountId = resolveOptionLabel(
+          "accountId",
+          accountInput,
+          accountOptions,
+        );
+      }
+
+      await usePendingExportStore.getState().applyFilters(filters, labels);
       toast.success("Filtres appliqués avec succès");
       onClose();
     } catch (err: unknown) {
@@ -254,7 +321,18 @@ export function useFilterPendingExportsModal(
     } finally {
       setIsLoading(false);
     }
-  }, [buildFilterFromInputs, onClose]);
+  }, [
+    buildFilterFromInputs,
+    onClose,
+    warehouseInput,
+    warehouseOptions,
+    constructionSiteInput,
+    constructionSiteOptions,
+    productInput,
+    productOptions,
+    accountInput,
+    accountOptions,
+  ]);
 
   // ── Reset filters ───────────────────────────────
   const handleReset = useCallback(async () => {

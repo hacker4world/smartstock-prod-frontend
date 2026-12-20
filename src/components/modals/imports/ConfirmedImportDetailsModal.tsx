@@ -43,7 +43,7 @@ export function ConfirmedImportDetailsModal({
   importData,
 }: ConfirmedImportDetailsModalProps) {
   const { activeTab, setActiveTab, isDeleting, error, handleDelete, reset } =
-    useConfirmedImportDetails(importData, () => onOpenChange(false));
+    useConfirmedImportDetails(importData.id, () => onOpenChange(false));
 
   const handleTabChange = (value: string) => {
     setActiveTab(value as ConfirmedImportDetailsTab);
@@ -192,30 +192,66 @@ export function ConfirmedImportDetailsModal({
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
-                          <label className="text-xs text-muted-foreground">
-                            Stock entré
-                          </label>
-                          <Input
-                            value={item.enteredStock}
-                            readOnly
-                            disabled
-                            className="bg-muted/30 cursor-default"
-                          />
-                        </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs text-muted-foreground">
+                          Prix unitaire (DA)
+                        </label>
+                        <Input
+                          value={
+                            item.unitPrice
+                              ? Number(item.unitPrice).toLocaleString()
+                              : "—"
+                          }
+                          readOnly
+                          disabled
+                          className="bg-muted/30 cursor-default"
+                        />
+                      </div>
 
-                        <div className="space-y-1.5">
-                          <label className="text-xs text-muted-foreground">
-                            Prix unitaire (DA)
-                          </label>
+                      <div className="space-y-1.5">
+                        <label className="text-xs text-muted-foreground">
+                          Stock par dépôt
+                        </label>
+                        {(item.warehouseStocks ?? []).length === 0 ? (
                           <Input
-                            value={item.unitPrice ? item.unitPrice : "—"}
+                            value="—"
                             readOnly
                             disabled
                             className="bg-muted/30 cursor-default"
                           />
-                        </div>
+                        ) : (
+                          <div className="space-y-2">
+                            <div className="grid grid-cols-2 gap-3 px-1 text-[11px] uppercase tracking-wide text-muted-foreground">
+                              <span>Dépôt</span>
+                              <span>Stock entré</span>
+                            </div>
+                            {(item.warehouseStocks ?? []).map(
+                              (entry, index) => (
+                                <div
+                                  key={
+                                    entry.id ?? `${entry.warehouseId}-${index}`
+                                  }
+                                  className="grid grid-cols-2 gap-3"
+                                >
+                                  <Input
+                                    value={entry.warehouse?.name ?? "—"}
+                                    readOnly
+                                    disabled
+                                    className="bg-muted/30 cursor-default"
+                                  />
+                                  <Input
+                                    value={Math.trunc(
+                                      Number(entry.enteredStock),
+                                    )}
+                                    readOnly
+                                    disabled
+                                    className="bg-muted/30 cursor-default"
+                                  />
+                                </div>
+                              ),
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}

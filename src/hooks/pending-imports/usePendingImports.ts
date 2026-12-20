@@ -1,8 +1,15 @@
-import { ImportResponse } from "@/models/import-export.dtos";
+import {
+  ImportAdvancedFilterKey,
+  ImportResponse,
+} from "@/models/import-export.dtos";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { usePendingImportStore } from "@/store/pendingImportStore";
-import { deleteImport } from "@/services/import-export.service";
+import {
+  deleteImport,
+  exportImportsToExcel,
+} from "@/services/import-export.service";
+import { useExcelExport } from "@/hooks/useExcelExport";
 import { isAxiosError } from "axios";
 
 function extractDeleteErrorMessage(err: unknown): string {
@@ -31,6 +38,11 @@ export function usePendingImports() {
 
   // ── NEW: Filter modal state ─────────────────────
   const [showFilterModal, setShowFilterModal] = useState(false);
+  const { isExporting, handleExportExcel } = useExcelExport(
+    () => exportImportsToExcel(false),
+    "entrees-en-attente",
+    "Erreur lors de l'export des entrées en attente",
+  );
 
   // Zustand store
   const {
@@ -42,7 +54,15 @@ export function usePendingImports() {
     isFiltered,
     isLoading,
     error,
+    searchQuery,
+    filters,
+    filterLabels,
+    stats,
+    statsLoading,
+    statsError,
     fetchImports,
+    refreshImports,
+    fetchStats,
     loadNextPage,
     loadPreviousPage,
     setSearchQuery,
@@ -51,6 +71,7 @@ export function usePendingImports() {
     removeImport,
     clearError,
     clearFilters,
+    removeFilter,
     reset,
   } = usePendingImportStore();
 
@@ -67,14 +88,29 @@ export function usePendingImports() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Load dashboard stats once on mount
+  useEffect(() => {
+    if (!stats) {
+      fetchStats();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep the visible search box aligned with the store. This clears the input
+  // when the search or the filters are reset from outside this hook (e.g. the
+  // filter modal calls `clearFilters`, which also clears the search query).
+  useEffect(() => {
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
+
   // Triggered on Enter key press
   const handleSearchSubmit = () => {
     setSearchQuery(searchInput);
 
     if (searchInput.trim() === "") {
-      clearSearch();
+      void clearSearch().catch(() => {});
     } else {
-      searchImports();
+      void searchImports().catch(() => {});
     }
   };
 
@@ -87,6 +123,7 @@ export function usePendingImports() {
     try {
       await deleteImport(selectedImport.id);
       removeImport(selectedImport.id);
+      await fetchStats();
       toast.success("Entrée supprimée avec succès");
       setShowDeleteModal(false);
       setSelectedImport(undefined);
@@ -121,12 +158,42 @@ export function usePendingImports() {
     }
   };
 
-  // Refresh the list (page 1, keeping active search/filters)
+  // Refresh the list (page 1, keeping active search/filters) and the stats
   const handleRefreshImports = () => {
     if (!isLoading) {
-      fetchImports(true);
+      void refreshImports();
     }
   };
+
+  const handleRetryStats = () => {
+    if (!statsLoading) {
+      void fetchStats();
+    }
+  };
+
+  // Clear only the search query, preserving any active advanced filters.
+  const handleClearSearch = () => {
+    setSearchInput("");
+    void clearSearch().catch(() => {});
+  };
+
+  // Reset the search and every advanced filter, then reload an unfiltered page 1.
+  const handleResetFilters = () => {
+    setSearchInput("");
+    void clearFilters().catch(() => {});
+  };
+
+  // Remove a single advanced filter chip from the list.
+  const handleRemoveFilter = (key: ImportAdvancedFilterKey) => {
+    void removeFilter(key).catch(() => {});
+  };
+
+  // Number of advanced filter fields currently applied.
+  const advancedFilterCount = filters
+    ? Object.values(filters).filter(
+        (value) => value !== undefined && value !== null && value !== "",
+      ).length
+    : 0;
 
   // Clear filters without surfacing an unhandled rejection. The store still
   // records the error so the page banner can display it.
@@ -144,12 +211,22 @@ export function usePendingImports() {
     isLoading,
     error,
     isFiltered,
+    stats,
+    statsLoading,
+    statsError,
 
-    // Search
+    // Search & filters
     searchInput,
+    searchQuery,
     setSearchInput,
     clearSearch,
     handleSearchSubmit,
+    handleClearSearch,
+    handleResetFilters,
+    filters,
+    filterLabels,
+    advancedFilterCount,
+    handleRemoveFilter,
 
     // Selected
     selectedImport,
@@ -166,6 +243,9 @@ export function usePendingImports() {
     handleLoadNextPage,
     handleLoadPreviousPage,
     handleRefreshImports,
+    handleRetryStats,
+    isExporting,
+    handleExportExcel,
     deletingId,
     showDetailsModal,
     setShowDetailsModal,
@@ -177,5 +257,7 @@ export function usePendingImports() {
     setShowFilterModal,
     clearFilters,
     handleClearFilters,
+
+    clearError,
   };
 }

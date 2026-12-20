@@ -24,6 +24,7 @@ import {
   Loader2,
   RotateCcw,
   UserCircle,
+  Warehouse,
 } from "lucide-react";
 
 interface FilterPendingImportsModalProps {
@@ -46,6 +47,8 @@ export function FilterPendingImportsModal({
     setDateToInput,
     productInput,
     setProductInput,
+    warehouseInput,
+    setWarehouseInput,
     unitPriceFromInput,
     setUnitPriceFromInput,
     unitPriceToInput,
@@ -78,6 +81,9 @@ export function FilterPendingImportsModal({
     handleProductOpen,
     handleProductSearch,
     handleProductLoadMore,
+    warehouseOptions,
+    loadingWarehouses,
+    warehousesError,
     isLoading,
     error,
     handleApply,
@@ -257,6 +263,30 @@ export function FilterPendingImportsModal({
                 <p className="text-sm text-destructive">{productsError}</p>
               )}
             </div>
+
+            {/* Warehouse */}
+            <div className="space-y-2">
+              <Label htmlFor="warehouse" className="flex items-center gap-2">
+                <Warehouse className="h-3.5 w-3.5 text-muted-foreground" />
+                Dépôt :
+              </Label>
+              <CustomSelect
+                options={warehouseOptions}
+                value={warehouseInput ? Number(warehouseInput) : ""}
+                onValueChange={(val) => setWarehouseInput(String(val))}
+                placeholder={
+                  loadingWarehouses
+                    ? "Chargement des dépôts..."
+                    : "Filtrer par dépôt"
+                }
+                searchable
+                disabled={isLoading || loadingWarehouses}
+              />
+              {warehousesError && (
+                <p className="text-sm text-destructive">{warehousesError}</p>
+              )}
+            </div>
+
             <div className="space-y-2">
               <Label htmlFor="account" className="flex items-center gap-2">
                 <UserCircle className="h-3.5 w-3.5 text-muted-foreground" />

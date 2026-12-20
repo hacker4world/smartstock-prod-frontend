@@ -1,7 +1,7 @@
 // src/hooks/confirmed-requests/useConfirmedRequests.ts
 import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
-import { ProductRequestEntity } from "@/models/request.model";
+import { ProductRequestEntity, RequestAdvancedFilterKey } from "@/models/request.model";
 import { useConfirmedRequestStore } from "@/store/confirmedRequestsStore";
 import {
   exportRequestsToExcel,
@@ -31,13 +31,35 @@ export function useConfirmedRequests() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Keep the visible search box aligned with the store (e.g. after reset).
+  useEffect(() => {
+    setSearchInput(store.searchQuery);
+  }, [store.searchQuery]);
+
   const handleSearchSubmit = () => {
     store.setSearchQuery(searchInput);
     if (searchInput.trim() === "") {
-      store.clearSearch();
+      void store.clearSearch().catch(() => {});
     } else {
-      store.searchRequests();
+      void store.searchRequests().catch(() => {});
     }
+  };
+
+  // Clear only the search query, preserving any active advanced filters.
+  const handleClearSearch = () => {
+    setSearchInput("");
+    void useConfirmedRequestStore.getState().clearSearch().catch(() => {});
+  };
+
+  // Reset the search and every advanced filter, then reload an unfiltered page 1.
+  const handleResetFilters = () => {
+    setSearchInput("");
+    void useConfirmedRequestStore.getState().clearFilters().catch(() => {});
+  };
+
+  // Remove a single advanced filter chip from the list.
+  const handleRemoveFilter = (key: RequestAdvancedFilterKey) => {
+    void useConfirmedRequestStore.getState().removeFilter(key).catch(() => {});
   };
 
   const handleLoadNextPage = () => {
@@ -64,6 +86,13 @@ export function useConfirmedRequests() {
   const handleClearFilters = () => {
     void useConfirmedRequestStore.getState().clearFilters().catch(() => {});
   };
+
+  // Number of advanced filter fields currently applied.
+  const advancedFilterCount = store.filters
+    ? Object.values(store.filters).filter(
+        (value) => value !== undefined && value !== null && value !== "",
+      ).length
+    : 0;
 
   // ── Details modal ──────────────────────────────
   const [showDetailsModal, setShowDetailsModal] = useState(false);
@@ -148,10 +177,17 @@ export function useConfirmedRequests() {
     error: store.error,
     isFiltered: store.isFiltered,
 
-    // Search
+    // Search & filters
     searchInput,
+    searchQuery: store.searchQuery,
     setSearchInput,
     handleSearchSubmit,
+    handleClearSearch,
+    handleResetFilters,
+    filters: store.filters,
+    filterLabels: store.filterLabels,
+    advancedFilterCount,
+    handleRemoveFilter,
 
     // Pagination
     handleLoadNextPage,

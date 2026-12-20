@@ -1,8 +1,9 @@
 import {
+  ExportAdvancedFilterKey,
   ExportEntity,
+  ExportFilterLabels,
   ExportFilters,
   ListExportDto,
-  PaginatedExports,
 } from "@/models/export.model";
 import { findFilteredExports } from "@/services/export.service";
 import { create } from "zustand";
@@ -20,6 +21,7 @@ interface ConfirmedExportState {
   // Search & filters
   searchQuery: string;
   filters: ExportFilters | null;
+  filterLabels: ExportFilterLabels;
   isFiltered: boolean;
 
   // UI state
@@ -44,18 +46,23 @@ interface ConfirmedExportState {
   addExport: (exportItem: ExportEntity) => void;
 
   // Advanced filters
-  applyFilters: (filters: ExportFilters) => Promise<void>;
+  applyFilters: (
+    filters: ExportFilters,
+    labels?: ExportFilterLabels,
+  ) => Promise<void>;
+  removeFilter: (key: ExportAdvancedFilterKey) => Promise<void>;
   clearFilters: () => Promise<void>;
 }
 
 const initialState = {
-  exports: [],
+  exports: [] as ExportEntity[],
   total: 0,
   page: 1,
   pageSize: 20,
   lastPage: false,
   searchQuery: "",
   filters: null as ExportFilters | null,
+  filterLabels: {} as ExportFilterLabels,
   isFiltered: false,
   isLoading: false,
   error: null,
@@ -254,11 +261,37 @@ export const useConfirmedExportStore = create<ConfirmedExportState>()(
 
     // ── Advanced filters ─────────────────────────
 
-    applyFilters: async (filters: ExportFilters) => {
+    applyFilters: async (filters: ExportFilters, labels = {}) => {
       set({
         filters,
+        filterLabels: labels,
         page: 1,
         isFiltered: true,
+        error: null,
+      });
+
+      await get().goToPage(1, true, true);
+    },
+
+    removeFilter: async (key: ExportAdvancedFilterKey) => {
+      const state = get();
+      if (!state.filters) return;
+
+      const nextFilters: ExportFilters = { ...state.filters };
+      delete nextFilters[key];
+
+      const nextLabels: ExportFilterLabels = { ...state.filterLabels };
+      delete nextLabels[key];
+
+      const hasAdvancedFilters = Object.values(nextFilters).some(
+        (value) => value !== undefined && value !== null && value !== "",
+      );
+
+      set({
+        filters: hasAdvancedFilters ? nextFilters : null,
+        filterLabels: hasAdvancedFilters ? nextLabels : {},
+        page: 1,
+        isFiltered: Boolean(state.searchQuery.trim()) || hasAdvancedFilters,
         error: null,
       });
 
@@ -268,6 +301,7 @@ export const useConfirmedExportStore = create<ConfirmedExportState>()(
     clearFilters: async () => {
       set({
         filters: null,
+        filterLabels: {},
         searchQuery: "",
         isFiltered: false,
         page: 1,

@@ -4,13 +4,20 @@
 // ============================================================
 
 import { Account } from "./Account.model";
+import { ProductWarehouseStock } from "./Product.model";
+import { WarehouseModel } from "./Warehouse.model";
 
 // ---------- Request DTOs ----------
 
+export interface ImportItemWarehouseStockDto {
+  warehouseId: number;
+  enteredStock: number;
+}
+
 export interface CreateImportItemDto {
   productId: number;
-  enteredStock: number;
   unitPrice: number;
+  warehouseStocks: ImportItemWarehouseStockDto[];
 }
 
 export interface CreateImportDto {
@@ -25,8 +32,8 @@ export interface CreateImportDto {
 export interface UpdateImportItemDto {
   id?: number;
   productId: number;
-  enteredStock: number;
   unitPrice: number;
+  warehouseStocks: ImportItemWarehouseStockDto[];
 }
 
 export interface UpdateImportDto {
@@ -49,10 +56,35 @@ export interface ImportFilters {
 
   // --- Filters on ImportItem ---
   productId?: number;
+  warehouseId?: number;
   unitPriceFrom?: number;
   unitPriceTo?: number;
   enteredStockFrom?: number;
   enteredStockTo?: number;
+}
+
+export type ImportAdvancedFilterKey =
+  | "supplierId"
+  | "manufacturerId"
+  | "dateFrom"
+  | "dateTo"
+  | "productId"
+  | "warehouseId"
+  | "unitPriceFrom"
+  | "unitPriceTo"
+  | "enteredStockFrom"
+  | "enteredStockTo"
+  | "accountId";
+
+export type ImportFilterLabels = Partial<
+  Record<ImportAdvancedFilterKey, string>
+>;
+
+export interface ImportStats {
+  totalImports: number;
+  totalProducts: number;
+  totalQuantity: number;
+  totalValue: number;
 }
 
 export interface ListImportDto {
@@ -88,16 +120,33 @@ export interface ProductResponse {
   name: string;
   stock: number;
   averagePrice: number;
+  warehouseStocks?: ProductWarehouseStock[];
   // ... other product fields
+}
+
+export interface ImportItemWarehouseStockResponse {
+  id: number;
+  warehouseId?: number | null;
+  enteredStock: number;
+  warehouse: WarehouseModel | null;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface ImportItemResponse {
   id: number;
-  enteredStock: number;
   unitPrice: number;
   product: ProductResponse;
+  warehouseStocks: ImportItemWarehouseStockResponse[];
   createdAt: string;
   updatedAt: string;
+}
+
+export function getImportItemTotalStock(item: ImportItemResponse): number {
+  return (item.warehouseStocks ?? []).reduce(
+    (total, entry) => total + Number(entry.enteredStock ?? 0),
+    0,
+  );
 }
 
 export interface ImportResponse {

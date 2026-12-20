@@ -1,4 +1,7 @@
-import { ExportEntity } from "@/models/export.model";
+import {
+  ExportAdvancedFilterKey,
+  ExportEntity,
+} from "@/models/export.model";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { usePendingExportStore } from "@/store/pendingExportsStore";
@@ -44,6 +47,9 @@ export function usePendingExports() {
     isFiltered,
     isLoading,
     error,
+    searchQuery,
+    filters,
+    filterLabels,
     fetchExports,
     loadNextPage,
     loadPreviousPage,
@@ -53,6 +59,7 @@ export function usePendingExports() {
     removeExport: removeExportFromStore,
     clearError,
     clearFilters,
+    removeFilter,
     reset,
   } = usePendingExportStore();
 
@@ -68,14 +75,19 @@ export function usePendingExports() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Keep the visible search box aligned with the store (e.g. after reset).
+  useEffect(() => {
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
+
   // Triggered on Enter key press
   const handleSearchSubmit = () => {
     setSearchQuery(searchInput);
 
     if (searchInput.trim() === "") {
-      clearSearch();
+      void clearSearch().catch(() => {});
     } else {
-      searchExports();
+      void searchExports().catch(() => {});
     }
   };
 
@@ -135,6 +147,30 @@ export function usePendingExports() {
     void clearFilters().catch(() => {});
   };
 
+  // Clear only the search query, preserving any active advanced filters.
+  const handleClearSearch = () => {
+    setSearchInput("");
+    void clearSearch().catch(() => {});
+  };
+
+  // Reset the search and every advanced filter, then reload an unfiltered page 1.
+  const handleResetFilters = () => {
+    setSearchInput("");
+    void clearFilters().catch(() => {});
+  };
+
+  // Remove a single advanced filter chip from the list.
+  const handleRemoveFilter = (key: ExportAdvancedFilterKey) => {
+    void removeFilter(key).catch(() => {});
+  };
+
+  // Number of advanced filter fields currently applied.
+  const advancedFilterCount = filters
+    ? Object.values(filters).filter(
+        (value) => value !== undefined && value !== null && value !== "",
+      ).length
+    : 0;
+
   return {
     // Data
     exports,
@@ -146,11 +182,18 @@ export function usePendingExports() {
     error,
     isFiltered,
 
-    // Search
+    // Search & filters
     searchInput,
+    searchQuery,
     setSearchInput,
     clearSearch,
     handleSearchSubmit,
+    handleClearSearch,
+    handleResetFilters,
+    filters,
+    filterLabels,
+    advancedFilterCount,
+    handleRemoveFilter,
 
     // Selected
     selectedExport,

@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,35 +10,40 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { CustomSelect } from "@/components/reusables/CustomSelect";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useCreateExport } from "@/hooks/pending-exports/useCreateExport";
+import { cn } from "@/lib/utils";
 import {
-  useCreateExport,
-  ExportTab,
-} from "@/hooks/pending-exports/useCreateExport";
-import {
+  ArrowLeft,
+  ArrowUpRight,
+  Boxes,
+  Building2,
+  Calendar,
+  Coins,
+  FileText,
+  Info,
   Loader2,
+  MapPin,
+  MessageSquare,
+  Package,
+  PackageMinus,
   Plus,
   Trash2,
-  Package,
-  Info,
-  ChevronLeft,
-  ChevronRight,
-  Calendar,
-  Warehouse,
-  Building2,
   Truck,
-  FileText,
-  MessageSquare,
-  Boxes,
-  MapPin,
   User,
-  ArrowLeft,
+  Warehouse,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import {
+  ProductFormActions,
+  ProductFormSection as FormSection,
+  ProductSummaryCard,
+  ProductSummaryRow as SummaryRow,
+} from "@/components/reusables/ProductFormLayout";
 
 const EXPORT_TYPE_OPTIONS = [
   { value: "to-warehouse", label: "Interne vers dépôt" },
@@ -45,15 +51,23 @@ const EXPORT_TYPE_OPTIONS = [
   { value: "external", label: "Externe" },
 ];
 
+function formatPrice(value: number): string {
+  const safe = Number(value ?? 0);
+  if (!Number.isFinite(safe)) return "0,00 DT";
+  return `${safe.toLocaleString("fr-FR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} DT`;
+}
+
+type ProductFieldKey = "productId" | "exitedStock" | "unitPrice";
+
 export function CreateExportPage() {
   const navigate = useNavigate();
+  const productsSectionRef = useRef<HTMLDivElement>(null);
 
   const {
     form,
-    activeTab,
-    setActiveTab,
-    goToNextTab,
-    goToPrevTab,
     selectedExportType,
     isInternalType,
     warehouseOptions,
@@ -89,238 +103,194 @@ export function CreateExportPage() {
     withTransporter,
   } = useCreateExport(() => navigate("/exports/pending"));
 
-  const handleTabChange = (value: string) => {
-    setActiveTab(value as ExportTab);
-  };
-
   const handleCancel = () => {
     reset();
     navigate("/exports/pending");
   };
 
+  const handleSubmit = () => {
+    form.handleSubmit(onSubmit)();
+  };
+
+  const watchedDate = form.watch("date");
+  const watchedExportType = form.watch("exportType");
+  const watchedWarehouseId = form.watch("warehouseId");
+  const watchedConstructionSiteId = form.watch("constructionSiteId");
+  const watchedEntrepriseName = form.watch("entrepriseName");
+  const watchedClientName = form.watch("clientName");
+
+  const resolveLabel = (
+    options: { value: string | number; label: string }[],
+    value?: string | number | null,
+  ) => {
+    if (value === undefined || value === null || value === "" || value === 0) {
+      return "";
+    }
+    return (
+      options.find((option) => String(option.value) === String(value))?.label ??
+      `#${value}`
+    );
+  };
+
+  const selectedTypeLabel = resolveLabel(
+    EXPORT_TYPE_OPTIONS,
+    watchedExportType,
+  );
+  const selectedWarehouseLabel = resolveLabel(
+    warehouseOptions,
+    watchedWarehouseId,
+  );
+  const selectedSiteLabel = resolveLabel(
+    siteOptions,
+    watchedConstructionSiteId,
+  );
+
+  const destinationLabel =
+    selectedExportType === "to-warehouse"
+      ? selectedWarehouseLabel
+      : selectedExportType === "to-construction-site"
+        ? selectedSiteLabel
+        : selectedExportType === "external"
+          ? watchedEntrepriseName?.trim() || watchedClientName?.trim() || ""
+          : "";
+
+  const destinationSummary =
+    selectedExportType === "to-warehouse"
+      ? { icon: <Warehouse className="h-3.5 w-3.5" />, label: "Dépôt" }
+      : selectedExportType === "to-construction-site"
+        ? { icon: <Building2 className="h-3.5 w-3.5" />, label: "Chantier" }
+        : selectedExportType === "external"
+          ? { icon: <Building2 className="h-3.5 w-3.5" />, label: "Entreprise" }
+          : { icon: <MapPin className="h-3.5 w-3.5" />, label: "Destination" };
+
+  const selectedProductsCount = exportItems.filter(
+    (item) => Number(item.productId) > 0,
+  ).length;
+  const totalQuantity = exportItems.reduce(
+    (sum, item) => sum + (Number(item.exitedStock) || 0),
+    0,
+  );
+  const totalAmount = exportItems.reduce(
+    (sum, item) =>
+      sum + (Number(item.exitedStock) || 0) * (Number(item.unitPrice) || 0),
+    0,
+  );
+
+  const formItemsErrors = form.formState.errors.exportItems as unknown as
+    | Array<
+        Partial<Record<ProductFieldKey, { message?: string }>> | undefined
+      >
+    | undefined;
+
+  const getProductError = (
+    index: number,
+    field: ProductFieldKey,
+  ): string | undefined => {
+    const direct = productsValidationErrors[index]?.[field];
+    if (direct) return direct;
+    return formItemsErrors?.[index]?.[field]?.message;
+  };
+
+  const productErrors = exportItems.map((_, index) => ({
+    productId: getProductError(index, "productId"),
+    exitedStock: getProductError(index, "exitedStock"),
+    unitPrice: getProductError(index, "unitPrice"),
+  }));
+
+  const hasProductErrors = productErrors.some(
+    (itemErrors) =>
+      Boolean(itemErrors.productId) ||
+      Boolean(itemErrors.exitedStock) ||
+      Boolean(itemErrors.unitPrice),
+  );
+
   return (
     <DashboardLayout>
-      <div className="mb-6 flex items-center gap-4">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={handleCancel}
-          disabled={isLoading}
-          className="gap-2"
-        >
-          <ArrowLeft className="h-4 w-4" /> Retour
-        </Button>
-        <h1 className="text-2xl font-bold tracking-tight">
-          Ajouter une nouvelle sortie
-        </h1>
-      </div>
+      <div className="w-full">
+        {/* ── Page header ───────────────────────────────────── */}
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-4">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
+              <PackageMinus className="h-6 w-6" />
+            </div>
+            <div>
+              <p className="mb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Sorties / Nouvelle sortie
+              </p>
+              <h1 className="text-3xl font-bold tracking-tight text-foreground">
+                Ajouter une nouvelle sortie
+              </h1>
+              <p className="mt-1 max-w-2xl text-muted-foreground">
+                Renseignez les informations de la sortie, sa destination et les
+                produits concernés.
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            onClick={handleCancel}
+            disabled={isLoading}
+            className="h-10 shrink-0 gap-2 border-border shadow-sm"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Retour aux sorties
+          </Button>
+        </div>
 
-      <div className="mx-auto max-w-5xl rounded-xl border border-border bg-card p-8 shadow-sm">
         <Form {...form}>
-          <form className="space-y-6" onSubmit={(e) => e.preventDefault()}>
+          <form onSubmit={(e) => e.preventDefault()}>
+            {/* Global error banner */}
             {error && (
-              <StatusBanner
-                variant="danger"
-                title="Erreur"
-                description={error}
-              />
+              <div className="mb-6">
+                <StatusBanner
+                  variant="danger"
+                  title="Erreur de création de la sortie"
+                  description={error}
+                />
+              </div>
             )}
 
-            <Tabs
-              value={activeTab}
-              onValueChange={handleTabChange}
-              className="w-full"
-            >
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="basic" disabled={isLoading}>
-                  <Info className="h-4 w-4 mr-2" />
-                  Informations de base
-                </TabsTrigger>
-                <TabsTrigger value="products" disabled={isLoading}>
-                  <Boxes className="h-4 w-4 mr-2" />
-                  Produits
-                </TabsTrigger>
-              </TabsList>
-
-              {/* ── Tab 1: Basic Information ─────────────────── */}
-              <TabsContent value="basic" className="mt-6">
-                <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
-                  {/* Date */}
-                  <FormField
-                    control={form.control}
-                    name="date"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>
-                          <Calendar className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                          Date
-                        </FormLabel>
-                        <FormControl>
-                          <Input type="date" disabled={isLoading} {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+              {/* ── Main form column ────────────────────────── */}
+              <div className="space-y-6">
+                {/* 1. General information */}
+                <FormSection
+                  step="01"
+                  icon={<Info className="h-5 w-5" />}
+                  title="Informations de base"
+                  description="Renseignez la date, le type de sortie et les informations de destination."
+                >
+                  <div className="space-y-5">
+                    {selectedExportType && (
+                      <div className="flex items-start gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 text-xs text-muted-foreground">
+                        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                        <p>
+                          {selectedExportType === "to-warehouse"
+                            ? "Sortie interne vers un dépôt : sélectionnez le dépôt de destination et renseignez le chauffeur."
+                            : selectedExportType === "to-construction-site"
+                              ? "Sortie interne vers un chantier : sélectionnez le chantier de destination et renseignez le chauffeur."
+                              : "Sortie externe : renseignez les informations du client, de l'entreprise et, si besoin, du chauffeur."}
+                        </p>
+                      </div>
                     )}
-                  />
 
-                  {/* Export Type */}
-                  <FormField
-                    control={form.control}
-                    name="exportType"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>
-                          <Info className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                          Type de sortie
-                        </FormLabel>
-                        <FormControl>
-                          <CustomSelect
-                            options={EXPORT_TYPE_OPTIONS}
-                            value={field.value}
-                            onValueChange={field.onChange}
-                            placeholder="Sélectionner un type de sortie"
-                            disabled={isLoading}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  {/* Warehouse — visible when type is to-warehouse */}
-                  {selectedExportType === "to-warehouse" && (
-                    <FormField
-                      control={form.control}
-                      name="warehouseId"
-                      render={({ field }) => (
-                        <FormItem className="sm:col-span-2">
-                          <FormLabel>
-                            <Warehouse className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                            Dépôt
-                          </FormLabel>
-                          <FormControl>
-                            <CustomSelect
-                              options={warehouseOptions}
-                              value={field.value}
-                              onValueChange={(value) =>
-                                field.onChange(Number(value))
-                              }
-                              onSearch={handleWarehouseSearch}
-                              isLoading={loadingWarehouses}
-                              error={warehousesError}
-                              placeholder="Sélectionner un dépôt"
-                              searchable
-                              disabled={isLoading}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  )}
-
-                  {/* Construction Site — visible when type is to-construction-site */}
-                  {selectedExportType === "to-construction-site" && (
-                    <FormField
-                      control={form.control}
-                      name="constructionSiteId"
-                      render={({ field }) => (
-                        <FormItem className="sm:col-span-2">
-                          <FormLabel>
-                            <Building2 className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                            Chantier
-                          </FormLabel>
-                          <FormControl>
-                            <CustomSelect
-                              options={siteOptions}
-                              value={field.value || ""}
-                              onValueChange={(value) =>
-                                field.onChange(Number(value))
-                              }
-                              onOpen={handleSiteOpen}
-                              onSearch={handleSiteSearch}
-                              hasMore={hasMoreSites}
-                              isLoadingMore={loadingMoreSites}
-                              isLoading={loadingSites}
-                              error={sitesError}
-                              onLoadMore={handleSiteLoadMore}
-                              placeholder={
-                                loadingSites
-                                  ? "Chargement des chantiers..."
-                                  : "Sélectionner un chantier"
-                              }
-                              searchable
-                              disabled={isLoading}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  )}
-
-                  {/* Chauffeur fields — visible for internal types */}
-                  {isInternalType && (
-                    <>
+                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                      {/* Date */}
                       <FormField
                         control={form.control}
-                        name="transporterName"
+                        name="date"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>
-                              <Truck className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                              Nom du chauffeur
+                            <FormLabel className="flex items-center gap-2">
+                              <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
+                              Date
+                              <span className="text-destructive">*</span>
                             </FormLabel>
                             <FormControl>
                               <Input
-                                placeholder="Entrez le nom du chauffeur"
+                                type="date"
                                 disabled={isLoading}
-                                {...field}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="transporterMatricule"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>
-                              <FileText className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                              Matricule fiscale du chauffeur
-                            </FormLabel>
-                            <FormControl>
-                              <Input
-                                placeholder="Entrez la matricule fiscale"
-                                disabled={isLoading}
-                                {...field}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </>
-                  )}
-
-                  {/* External fields — visible when type is external */}
-                  {isExternalType && (
-                    <>
-                      <FormField
-                        control={form.control}
-                        name="clientName"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>
-                              <User className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                              Nom du client
-                            </FormLabel>
-                            <FormControl>
-                              <Input
-                                placeholder="Entrez le nom du client"
-                                disabled={isLoading}
+                                className="h-11"
                                 {...field}
                               />
                             </FormControl>
@@ -329,20 +299,25 @@ export function CreateExportPage() {
                         )}
                       />
 
+                      {/* Export Type */}
                       <FormField
                         control={form.control}
-                        name="entrepriseName"
+                        name="exportType"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>
-                              <Building2 className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                              Nom de l'entreprise
+                            <FormLabel className="flex items-center gap-2">
+                              <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground" />
+                              Type de sortie
+                              <span className="text-destructive">*</span>
                             </FormLabel>
                             <FormControl>
-                              <Input
-                                placeholder="Entrez le nom de l'entreprise"
+                              <CustomSelect
+                                options={EXPORT_TYPE_OPTIONS}
+                                value={field.value ?? ""}
+                                onValueChange={field.onChange}
+                                placeholder="Sélectionner un type de sortie"
                                 disabled={isLoading}
-                                {...field}
+                                className="h-11"
                               />
                             </FormControl>
                             <FormMessage />
@@ -350,87 +325,99 @@ export function CreateExportPage() {
                         )}
                       />
 
-                      <FormField
-                        control={form.control}
-                        name="entrepriseAddress"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>
-                              <MapPin className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                              Adresse de l'entreprise
-                            </FormLabel>
-                            <FormControl>
-                              <Input
-                                placeholder="Entrez l'adresse de l'entreprise"
-                                disabled={isLoading}
-                                {...field}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="matriculeFiscale"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>
-                              <FileText className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                              Matricule fiscale
-                            </FormLabel>
-                            <FormControl>
-                              <Input
-                                placeholder="Entrez la matricule fiscale"
-                                disabled={isLoading}
-                                {...field}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      {/* Chauffeur toggle */}
-                      <FormField
-                        control={form.control}
-                        name="withTransporter"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-start gap-3 space-y-0 rounded-md border p-4 sm:col-span-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={isLoading}
-                              />
-                            </FormControl>
-                            <div className="space-y-1 leading-none">
-                              <FormLabel className="cursor-pointer">
-                                <Truck className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                Avec chauffeur
+                      {/* Warehouse — visible when type is to-warehouse */}
+                      {selectedExportType === "to-warehouse" && (
+                        <FormField
+                          control={form.control}
+                          name="warehouseId"
+                          render={({ field }) => (
+                            <FormItem className="md:col-span-2">
+                              <FormLabel className="flex items-center gap-2">
+                                <Warehouse className="h-3.5 w-3.5 text-muted-foreground" />
+                                Dépôt
+                                <span className="text-destructive">*</span>
                               </FormLabel>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
+                              <FormControl>
+                                <CustomSelect
+                                  options={warehouseOptions}
+                                  value={field.value}
+                                  onValueChange={(value) =>
+                                    field.onChange(Number(value))
+                                  }
+                                  onSearch={handleWarehouseSearch}
+                                  isLoading={loadingWarehouses}
+                                  error={warehousesError}
+                                  placeholder="Sélectionner un dépôt"
+                                  searchable
+                                  disabled={isLoading}
+                                  className="h-11"
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      )}
 
-                      {/* Chauffeur fields — visible when checkbox is checked */}
-                      {withTransporter && (
+                      {/* Construction Site — visible when type is to-construction-site */}
+                      {selectedExportType === "to-construction-site" && (
+                        <FormField
+                          control={form.control}
+                          name="constructionSiteId"
+                          render={({ field }) => (
+                            <FormItem className="md:col-span-2">
+                              <FormLabel className="flex items-center gap-2">
+                                <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
+                                Chantier
+                                <span className="text-destructive">*</span>
+                              </FormLabel>
+                              <FormControl>
+                                <CustomSelect
+                                  options={siteOptions}
+                                  value={field.value || ""}
+                                  onValueChange={(value) =>
+                                    field.onChange(Number(value))
+                                  }
+                                  onOpen={handleSiteOpen}
+                                  onSearch={handleSiteSearch}
+                                  hasMore={hasMoreSites}
+                                  isLoadingMore={loadingMoreSites}
+                                  isLoading={loadingSites}
+                                  error={sitesError}
+                                  onLoadMore={handleSiteLoadMore}
+                                  placeholder={
+                                    loadingSites
+                                      ? "Chargement des chantiers..."
+                                      : "Sélectionner un chantier"
+                                  }
+                                  searchable
+                                  disabled={isLoading}
+                                  className="h-11"
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      )}
+
+                      {/* Chauffeur fields — visible for internal types */}
+                      {isInternalType && (
                         <>
                           <FormField
                             control={form.control}
                             name="transporterName"
                             render={({ field }) => (
                               <FormItem>
-                                <FormLabel>
-                                  <Truck className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                <FormLabel className="flex items-center gap-2">
+                                  <Truck className="h-3.5 w-3.5 text-muted-foreground" />
                                   Nom du chauffeur
                                 </FormLabel>
                                 <FormControl>
                                   <Input
                                     placeholder="Entrez le nom du chauffeur"
                                     disabled={isLoading}
+                                    className="h-11"
                                     {...field}
                                   />
                                 </FormControl>
@@ -443,14 +430,15 @@ export function CreateExportPage() {
                             name="transporterMatricule"
                             render={({ field }) => (
                               <FormItem>
-                                <FormLabel>
-                                  <FileText className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                <FormLabel className="flex items-center gap-2">
+                                  <FileText className="h-3.5 w-3.5 text-muted-foreground" />
                                   Matricule fiscale du chauffeur
                                 </FormLabel>
                                 <FormControl>
                                   <Input
                                     placeholder="Entrez la matricule fiscale"
                                     disabled={isLoading}
+                                    className="h-11"
                                     {...field}
                                   />
                                 </FormControl>
@@ -460,234 +448,447 @@ export function CreateExportPage() {
                           />
                         </>
                       )}
-                    </>
-                  )}
 
-                  {/* Observation */}
-                  <FormField
-                    control={form.control}
-                    name="observation"
-                    render={({ field }) => (
-                      <FormItem className="sm:col-span-2">
-                        <FormLabel>
-                          <MessageSquare className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                          Observation
-                        </FormLabel>
-                        <FormControl>
-                          <Textarea
-                            placeholder="Entrez une observation (optionnel)"
-                            disabled={isLoading}
-                            rows={3}
-                            {...field}
+                      {/* External fields — visible when type is external */}
+                      {isExternalType && (
+                        <>
+                          <FormField
+                            control={form.control}
+                            name="clientName"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="flex items-center gap-2">
+                                  <User className="h-3.5 w-3.5 text-muted-foreground" />
+                                  Nom du client
+                                  <span className="text-destructive">*</span>
+                                </FormLabel>
+                                <FormControl>
+                                  <Input
+                                    placeholder="Entrez le nom du client"
+                                    disabled={isLoading}
+                                    className="h-11"
+                                    {...field}
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
                           />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-              </TabsContent>
 
-              {/* ── Tab 2: Products ──────────────────────────── */}
-              <TabsContent value="products" className="space-y-4 mt-6">
-                {productsError && (
-                  <StatusBanner
-                    variant="danger"
-                    title="Erreur"
-                    description={productsError}
-                  />
-                )}
+                          <FormField
+                            control={form.control}
+                            name="entrepriseName"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="flex items-center gap-2">
+                                  <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
+                                  Nom de l'entreprise
+                                  <span className="text-destructive">*</span>
+                                </FormLabel>
+                                <FormControl>
+                                  <Input
+                                    placeholder="Entrez le nom de l'entreprise"
+                                    disabled={isLoading}
+                                    className="h-11"
+                                    {...field}
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
 
-                <div className="space-y-4">
-                  {exportItems.map((item, index) => (
-                    <div
-                      key={index}
-                      className="rounded-lg border border-border p-4 space-y-3 relative"
-                    >
-                      <div className="flex items-center justify-between">
-                        <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                          <Package className="h-4 w-4 text-primary" />
-                          Produit {index + 1}
-                        </h4>
-                        {exportItems.length > 1 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => removeItem(index)}
-                            disabled={isLoading}
-                            className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                          >
-                            <span className="sr-only">
-                              Supprimer le produit
-                            </span>
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        )}
-                      </div>
+                          <FormField
+                            control={form.control}
+                            name="entrepriseAddress"
+                            render={({ field }) => (
+                              <FormItem className="md:col-span-2">
+                                <FormLabel className="flex items-center gap-2">
+                                  <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                                  Adresse de l'entreprise
+                                  <span className="text-destructive">*</span>
+                                </FormLabel>
+                                <FormControl>
+                                  <Input
+                                    placeholder="Entrez l'adresse de l'entreprise"
+                                    disabled={isLoading}
+                                    className="h-11"
+                                    {...field}
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
 
-                      {/* Product select */}
-                      <div>
-                        <FormLabel className="text-xs">
-                          <Package className="h-3 w-3 inline mr-1 text-muted-foreground" />
-                          Produit
-                        </FormLabel>
-                        <CustomSelect
-                          options={productOptions}
-                          value={item.productId || ""}
-                          onValueChange={(value) =>
-                            updateItem(index, "productId", Number(value))
-                          }
-                          onOpen={handleProductOpen}
-                          onSearch={handleProductSearch}
-                          hasMore={hasMoreProducts}
-                          isLoadingMore={loadingMoreProducts}
-                          isLoading={loadingProducts}
-                          error={productsError}
-                          onLoadMore={handleProductLoadMore}
-                          placeholder={
-                            loadingProducts
-                              ? "Chargement des produits..."
-                              : "Sélectionner un produit"
-                          }
-                          searchable
-                          disabled={isLoading}
-                        />
-                      </div>
+                          <FormField
+                            control={form.control}
+                            name="matriculeFiscale"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="flex items-center gap-2">
+                                  <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                                  Matricule fiscale
+                                  <span className="text-destructive">*</span>
+                                </FormLabel>
+                                <FormControl>
+                                  <Input
+                                    placeholder="Entrez la matricule fiscale"
+                                    disabled={isLoading}
+                                    className="h-11"
+                                    {...field}
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
 
-                      {productsValidationErrors[index]?.productId && (
-                        <p className="text-xs font-medium text-destructive mt-1">
-                          {productsValidationErrors[index].productId}
-                        </p>
+                          {/* Chauffeur toggle */}
+                          <FormField
+                            control={form.control}
+                            name="withTransporter"
+                            render={({ field }) => (
+                              <FormItem className="flex flex-row items-start gap-3 space-y-0 rounded-xl border border-border/70 bg-muted/30 p-4 md:col-span-2">
+                                <FormControl>
+                                  <Checkbox
+                                    checked={field.value}
+                                    onCheckedChange={field.onChange}
+                                    disabled={isLoading}
+                                    className="mt-0.5"
+                                  />
+                                </FormControl>
+                                <div className="space-y-1 leading-none">
+                                  <FormLabel className="flex cursor-pointer items-center gap-2">
+                                    <Truck className="h-3.5 w-3.5 text-muted-foreground" />
+                                    Avec chauffeur
+                                  </FormLabel>
+                                  <p className="text-xs text-muted-foreground">
+                                    Cochez si un chauffeur accompagne cette
+                                    sortie externe.
+                                  </p>
+                                </div>
+                              </FormItem>
+                            )}
+                          />
+
+                          {/* Chauffeur fields — visible when checkbox is checked */}
+                          {withTransporter && (
+                            <>
+                              <FormField
+                                control={form.control}
+                                name="transporterName"
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel className="flex items-center gap-2">
+                                      <Truck className="h-3.5 w-3.5 text-muted-foreground" />
+                                      Nom du chauffeur
+                                      <span className="text-destructive">*</span>
+                                    </FormLabel>
+                                    <FormControl>
+                                      <Input
+                                        placeholder="Entrez le nom du chauffeur"
+                                        disabled={isLoading}
+                                        className="h-11"
+                                        {...field}
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                              <FormField
+                                control={form.control}
+                                name="transporterMatricule"
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel className="flex items-center gap-2">
+                                      <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                                      Matricule fiscale du chauffeur
+                                      <span className="text-destructive">*</span>
+                                    </FormLabel>
+                                    <FormControl>
+                                      <Input
+                                        placeholder="Entrez la matricule fiscale"
+                                        disabled={isLoading}
+                                        className="h-11"
+                                        {...field}
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                            </>
+                          )}
+                        </>
                       )}
 
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        {/* Exited stock */}
-                        <div>
-                          <FormLabel className="text-xs">
-                            Stock sorti
-                          </FormLabel>
-                          <Input
-                            type="number"
-                            min="0"
-                            step="1"
-                            inputMode="numeric"
-                            placeholder="0"
-                            value={item.exitedStock}
-                            onChange={(e) => {
-                              const value = e.target.value;
-                              if (/^\d*$/.test(value)) {
-                                updateItem(index, "exitedStock", value);
-                              }
-                            }}
-                            onKeyDown={(e) => {
-                              if (
-                                e.key === "." ||
-                                e.key === "," ||
-                                e.key === "e" ||
-                                e.key === "E" ||
-                                e.key === "+" ||
-                                e.key === "-"
-                              ) {
-                                e.preventDefault();
-                              }
-                            }}
-                            disabled={isLoading}
-                            className="mt-1"
-                          />
-                          {productsValidationErrors[index]?.exitedStock && (
-                            <p className="text-xs font-medium text-destructive mt-1">
-                              {productsValidationErrors[index].exitedStock}
-                            </p>
-                          )}
-                        </div>
-
-                        {/* Unit price */}
-                        <div>
-                          <FormLabel className="text-xs">
-                            Prix unitaire (TND)
-                          </FormLabel>
-                          <Input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            placeholder="0.00"
-                            value={item.unitPrice}
-                            onChange={(e) =>
-                              updateItem(index, "unitPrice", e.target.value)
-                            }
-                            disabled={isLoading}
-                            className="mt-1"
-                          />
-                          {productsValidationErrors[index]?.unitPrice && (
-                            <p className="text-xs font-medium text-destructive mt-1">
-                              {productsValidationErrors[index].unitPrice}
-                            </p>
-                          )}
-                        </div>
-                      </div>
+                      {/* Observation */}
+                      <FormField
+                        control={form.control}
+                        name="observation"
+                        render={({ field }) => (
+                          <FormItem className="md:col-span-2">
+                            <FormLabel className="flex items-center gap-2">
+                              <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />
+                              Observation
+                            </FormLabel>
+                            <FormControl>
+                              <Textarea
+                                placeholder="Entrez une observation (optionnel)"
+                                disabled={isLoading}
+                                rows={3}
+                                {...field}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
                     </div>
-                  ))}
+                  </div>
+                </FormSection>
+
+                {/* 2. Products */}
+                <div ref={productsSectionRef} className="scroll-mt-6">
+                  <FormSection
+                    step="02"
+                    icon={<Boxes className="h-5 w-5" />}
+                    title="Produits"
+                    description="Sélectionnez les produits sortis, indiquez la quantité et le prix unitaire."
+                  >
+                    <div className="space-y-4">
+                      {productsError && (
+                        <StatusBanner
+                          variant="danger"
+                          title="Erreur"
+                          description={productsError}
+                        />
+                      )}
+
+                      {hasProductErrors && (
+                        <StatusBanner
+                          variant="danger"
+                          title="Vérifiez les produits"
+                          description="Certaines informations des produits sont manquantes ou invalides."
+                        />
+                      )}
+
+                      {exportItems.map((item, index) => {
+                        const itemErrors = productErrors[index];
+                        const lineTotal =
+                          (Number(item.exitedStock) || 0) *
+                          (Number(item.unitPrice) || 0);
+                        const hasItemError =
+                          Boolean(itemErrors?.productId) ||
+                          Boolean(itemErrors?.exitedStock) ||
+                          Boolean(itemErrors?.unitPrice);
+
+                        return (
+                          <div
+                            key={index}
+                            className={cn(
+                              "space-y-4 rounded-xl border bg-background p-4 shadow-sm",
+                              hasItemError
+                                ? "border-destructive/50"
+                                : "border-border/70",
+                            )}
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex items-center gap-2.5">
+                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                  <Package className="h-4 w-4" />
+                                </div>
+                                <div>
+                                  <p className="text-sm font-semibold text-foreground">
+                                    Produit {index + 1}
+                                  </p>
+                                  <p className="text-xs text-muted-foreground">
+                                    Sélectionnez le produit, la quantité sortie
+                                    et le prix unitaire.
+                                  </p>
+                                </div>
+                              </div>
+
+                              {exportItems.length > 1 && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => removeItem(index)}
+                                  disabled={isLoading}
+                                  className="h-8 w-8 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                >
+                                  <span className="sr-only">
+                                    Supprimer le produit
+                                  </span>
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </div>
+
+                            {/* Product select */}
+                            <div>
+                              <Label className="flex items-center gap-2 text-xs">
+                                <Package className="h-3.5 w-3.5 text-muted-foreground" />
+                                Produit
+                                <span className="text-destructive">*</span>
+                              </Label>
+                              <div className="mt-1">
+                                <CustomSelect
+                                  options={productOptions}
+                                  value={item.productId || ""}
+                                  onValueChange={(value) =>
+                                    updateItem(
+                                      index,
+                                      "productId",
+                                      Number(value),
+                                    )
+                                  }
+                                  onOpen={handleProductOpen}
+                                  onSearch={handleProductSearch}
+                                  hasMore={hasMoreProducts}
+                                  isLoadingMore={loadingMoreProducts}
+                                  isLoading={loadingProducts}
+                                  error={productsError}
+                                  onLoadMore={handleProductLoadMore}
+                                  placeholder={
+                                    loadingProducts
+                                      ? "Chargement des produits..."
+                                      : "Sélectionner un produit"
+                                  }
+                                  searchable
+                                  disabled={isLoading}
+                                  className="h-11"
+                                />
+                              </div>
+                              {itemErrors?.productId && (
+                                <p className="mt-1 text-xs font-medium text-destructive">
+                                  {itemErrors.productId}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                              {/* Exited stock */}
+                              <div>
+                                <Label className="flex items-center gap-2 text-xs">
+                                  <Boxes className="h-3.5 w-3.5 text-muted-foreground" />
+                                  Stock sorti
+                                  <span className="text-destructive">*</span>
+                                </Label>
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  step="1"
+                                  inputMode="numeric"
+                                  placeholder="0"
+                                  value={item.exitedStock}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    if (/^\d*$/.test(value)) {
+                                      updateItem(index, "exitedStock", value);
+                                    }
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (
+                                      e.key === "." ||
+                                      e.key === "," ||
+                                      e.key === "e" ||
+                                      e.key === "E" ||
+                                      e.key === "+" ||
+                                      e.key === "-"
+                                    ) {
+                                      e.preventDefault();
+                                    }
+                                  }}
+                                  disabled={isLoading}
+                                  className="mt-1 h-11"
+                                />
+                                {itemErrors?.exitedStock && (
+                                  <p className="mt-1 text-xs font-medium text-destructive">
+                                    {itemErrors.exitedStock}
+                                  </p>
+                                )}
+                              </div>
+
+                              {/* Unit price */}
+                              <div>
+                                <Label className="flex items-center gap-2 text-xs">
+                                  <Coins className="h-3.5 w-3.5 text-muted-foreground" />
+                                  Prix unitaire (TND)
+                                  <span className="text-destructive">*</span>
+                                </Label>
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  placeholder="0.00"
+                                  value={item.unitPrice}
+                                  onChange={(e) =>
+                                    updateItem(
+                                      index,
+                                      "unitPrice",
+                                      e.target.value,
+                                    )
+                                  }
+                                  disabled={isLoading}
+                                  className="mt-1 h-11"
+                                />
+                                {itemErrors?.unitPrice && (
+                                  <p className="mt-1 text-xs font-medium text-destructive">
+                                    {itemErrors.unitPrice}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            {lineTotal > 0 && (
+                              <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/30 px-3 py-2">
+                                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                  Sous-total
+                                </span>
+                                <span className="text-sm font-semibold text-foreground">
+                                  {formatPrice(lineTotal)}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+
+                      {/* Add product button */}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={addItem}
+                        disabled={isLoading}
+                        className="w-full gap-2 border-dashed"
+                      >
+                        <Plus className="h-4 w-4" />
+                        Ajouter un produit
+                      </Button>
+                    </div>
+                  </FormSection>
                 </div>
 
-                {/* Add product button */}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={addItem}
-                  disabled={isLoading}
-                  className="w-full gap-2 border-dashed"
-                >
-                  <Plus className="h-4 w-4" />
-                  Ajouter un produit
-                </Button>
-              </TabsContent>
-            </Tabs>
-
-            {/* ── Footer with navigation ────────────────────── */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex gap-2">
-                {activeTab !== "basic" && (
+                {/* Actions */}
+                <ProductFormActions note="Les champs marqués d'un astérisque sont obligatoires.">
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={goToPrevTab}
+                    onClick={handleCancel}
                     disabled={isLoading}
-                    className="gap-1"
+                    className="h-11 px-6"
                   >
-                    <ChevronLeft className="h-4 w-4" />
-                    Précédent
+                    Annuler
                   </Button>
-                )}
-              </div>
-
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleCancel}
-                  disabled={isLoading}
-                >
-                  Annuler
-                </Button>
-
-                {activeTab !== "products" ? (
                   <Button
                     type="button"
-                    onClick={goToNextTab}
+                    onClick={handleSubmit}
                     disabled={isLoading}
-                    className="gap-1"
-                  >
-                    Suivant
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                ) : (
-                  <Button
-                    type="submit"
-                    onClick={form.handleSubmit(onSubmit)}
-                    disabled={isLoading}
-                    className="gap-2"
+                    className="h-11 gap-2 px-6 shadow-sm"
                   >
                     {isLoading ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -696,8 +897,68 @@ export function CreateExportPage() {
                     )}
                     Créer la sortie
                   </Button>
-                )}
+                </ProductFormActions>
               </div>
+
+              {/* ── Summary sidebar ─────────────────────────── */}
+              <aside className="lg:sticky lg:top-6">
+                <ProductSummaryCard>
+                  <SummaryRow
+                    icon={<Calendar className="h-3.5 w-3.5" />}
+                    label="Date"
+                    value={watchedDate}
+                    placeholder="Non renseignée"
+                  />
+                  <SummaryRow
+                    icon={<ArrowUpRight className="h-3.5 w-3.5" />}
+                    label="Type de sortie"
+                    value={selectedTypeLabel}
+                    placeholder="Non renseigné"
+                  />
+                  <SummaryRow
+                    icon={destinationSummary.icon}
+                    label={destinationSummary.label}
+                    value={destinationLabel}
+                    placeholder={
+                      selectedExportType ? "Non renseignée" : "Choisir un type"
+                    }
+                  />
+                  <SummaryRow
+                    icon={<Package className="h-3.5 w-3.5" />}
+                    label="Produits"
+                    value={
+                      selectedProductsCount > 0
+                        ? String(selectedProductsCount)
+                        : ""
+                    }
+                    placeholder="Aucun produit"
+                  />
+                  <SummaryRow
+                    icon={<Boxes className="h-3.5 w-3.5" />}
+                    label="Quantité totale"
+                    value={
+                      totalQuantity > 0
+                        ? `${totalQuantity} unité${totalQuantity > 1 ? "s" : ""}`
+                        : ""
+                    }
+                    placeholder="Aucune quantité"
+                  />
+                  <SummaryRow
+                    icon={<Coins className="h-3.5 w-3.5" />}
+                    label="Montant estimé"
+                    value={totalAmount > 0 ? formatPrice(totalAmount) : ""}
+                    placeholder="0,00 DT"
+                  />
+                </ProductSummaryCard>
+
+                <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3.5 text-sm text-primary">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                  <p className="text-xs leading-relaxed text-foreground/80">
+                    Le stock sorti sera déduit du stock des produits dès la
+                    confirmation de la sortie.
+                  </p>
+                </div>
+              </aside>
             </div>
           </form>
         </Form>
