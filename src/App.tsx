@@ -13,6 +13,7 @@ import { Manufacturers } from "./pages/Manufacturers";
 import { Warehouses } from "./pages/config/Warehouses";
 import { Units } from "./pages/config/Unit";
 import { Tva } from "./pages/config/Tva";
+import { AiConfiguration } from "./pages/config/AiConfiguration";
 import { Login } from "./pages/Login";
 import { Signup } from "./pages/Signup";
 import { ForgotPassword } from "./pages/ForgotPassword";
@@ -449,6 +450,14 @@ const App = () => (
               element={
                 <AuthGuard permission={PermissionName.ACCESS_TVA_PAGE}>
                   <Tva />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/config/ai"
+              element={
+                <AuthGuard>
+                  <AiConfiguration />
                 </AuthGuard>
               }
             />

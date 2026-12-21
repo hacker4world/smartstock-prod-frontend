@@ -7,81 +7,136 @@ import { MarkdownMessage } from "./MarkdownMessage";
 
 const QUICK_PROMPTS = [
   {
-    label: "Low stock alerts",
-    prompt: "Which products are below minimum stock right now?",
+    label: "Alertes de stock",
+    prompt: "Quels produits sont actuellement en dessous du stock minimum ?",
   },
   {
-    label: "Pending imports",
-    prompt: "Summarize the pending imports and their total value.",
+    label: "Importations en attente",
+    prompt: "Résume les importations en attente et leur valeur totale.",
   },
   {
-    label: "Warehouse summary",
+    label: "Synthèse des dépôts",
     prompt:
-      "Give me a stock overview by warehouse, including low or out-of-stock products.",
+      "Donne-moi une vue d'ensemble du stock par dépôt, en incluant les produits faibles ou en rupture.",
   },
 ];
 
-interface DarkGreenOrbProps {
-  size?: "sm" | "lg";
+interface PrismMascotProps {
+  size?: "sm" | "lg" | "xl";
   active?: boolean;
 }
 
+const SPARKLE_PATH =
+  "M12 0c.7 6.6 4.8 10.7 12 12-7.2 1.3-11.3 5.4-12 12-.7-6.6-4.8-10.7-12-12C7.2 10.7 11.3 6.6 12 0Z";
+
 /**
- * 3D dark-green orb with two expressive eyes, rendered at full size for the
- * floating action button and mini size for the chat header avatar.
+ * SmartStock AI mascot: a faceted glass prism with a cyan → indigo → violet
+ * gradient, glowing cyan eyes, a 3D orbital energy ring that wraps in front
+ * of and behind the crystal, and twinkling sparkles. Sizes: "lg" for the
+ * floating action button, "xl" for the assistant hero, "sm" for chat avatars.
  */
-export function DarkGreenOrb({ size = "lg", active = false }: DarkGreenOrbProps) {
-  const isLarge = size === "lg";
+export function PrismMascot({ size = "lg", active = false }: PrismMascotProps) {
+  const isXl = size === "xl";
+  const isLarge = size === "lg" || isXl;
 
   return (
     <span
       aria-hidden="true"
+      data-active={active || undefined}
+      data-size={size}
       className={cn(
-        "relative inline-flex items-center justify-center rounded-full select-none border border-emerald-400/60",
-        isLarge ? "h-[60px] w-[60px]" : "h-8 w-8",
+        "ai-prism relative inline-flex shrink-0 select-none items-center justify-center",
+        isXl ? "h-[92px] w-[92px]" : isLarge ? "h-[60px] w-[60px]" : "h-8 w-8",
       )}
-      style={{
-        background:
-          "radial-gradient(circle at 32% 28%, #072917 0%, #02120a 38%, #010704 74%, #052e16 92%, #16a34a 100%)",
-        boxShadow: isLarge
-          ? active
-            ? "0 0 24px rgba(34, 197, 94, 0.65), 0 0 44px rgba(16, 185, 129, 0.3), 0 12px 24px -6px rgba(0, 0, 0, 0.9), inset 0 0 14px rgba(34, 197, 94, 0.7), inset 0 2px 4px rgba(134, 239, 172, 0.4), inset 0 -8px 16px rgba(0, 0, 0, 0.95)"
-            : "0 0 18px rgba(34, 197, 94, 0.45), 0 0 34px rgba(16, 185, 129, 0.2), 0 12px 24px -6px rgba(0, 0, 0, 0.9), inset 0 0 12px rgba(34, 197, 94, 0.55), inset 0 2px 4px rgba(134, 239, 172, 0.35), inset 0 -8px 16px rgba(0, 0, 0, 0.95)"
-          : "0 0 10px rgba(34, 197, 94, 0.45), inset 0 0 7px rgba(34, 197, 94, 0.55), inset 0 -4px 6px rgba(0, 0, 0, 0.9)",
-      }}
     >
-      {/* Subtle 3D dark-glass specular highlight */}
+      {/* Breathing aurora halo */}
       <span
         className={cn(
-          "pointer-events-none absolute rounded-full bg-emerald-200/15 blur-[1px]",
-          isLarge
-            ? "left-3 top-2 h-3 w-5 -rotate-25"
-            : "left-1.5 top-1 h-1.5 w-2.5 -rotate-25",
+          "ai-prism-halo pointer-events-none absolute rounded-full",
+          isXl ? "-inset-3" : isLarge ? "-inset-2.5" : "-inset-1.5",
         )}
       />
 
-      {/* Two thick neon-green tech line eyes */}
+      {/* Orbital ring — back half (behind the crystal) */}
+      {isLarge && (
+        <span className="ai-prism-orbit pointer-events-none absolute inset-0 z-[1]">
+          <span className="ai-prism-ring-back" />
+        </span>
+      )}
+
+      {/* Faceted crystal core */}
       <span
         className={cn(
-          "relative z-10 flex items-center justify-center",
-          isLarge ? "gap-3" : "gap-1.5",
+          "ai-prism-gem relative z-10",
+          isXl ? "h-[58px] w-[58px]" : isLarge ? "h-[38px] w-[38px]" : "h-5 w-5",
+        )}
+      >
+        <span className="ai-prism-facet-light pointer-events-none absolute inset-0" />
+        <span className="ai-prism-facet-dark pointer-events-none absolute inset-0" />
+        <span className="ai-prism-facet-shine pointer-events-none absolute inset-0" />
+        <span className="ai-prism-core pointer-events-none absolute left-1/2 top-1/2" />
+        {isLarge && (
+          <span className="ai-prism-sheen pointer-events-none absolute inset-0" />
+        )}
+      </span>
+
+      {/* Orbital ring — front arc (in front of the crystal) for a 3D wrap */}
+      {isLarge && (
+        <span className="ai-prism-orbit pointer-events-none absolute inset-0 z-20">
+          <span className="ai-prism-ring-front" />
+        </span>
+      )}
+
+      {/* Glowing LED eyes */}
+      <span
+        className={cn(
+          "absolute left-1/2 top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center",
+          isXl ? "gap-3" : isLarge ? "gap-2" : "gap-1.5",
         )}
       >
         {[0, 1].map((eyeIdx) => (
           <span
             key={eyeIdx}
             className={cn(
-              "animate-ai-orb-blink rounded-[2px] bg-[#4ade80]",
-              isLarge ? "h-3.5 w-[5px]" : "h-2 w-[3px]",
+              "ai-prism-eye block shrink-0",
+              isXl
+                ? "h-[15px] w-[6px]"
+                : isLarge
+                  ? "h-[10px] w-[4px]"
+                  : "h-[6px] w-[2.5px]",
             )}
-            style={{
-              boxShadow: isLarge
-                ? "0 0 8px #4ade80, 0 0 16px rgba(34, 197, 94, 0.85)"
-                : "0 0 5px #4ade80, 0 0 10px rgba(34, 197, 94, 0.8)",
-            }}
+            style={eyeIdx === 1 ? { animationDelay: "0.04s" } : undefined}
           />
         ))}
       </span>
+
+      {/* Twinkling four-point sparkles */}
+      {isLarge && (
+        <>
+          <svg
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            className={cn(
+              "ai-prism-sparkle pointer-events-none absolute z-30 text-cyan-100",
+              isXl
+                ? "-right-0.5 top-0 h-4 w-4"
+                : "-right-0.5 top-0.5 h-3 w-3",
+            )}
+          >
+            <path d={SPARKLE_PATH} />
+          </svg>
+          <svg
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            className={cn(
+              "ai-prism-sparkle ai-prism-sparkle-delayed pointer-events-none absolute z-30 text-fuchsia-200",
+              isXl ? "bottom-0.5 left-0 h-2.5 w-2.5" : "bottom-1 left-0.5 h-2 w-2",
+            )}
+          >
+            <path d={SPARKLE_PATH} />
+          </svg>
+        </>
+      )}
     </span>
   );
 }
@@ -142,7 +197,7 @@ export function AiAgentWidget() {
       {/* Larger Floating Chat Window */}
       {isOpen && (
         <section
-          aria-label="SmartStock AI Assistant"
+          aria-label="Assistant IA SmartStock"
           className={cn(
             "fixed bottom-24 right-5 sm:right-6 z-50 flex flex-col overflow-hidden",
             "w-[calc(100vw-2.5rem)] sm:w-[410px] h-[540px] max-h-[calc(100vh-7.5rem)]",
@@ -154,7 +209,7 @@ export function AiAgentWidget() {
           <header className="flex items-center justify-between border-b border-border bg-gradient-to-r from-emerald-950/40 via-card to-card px-4 py-3">
             <div className="flex items-center gap-2.5">
               <div className="relative">
-                <DarkGreenOrb size="sm" active />
+                <PrismMascot size="sm" active />
                 <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-emerald-400" />
               </div>
               <div>
@@ -164,11 +219,11 @@ export function AiAgentWidget() {
                   </h2>
                   <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-500">
                     <Sparkles className="h-2.5 w-2.5" />
-                    Live
+                    En direct
                   </span>
                 </div>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  Inventory &amp; warehouse assistant
+                  Assistant inventaire &amp; entrepôts
                 </p>
               </div>
             </div>
@@ -177,8 +232,8 @@ export function AiAgentWidget() {
               <button
                 type="button"
                 onClick={handleOpenFullPage}
-                title="Open full chat page"
-                aria-label="Open full chat page"
+                title="Ouvrir la page de discussion"
+                aria-label="Ouvrir la page de discussion"
                 className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <Maximize2 className="h-3.5 w-3.5" />
@@ -186,8 +241,8 @@ export function AiAgentWidget() {
               <button
                 type="button"
                 onClick={resetChat}
-                title="Reset chat"
-                aria-label="Reset chat"
+                title="Réinitialiser la discussion"
+                aria-label="Réinitialiser la discussion"
                 className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -195,8 +250,8 @@ export function AiAgentWidget() {
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                title="Close chat"
-                aria-label="Close chat"
+                title="Fermer la discussion"
+                aria-label="Fermer la discussion"
                 className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <X className="h-4 w-4" />
@@ -280,13 +335,13 @@ export function AiAgentWidget() {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask SmartStock AI..."
+                placeholder="Demandez à SmartStock AI…"
                 className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={!input.trim() || isLoading}
-                aria-label="Send message"
+                aria-label="Envoyer le message"
                 className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-700 text-white transition-colors hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Send className="h-3.5 w-3.5" />
@@ -294,18 +349,18 @@ export function AiAgentWidget() {
             </div>
             <p className="mt-1.5 text-center text-[10px] text-muted-foreground">
               {isLoading
-                ? "Analyzing live SmartStock data..."
-                : "Connected to SmartStock • Read-only live data"}
+                ? "Analyse des données SmartStock en cours…"
+                : "Connecté à SmartStock • Données en direct"}
             </p>
           </form>
         </section>
       )}
 
-      {/* Floating 3D Dark-Green Orb Action Button */}
+      {/* Floating black glowing 3D orb action button */}
       <button
         type="button"
         onClick={toggleOpen}
-        aria-label={isOpen ? "Close AI assistant" : "Open AI assistant"}
+        aria-label={isOpen ? "Fermer l'assistant IA" : "Ouvrir l'assistant IA"}
         aria-expanded={isOpen}
         className={cn(
           "group fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-50 rounded-full p-0",
@@ -313,15 +368,41 @@ export function AiAgentWidget() {
           "focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         )}
       >
-        {/* Subtle ambient outer halo */}
+        {/* Outer ambient glow */}
         <span
           aria-hidden="true"
           className={cn(
-            "pointer-events-none absolute -inset-1 rounded-full bg-emerald-500/20 blur-md transition-opacity duration-300",
-            isOpen ? "opacity-100" : "opacity-50 group-hover:opacity-90",
+            "pointer-events-none absolute -inset-2.5 rounded-full bg-emerald-400/30 blur-xl transition-all duration-300",
+            isOpen
+              ? "opacity-100"
+              : "opacity-70 group-hover:opacity-100 group-hover:bg-emerald-400/40",
           )}
         />
-        <DarkGreenOrb size="lg" active={isOpen} />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-0.5 rounded-full bg-gradient-to-br from-emerald-300/40 via-cyan-400/20 to-transparent opacity-80 blur-[3px]"
+        />
+
+        {/* 3D black orb */}
+        <span
+          aria-hidden="true"
+          className={cn(
+            "relative flex h-14 w-14 items-center justify-center rounded-full",
+            "bg-[radial-gradient(circle_at_32%_26%,#4a4a4a_0%,#1c1c1e_28%,#070708_58%,#000_82%)]",
+            "shadow-[inset_0_2px_3px_rgba(255,255,255,0.28),inset_0_-8px_14px_rgba(0,0,0,0.9),inset_0_0_0_1px_rgba(255,255,255,0.08),0_8px_24px_-6px_rgba(0,0,0,0.85),0_0_22px_-2px_rgba(16,185,129,0.55)]",
+            "transition-shadow duration-300 group-hover:shadow-[inset_0_2px_3px_rgba(255,255,255,0.34),inset_0_-8px_14px_rgba(0,0,0,0.9),inset_0_0_0_1px_rgba(255,255,255,0.12),0_8px_26px_-6px_rgba(0,0,0,0.9),0_0_30px_0px_rgba(16,185,129,0.7)]",
+            isOpen && "ring-2 ring-emerald-400/60",
+          )}
+        >
+          {/* Glass specular highlight */}
+          <span className="pointer-events-none absolute left-[18%] top-[10%] h-[34%] w-[46%] -rotate-[18deg] rounded-full bg-gradient-to-b from-white/35 via-white/10 to-transparent blur-[2px]" />
+          {/* Rim light at bottom */}
+          <span className="pointer-events-none absolute inset-x-2.5 bottom-1 h-1.5 rounded-full bg-emerald-400/25 blur-md" />
+
+          <span className="relative z-10 flex scale-[0.58] items-center justify-center [&_.ai-prism-halo]:hidden">
+            <PrismMascot size="lg" active={isOpen} />
+          </span>
+        </span>
       </button>
     </>
   );

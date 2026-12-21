@@ -20,6 +20,8 @@ function formatTime(date: Date = new Date()): string {
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+const DEFAULT_CONVERSATION_TITLE = "Nouvelle conversation";
+
 function makeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
@@ -29,7 +31,7 @@ function createWelcomeMessage(): AiChatMessage {
     id: makeId("welcome"),
     role: "assistant",
     content:
-      "Hi! I'm your SmartStock AI assistant. Ask me about stock levels, warehouse quantities, product history, pending documents, or reports — I'll query live SmartStock data for you.",
+      "Bonjour ! Je suis votre assistant IA SmartStock. Posez-moi vos questions sur les niveaux de stock, les quantités par dépôt, l'historique des produits, les documents en attente ou les rapports — j'interroge les données SmartStock en direct pour vous répondre.",
     timestamp: formatTime(),
   };
 }
@@ -37,8 +39,8 @@ function createWelcomeMessage(): AiChatMessage {
 function createWelcomeConversation(): AiConversation {
   return {
     id: makeId("conv"),
-    title: "New conversation",
-    updatedAt: "Just now",
+    title: DEFAULT_CONVERSATION_TITLE,
+    updatedAt: "À l'instant",
     messages: [createWelcomeMessage()],
   };
 }
@@ -136,7 +138,7 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
       conversations: state.conversations.map((conv) => {
         if (conv.id !== targetId) return conv;
         const shouldRename =
-          conv.title === "New conversation" &&
+          conv.title === DEFAULT_CONVERSATION_TITLE &&
           !conv.messages.some((message) => message.role === "user");
         return {
           ...conv,
@@ -145,7 +147,7 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
               ? `${trimmed.slice(0, 36)}...`
               : trimmed
             : conv.title,
-          updatedAt: "Just now",
+          updatedAt: "À l'instant",
           messages: [...conv.messages, userMessage],
         };
       }),
@@ -171,7 +173,7 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
           conv.id === targetId
             ? {
                 ...conv,
-                updatedAt: "Just now",
+                updatedAt: "À l'instant",
                 messages: [...conv.messages, assistantMessage],
               }
             : conv,
@@ -197,7 +199,7 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
           conv.id === targetId
             ? {
                 ...conv,
-                updatedAt: "Just now",
+                updatedAt: "À l'instant",
                 messages: [...conv.messages, errorMessage],
               }
             : conv,
