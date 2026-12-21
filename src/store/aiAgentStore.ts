@@ -1,10 +1,12 @@
 import { create } from "zustand";
+import { aiService, getAiErrorMessage } from "@/services/ai.service";
 
 export interface AiChatMessage {
   id: string;
   role: "assistant" | "user";
   content: string;
   timestamp: string;
+  isError?: boolean;
 }
 
 export interface AiConversation {
@@ -14,105 +16,45 @@ export interface AiConversation {
   messages: AiChatMessage[];
 }
 
-const INITIAL_CONVERSATIONS: AiConversation[] = [
-  {
-    id: "conv-1",
-    title: "Low stock & warehouse capacity",
-    updatedAt: "Just now",
-    messages: [
-      {
-        id: "welcome-1",
-        role: "assistant",
-        content:
-          "Hi! I'm your SmartStock AI assistant. Ask me about inventory levels, pending imports, or warehouse activity.",
-        timestamp: "01:40",
-      },
-      {
-        id: "sample-user-1",
-        role: "user",
-        content: "Which items are running low on stock?",
-        timestamp: "01:41",
-      },
-      {
-        id: "sample-assistant-1",
-        role: "assistant",
-        content:
-          "Here is a sample preview:\n• 3 items are below minimum threshold\n• 2 pending imports are awaiting confirmation\n• Warehouse A is at 84% capacity",
-        timestamp: "01:41",
-      },
-    ],
-  },
-  {
-    id: "conv-2",
-    title: "Pending import #IMP-204 review",
-    updatedAt: "Yesterday",
-    messages: [
-      {
-        id: "c2-1",
-        role: "user",
-        content: "Summarize pending import #IMP-204 before I confirm it.",
-        timestamp: "Yesterday",
-      },
-      {
-        id: "c2-2",
-        role: "assistant",
-        content:
-          "Sample summary for #IMP-204:\n• Supplier: Atlas Industrial Supply\n• Line items: 14 SKUs (420 total units)\n• Destination: Central Warehouse B\n• Status: All quantities match the purchase request.",
-        timestamp: "Yesterday",
-      },
-    ],
-  },
-  {
-    id: "conv-3",
-    title: "Construction site material requests",
-    updatedAt: "2 days ago",
-    messages: [
-      {
-        id: "c3-1",
-        role: "user",
-        content: "Are there any urgent requests from construction sites?",
-        timestamp: "2 days ago",
-      },
-      {
-        id: "c3-2",
-        role: "assistant",
-        content:
-          "Sample overview:\n• Site North-03 has 2 pending export requests awaiting dispatch.\n• Estimated fulfillment readiness: 96% in stock.",
-        timestamp: "2 days ago",
-      },
-    ],
-  },
-  {
-    id: "conv-4",
-    title: "Monthly stock movement report",
-    updatedAt: "Dec 14",
-    messages: [
-      {
-        id: "c4-1",
-        role: "user",
-        content: "Give me a quick recap of this month's imports vs exports.",
-        timestamp: "Dec 14",
-      },
-      {
-        id: "c4-2",
-        role: "assistant",
-        content:
-          "Sample monthly recap:\n• Confirmed Imports: 28 shipments\n• Confirmed Exports: 34 dispatches\n• Returns processed: 4 items restocked",
-        timestamp: "Dec 14",
-      },
-    ],
-  },
-];
+function formatTime(date: Date = new Date()): string {
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
 
-const SAMPLE_REPLIES: string[] = [
-  "This is a UI design preview — once connected to the backend, I'll fetch live SmartStock data for you.",
-  "Sample insight: You can check the Imports and Articles pages for detailed stock movements. Backend integration is coming soon!",
-  "Got it! Right now I'm running in design-sample mode without a backend connection.",
-];
+function makeId(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function createWelcomeMessage(): AiChatMessage {
+  return {
+    id: makeId("welcome"),
+    role: "assistant",
+    content:
+      "Hi! I'm your SmartStock AI assistant. Ask me about stock levels, warehouse quantities, product history, pending documents, or reports — I'll query live SmartStock data for you.",
+    timestamp: formatTime(),
+  };
+}
+
+function createWelcomeConversation(): AiConversation {
+  return {
+    id: makeId("conv"),
+    title: "New conversation",
+    updatedAt: "Just now",
+    messages: [createWelcomeMessage()],
+  };
+}
+
+function withoutLoading(
+  loading: Record<string, boolean>,
+  conversationId: string,
+): Record<string, boolean> {
+  const next = { ...loading };
+  delete next[conversationId];
+  return next;
+}
 
 interface AiAgentState {
   isOpen: boolean;
-  isTyping: boolean;
+  loadingConversationIds: Record<string, boolean>;
   conversations: AiConversation[];
   activeConversationId: string;
   toggleOpen: () => void;
@@ -120,65 +62,46 @@ interface AiAgentState {
   selectConversation: (id: string) => void;
   createNewConversation: () => void;
   deleteConversation: (id: string) => void;
-  sendMessage: (text: string) => void;
+  sendMessage: (text: string) => Promise<void>;
   resetChat: () => void;
 }
 
-let replyTimer: ReturnType<typeof setTimeout> | null = null;
+/** Incremented on reset so stale in-flight responses are ignored. */
+let sessionEpoch = 0;
+
+const firstConversation = createWelcomeConversation();
 
 export const useAiAgentStore = create<AiAgentState>((set, get) => ({
   isOpen: false,
-  isTyping: false,
-  conversations: INITIAL_CONVERSATIONS,
-  activeConversationId: INITIAL_CONVERSATIONS[0].id,
+  loadingConversationIds: {},
+  conversations: [firstConversation],
+  activeConversationId: firstConversation.id,
 
   toggleOpen: () => set((state) => ({ isOpen: !state.isOpen })),
 
   setOpen: (open) => set({ isOpen: open }),
 
-  selectConversation: (id) => {
-    if (replyTimer) {
-      clearTimeout(replyTimer);
-      replyTimer = null;
-    }
-    set({ activeConversationId: id, isTyping: false });
-  },
+  selectConversation: (id) => set({ activeConversationId: id }),
 
   createNewConversation: () => {
-    if (replyTimer) {
-      clearTimeout(replyTimer);
-      replyTimer = null;
-    }
-    const newId = `conv-${Date.now()}`;
-    const newConv: AiConversation = {
-      id: newId,
-      title: "New conversation",
-      updatedAt: "Just now",
-      messages: [],
-    };
+    const newConv = createWelcomeConversation();
+    newConv.messages = [];
     set((state) => ({
       conversations: [newConv, ...state.conversations],
-      activeConversationId: newId,
-      isTyping: false,
+      activeConversationId: newConv.id,
     }));
   },
 
   deleteConversation: (id) => {
     set((state) => {
       const remaining = state.conversations.filter((c) => c.id !== id);
+      const loading = withoutLoading(state.loadingConversationIds, id);
       if (remaining.length === 0) {
-        const fallbackId = `conv-${Date.now()}`;
+        const fallback = createWelcomeConversation();
         return {
-          conversations: [
-            {
-              id: fallbackId,
-              title: "New conversation",
-              updatedAt: "Just now",
-              messages: [],
-            },
-          ],
-          activeConversationId: fallbackId,
-          isTyping: false,
+          conversations: [fallback],
+          activeConversationId: fallback.id,
+          loadingConversationIds: loading,
         };
       }
       const nextActiveId =
@@ -188,32 +111,33 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
       return {
         conversations: remaining,
         activeConversationId: nextActiveId,
+        loadingConversationIds: loading,
       };
     });
   },
 
-  sendMessage: (text) => {
+  sendMessage: async (text) => {
     const trimmed = text.trim();
     if (!trimmed) return;
 
-    const targetId = get().activeConversationId;
-    const now = new Date().toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const stateBefore = get();
+    const targetId = stateBefore.activeConversationId;
+    if (stateBefore.loadingConversationIds[targetId]) return;
 
+    const epoch = sessionEpoch;
     const userMessage: AiChatMessage = {
-      id: `user-${Date.now()}`,
+      id: makeId("user"),
       role: "user",
       content: trimmed,
-      timestamp: now,
+      timestamp: formatTime(),
     };
 
     set((state) => ({
       conversations: state.conversations.map((conv) => {
         if (conv.id !== targetId) return conv;
         const shouldRename =
-          conv.title === "New conversation" && conv.messages.length === 0;
+          conv.title === "New conversation" &&
+          !conv.messages.some((message) => message.role === "user");
         return {
           ...conv,
           title: shouldRename
@@ -225,27 +149,21 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
           messages: [...conv.messages, userMessage],
         };
       }),
-      isTyping: true,
+      loadingConversationIds: {
+        ...state.loadingConversationIds,
+        [targetId]: true,
+      },
     }));
 
-    if (replyTimer) {
-      clearTimeout(replyTimer);
-    }
-
-    replyTimer = setTimeout(() => {
-      const activeConv = get().conversations.find((c) => c.id === targetId);
-      const userCount =
-        activeConv?.messages.filter((m) => m.role === "user").length ?? 0;
-      const replyIndex = userCount % SAMPLE_REPLIES.length;
+    try {
+      const reply = await aiService.chat(trimmed);
+      if (epoch !== sessionEpoch) return;
 
       const assistantMessage: AiChatMessage = {
-        id: `assistant-${Date.now()}`,
+        id: makeId("assistant"),
         role: "assistant",
-        content: SAMPLE_REPLIES[replyIndex],
-        timestamp: new Date().toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
+        content: reply.trim() || "I could not generate a response. Please try again.",
+        timestamp: formatTime(),
       };
 
       set((state) => ({
@@ -258,20 +176,47 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
               }
             : conv,
         ),
-        isTyping: false,
+        loadingConversationIds: withoutLoading(
+          state.loadingConversationIds,
+          targetId,
+        ),
       }));
-    }, 650);
+    } catch (error) {
+      if (epoch !== sessionEpoch) return;
+
+      const errorMessage: AiChatMessage = {
+        id: makeId("assistant-error"),
+        role: "assistant",
+        content: getAiErrorMessage(error),
+        timestamp: formatTime(),
+        isError: true,
+      };
+
+      set((state) => ({
+        conversations: state.conversations.map((conv) =>
+          conv.id === targetId
+            ? {
+                ...conv,
+                updatedAt: "Just now",
+                messages: [...conv.messages, errorMessage],
+              }
+            : conv,
+        ),
+        loadingConversationIds: withoutLoading(
+          state.loadingConversationIds,
+          targetId,
+        ),
+      }));
+    }
   },
 
   resetChat: () => {
-    if (replyTimer) {
-      clearTimeout(replyTimer);
-      replyTimer = null;
-    }
+    sessionEpoch += 1;
+    const fresh = createWelcomeConversation();
     set({
-      conversations: INITIAL_CONVERSATIONS,
-      activeConversationId: INITIAL_CONVERSATIONS[0].id,
-      isTyping: false,
+      conversations: [fresh],
+      activeConversationId: fresh.id,
+      loadingConversationIds: {},
     });
   },
 }));

@@ -125,6 +125,248 @@ All colors MUST be HSL.
   }
 }
 
+/* Markdown rendered inside AI chat messages */
+.ai-markdown {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.ai-markdown > :first-child {
+  margin-top: 0;
+}
+
+.ai-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.ai-markdown p {
+  margin: 0.5rem 0;
+}
+
+.ai-markdown h1,
+.ai-markdown h2,
+.ai-markdown h3,
+.ai-markdown h4,
+.ai-markdown h5,
+.ai-markdown h6 {
+  margin: 1rem 0 0.4rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: hsl(var(--foreground));
+}
+
+.ai-markdown h1 {
+  font-size: 1.25em;
+  letter-spacing: -0.01em;
+}
+
+.ai-markdown h2 {
+  font-size: 1.14em;
+  letter-spacing: -0.01em;
+}
+
+.ai-markdown h3 {
+  font-size: 1.05em;
+}
+
+.ai-markdown h4,
+.ai-markdown h5,
+.ai-markdown h6 {
+  font-size: 1em;
+}
+
+.ai-markdown ul {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+.ai-markdown ol {
+  margin: 0.5rem 0;
+  padding-left: 1.35rem;
+  list-style: decimal;
+}
+
+.ai-markdown li {
+  margin: 0.22rem 0;
+  padding-left: 0.15rem;
+}
+
+.ai-markdown li::marker {
+  color: hsl(var(--primary));
+  font-weight: 600;
+}
+
+.ai-markdown li > p {
+  margin: 0.2rem 0;
+}
+
+.ai-markdown li > ul,
+.ai-markdown li > ol {
+  margin: 0.2rem 0;
+}
+
+.ai-markdown strong {
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+.ai-markdown em {
+  font-style: italic;
+}
+
+.ai-markdown a {
+  color: hsl(158 74% 36%);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: hsl(158 74% 36% / 0.45);
+  transition: color 150ms ease;
+}
+
+.ai-markdown a:hover {
+  color: hsl(158 74% 46%);
+}
+
+.dark .ai-markdown a {
+  color: hsl(152 69% 58%);
+  text-decoration-color: hsl(152 69% 58% / 0.45);
+}
+
+.ai-markdown blockquote {
+  margin: 0.75rem 0;
+  padding: 0.4rem 0.85rem;
+  border-left: 3px solid hsl(var(--primary) / 0.7);
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: hsl(var(--muted) / 0.55);
+  color: hsl(var(--muted-foreground));
+  font-style: italic;
+}
+
+.ai-markdown blockquote p {
+  margin: 0.2rem 0;
+}
+
+.ai-markdown hr {
+  margin: 0.9rem 0;
+  border: 0;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.ai-markdown :not(pre) > code {
+  padding: 0.12em 0.4em;
+  border: 1px solid hsl(var(--border) / 0.8);
+  border-radius: 0.4rem;
+  background: hsl(var(--muted) / 0.75);
+  color: hsl(158 74% 32%);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.86em;
+  white-space: break-spaces;
+}
+
+.dark .ai-markdown :not(pre) > code {
+  color: hsl(152 69% 64%);
+}
+
+.ai-markdown pre {
+  margin: 0.75rem 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid hsl(220 25% 18%);
+  border-radius: 0.75rem;
+  background: #0b1220;
+  color: #e2e8f0;
+  overflow-x: auto;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+.ai-markdown pre code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.84em;
+  line-height: 1.6;
+  white-space: pre;
+}
+
+.ai-markdown-table-wrap {
+  margin: 0.75rem 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid hsl(var(--border) / 0.85);
+  border-radius: 0.75rem;
+  background: hsl(var(--card) / 0.6);
+}
+
+.ai-markdown table {
+  width: 100%;
+  min-width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.93em;
+}
+
+.ai-markdown thead {
+  background: hsl(var(--muted) / 0.75);
+}
+
+.ai-markdown th {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid hsl(var(--border) / 0.85);
+  color: hsl(var(--foreground));
+  font-weight: 600;
+  font-size: 0.92em;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.ai-markdown td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid hsl(var(--border) / 0.55);
+  color: hsl(var(--foreground) / 0.9);
+  vertical-align: top;
+}
+
+.ai-markdown tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.ai-markdown tbody tr:nth-child(even) {
+  background: hsl(var(--muted) / 0.28);
+}
+
+.ai-markdown tbody tr:hover {
+  background: hsl(var(--primary) / 0.08);
+}
+
+.ai-markdown img {
+  margin: 0.75rem 0;
+  max-width: 100%;
+  border: 1px solid hsl(var(--border) / 0.8);
+  border-radius: 0.75rem;
+}
+
+.ai-markdown .ai-chart-card {
+  margin: 0.75rem 0;
+}
+
+.ai-markdown .ai-chart-card .recharts-legend-item-text {
+  color: hsl(var(--muted-foreground));
+  font-size: 10px;
+}
+
+.ai-markdown del {
+  color: hsl(var(--muted-foreground));
+}
+
+.ai-markdown input[type="checkbox"] {
+  margin-right: 0.4rem;
+  accent-color: hsl(var(--primary));
+  vertical-align: middle;
+}
+
 /* Custom Green Scrollbar - WebKit browsers (Chrome, Safari, Edge) */
 ::-webkit-scrollbar {
   width: 10px;
