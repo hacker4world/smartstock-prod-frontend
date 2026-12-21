@@ -9,6 +9,8 @@ import {
   EXPORT_TYPE_LABELS,
   ExportEntity,
   ExportType,
+  computeExportLineTotals,
+  getProductTvaRate,
 } from "@/models/export.model";
 import { base_url } from "@/services/axios.client";
 import { cn } from "@/lib/utils";
@@ -85,11 +87,24 @@ function getTotalQuantity(items: ExportEntity["exportItems"]): number {
   );
 }
 
-function getTotalAmount(items: ExportEntity["exportItems"]): number {
+function getExportTotals(items: ExportEntity["exportItems"]): {
+  totalWithoutTva: number;
+  totalWithTva: number;
+} {
   return (items ?? []).reduce(
-    (sum, item) =>
-      sum + Number(item.exitedStock ?? 0) * Number(item.unitPrice ?? 0),
-    0,
+    (acc, item) => {
+      const tvaRate = getProductTvaRate(item.product);
+      const { totalWithoutTva, totalWithTva } = computeExportLineTotals(
+        Number(item.exitedStock ?? 0),
+        Number(item.unitPrice ?? 0),
+        tvaRate,
+      );
+      return {
+        totalWithoutTva: acc.totalWithoutTva + totalWithoutTva,
+        totalWithTva: acc.totalWithTva + totalWithTva,
+      };
+    },
+    { totalWithoutTva: 0, totalWithTva: 0 },
   );
 }
 
@@ -201,7 +216,7 @@ function ExportOverview({ exportData }: { exportData: ExportEntity }) {
   const items = exportData.exportItems ?? [];
   const status = getStatusMeta(exportData.confirmed);
   const totalQuantity = getTotalQuantity(items);
-  const totalAmount = getTotalAmount(items);
+  const { totalWithoutTva, totalWithTva } = getExportTotals(items);
   const accountLabel = exportData.account
     ? `${exportData.account.firstname} ${exportData.account.lastname}`.trim()
     : "Non renseigné";
@@ -265,9 +280,9 @@ function ExportOverview({ exportData }: { exportData: ExportEntity }) {
           />
           <VitalTile
             icon={<Coins className="h-3.5 w-3.5" />}
-            label="Montant total"
-            value={formatPrice(totalAmount)}
-            hint="Valeur totale des produits sortis"
+            label="Montant total (TTC)"
+            value={formatPrice(totalWithTva)}
+            hint={`Sans TVA : ${formatPrice(totalWithoutTva)}`}
           />
         </div>
 
@@ -304,6 +319,11 @@ function ExportOverview({ exportData }: { exportData: ExportEntity }) {
                 icon={<User className="h-3.5 w-3.5 text-muted-foreground" />}
                 label="Magasinier"
                 value={accountLabel}
+              />
+              <DetailRow
+                icon={<Truck className="h-3.5 w-3.5 text-muted-foreground" />}
+                label="Méthode d'expédition"
+                value={exportData.shippingMethod?.trim() || "Non renseignée"}
               />
               <DetailRow
                 icon={<ClipboardList className="h-3.5 w-3.5 text-muted-foreground" />}
@@ -633,7 +653,7 @@ function ExportDestinationTab({ exportData }: { exportData: ExportEntity }) {
 function ExportProductsTab({ exportData }: { exportData: ExportEntity }) {
   const items = exportData.exportItems ?? [];
   const totalQuantity = getTotalQuantity(items);
-  const totalAmount = getTotalAmount(items);
+  const { totalWithoutTva, totalWithTva } = getExportTotals(items);
 
   if (items.length === 0) {
     return (
@@ -649,7 +669,7 @@ function ExportProductsTab({ exportData }: { exportData: ExportEntity }) {
   return (
     <div className="space-y-4">
       {/* Summary strip */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <VitalTile
           icon={<Package className="h-3.5 w-3.5" />}
           label="Produits"
@@ -662,8 +682,13 @@ function ExportProductsTab({ exportData }: { exportData: ExportEntity }) {
         />
         <VitalTile
           icon={<Coins className="h-3.5 w-3.5" />}
-          label="Montant total"
-          value={formatPrice(totalAmount)}
+          label="Total sans TVA"
+          value={formatPrice(totalWithoutTva)}
+        />
+        <VitalTile
+          icon={<Coins className="h-3.5 w-3.5" />}
+          label="Total avec TVA"
+          value={formatPrice(totalWithTva)}
         />
       </div>
 
@@ -671,7 +696,11 @@ function ExportProductsTab({ exportData }: { exportData: ExportEntity }) {
         {items.map((item) => {
           const quantity = Number(item.exitedStock ?? 0);
           const unitPrice = Number(item.unitPrice ?? 0);
-          const lineTotal = quantity * unitPrice;
+          const tvaRate = getProductTvaRate(item.product);
+          const {
+            totalWithoutTva: lineTotalWithoutTva,
+            totalWithTva: lineTotalWithTva,
+          } = computeExportLineTotals(quantity, unitPrice, tvaRate);
 
           return (
             <div
@@ -689,11 +718,12 @@ function ExportProductsTab({ exportData }: { exportData: ExportEntity }) {
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {formatPrice(unitPrice)} / unité
+                      {tvaRate > 0 ? ` · TVA ${tvaRate}%` : ""}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-6 sm:text-right">
+                <div className="flex shrink-0 flex-wrap items-center gap-6 sm:text-right">
                   <div>
                     <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                       Quantité
@@ -704,16 +734,24 @@ function ExportProductsTab({ exportData }: { exportData: ExportEntity }) {
                   </div>
                   <div>
                     <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                      Total
+                      Total sans TVA
                     </p>
                     <p className="text-sm font-semibold text-foreground">
-                      {formatPrice(lineTotal)}
+                      {formatPrice(lineTotalWithoutTva)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                      Total avec TVA
+                    </p>
+                    <p className="text-sm font-semibold text-primary">
+                      {formatPrice(lineTotalWithTva)}
                     </p>
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/30 px-3 py-2">
                   <span className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Coins className="h-3.5 w-3.5 text-primary" />
@@ -735,10 +773,19 @@ function ExportProductsTab({ exportData }: { exportData: ExportEntity }) {
                 <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/30 px-3 py-2">
                   <span className="flex items-center gap-2 text-sm text-muted-foreground">
                     <PackageCheck className="h-3.5 w-3.5 text-primary" />
-                    Total ligne
+                    Total sans TVA
                   </span>
                   <span className="text-sm font-semibold text-foreground">
-                    {formatPrice(lineTotal)}
+                    {formatPrice(lineTotalWithoutTva)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/30 px-3 py-2">
+                  <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <PackageCheck className="h-3.5 w-3.5 text-primary" />
+                    Total avec TVA{tvaRate > 0 ? ` (${tvaRate}%)` : ""}
+                  </span>
+                  <span className="text-sm font-semibold text-primary">
+                    {formatPrice(lineTotalWithTva)}
                   </span>
                 </div>
               </div>

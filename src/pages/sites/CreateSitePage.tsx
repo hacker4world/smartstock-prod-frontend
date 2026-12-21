@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { AddressModeInput } from "@/components/reusables/AddressModeInput";
-import { CustomSelect } from "@/components/reusables/CustomSelect";
+import { MultiSelect } from "@/components/reusables/MultiSelect";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import {
   ProductFormActions,
@@ -27,7 +27,7 @@ import {
   Loader2,
   MapPin,
   Plus,
-  User,
+  Users,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -57,14 +57,18 @@ export function CreateSitePage() {
 
   const watchedName = form.watch("name");
   const watchedAddress = form.watch("address");
-  const watchedManagerId = form.watch("managerId");
+  const watchedManagerIds = form.watch("managerIds") ?? [];
   const watchedLocationType = form.watch("locationType");
 
-  const selectedManagerLabel = watchedManagerId
-    ? (managerOptions.find(
-        (option) => String(option.value) === String(watchedManagerId),
-      )?.label ?? `#${watchedManagerId}`)
-    : "";
+  const selectedManagerNames = watchedManagerIds
+    .map(
+      (managerId) =>
+        managerOptions.find(
+          (option) => String(option.value) === String(managerId),
+        )?.label,
+    )
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <DashboardLayout>
@@ -83,8 +87,8 @@ export function CreateSitePage() {
                 Ajouter un nouveau chantier
               </h1>
               <p className="mt-1 max-w-2xl text-muted-foreground">
-                Renseignez les informations du chantier, son responsable et son
-                adresse pour commencer à suivre ses mouvements.
+                Renseignez les informations du chantier, ses responsables et
+                son adresse pour commencer à suivre ses mouvements.
               </p>
             </div>
           </div>
@@ -120,7 +124,7 @@ export function CreateSitePage() {
                   step="01"
                   icon={<Info className="h-5 w-5" />}
                   title="Informations de base"
-                  description="Identifiez le chantier et désignez le responsable qui le suivra."
+                  description="Identifiez le chantier et désignez les responsables qui le suivront."
                 >
                   <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                     <FormField
@@ -147,18 +151,26 @@ export function CreateSitePage() {
 
                     <FormField
                       control={form.control}
-                      name="managerId"
+                      name="managerIds"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="flex items-center gap-2">
-                            <User className="h-3.5 w-3.5 text-muted-foreground" />
-                            Responsable
-                          </FormLabel>
+                          <div className="flex items-center justify-between gap-3">
+                            <FormLabel className="flex items-center gap-2">
+                              <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                              Responsables
+                            </FormLabel>
+                            <span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-[11px] font-medium text-primary">
+                              {(field.value ?? []).length} sélectionné
+                              {(field.value ?? []).length > 1 ? "s" : ""}
+                            </span>
+                          </div>
                           <FormControl>
-                            <CustomSelect
+                            <MultiSelect
                               options={managerOptions}
-                              value={field.value ?? ""}
-                              onValueChange={(val) => field.onChange(Number(val))}
+                              values={field.value ?? []}
+                              onValuesChange={(values) =>
+                                field.onChange(values.map((value) => Number(value)))
+                              }
                               onOpen={handleManagerOpen}
                               onSearch={handleManagerSearch}
                               hasMore={hasMoreManagers}
@@ -169,7 +181,10 @@ export function CreateSitePage() {
                               placeholder={
                                 loadingManagers
                                   ? "Chargement des responsables..."
-                                  : "Sélectionner un responsable"
+                                  : "Sélectionner un ou plusieurs responsables"
+                              }
+                              summaryLabel={(count) =>
+                                `${count} responsable${count > 1 ? "s" : ""} sélectionné${count > 1 ? "s" : ""}`
                               }
                               searchable
                               disabled={isLoading || loadingManagers}
@@ -284,10 +299,10 @@ export function CreateSitePage() {
                     placeholder="Non renseigné"
                   />
                   <SummaryRow
-                    icon={<User className="h-3.5 w-3.5" />}
-                    label="Responsable"
-                    value={selectedManagerLabel}
-                    placeholder="Non renseigné"
+                    icon={<Users className="h-3.5 w-3.5" />}
+                    label="Responsables"
+                    value={selectedManagerNames}
+                    placeholder="Non renseignés"
                   />
                   <SummaryRow
                     icon={<MapPin className="h-3.5 w-3.5" />}

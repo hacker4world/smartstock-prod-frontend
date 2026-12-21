@@ -7,6 +7,12 @@ const locationFields = {
   long: z.number().nullable().optional(),
 };
 
+const managerFields = {
+  managerIds: z
+    .array(z.number())
+    .min(1, "Sélectionnez au moins un responsable"),
+};
+
 function validateMapCoordinates(
   data: { locationType: "manual" | "map"; lat?: number | null; long?: number | null },
   ctx: z.RefinementCtx,
@@ -24,7 +30,7 @@ export const createSiteSchema = z
   .object({
     name: z.string().min(1, "Le nom est requis"),
     ...locationFields,
-    managerId: z.number({ required_error: "Le responsable est requis" }),
+    ...managerFields,
   })
   .superRefine(validateMapCoordinates);
 
@@ -34,7 +40,7 @@ export const updateSiteSchema = z
   .object({
     name: z.string().min(1, "Le nom est requis"),
     ...locationFields,
-    managerId: z.number({ required_error: "Le responsable est requis" }),
+    ...managerFields,
   })
   .superRefine(validateMapCoordinates);
 

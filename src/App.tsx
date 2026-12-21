@@ -36,6 +36,7 @@ import { CreateRolePage } from "./pages/roles/CreateRolePage";
 import { ProductDetails } from "./pages/ProductDetails";
 import { ConstructionSiteHistory } from "./pages/history/ConstructionSiteHistory";
 import { AccountDetails } from "./pages/accounts/AccountDetails";
+import { PasswordResetRequests } from "./pages/accounts/PasswordResetRequests";
 import { PendingImportDetails } from "./pages/imports/PendingImportDetails";
 import { CreateImportPage } from "./pages/imports/CreateImportPage";
 import { ConfirmedImportDetails } from "./pages/imports/ConfirmedImportDetails";
@@ -48,6 +49,11 @@ import { ConfirmedRequestDetails } from "./pages/requests/ConfirmedRequestDetail
 import { PendingReturnDetails } from "./pages/returns/PendingReturnDetails";
 import { CreateReturnPage } from "./pages/returns/CreateReturnPage";
 import { ConfirmedReturnDetails } from "./pages/returns/ConfirmedReturnDetails";
+import { PendingPurchaseRequests } from "./pages/purchase-requests/PendingPurchaseRequests";
+import { ConfirmedPurchaseRequests } from "./pages/purchase-requests/ConfirmedPurchaseRequests";
+import { CreatePurchaseRequestPage } from "./pages/purchase-requests/CreatePurchaseRequestPage";
+import { PendingPurchaseRequestDetails } from "./pages/purchase-requests/PendingPurchaseRequestDetails";
+import { ConfirmedPurchaseRequestDetails } from "./pages/purchase-requests/ConfirmedPurchaseRequestDetails";
 import { SupplierDetails } from "./pages/SupplierDetails";
 import { ManufacturerDetails } from "./pages/ManufacturerDetails";
 import { UnitDetails } from "./pages/config/UnitDetails";
@@ -58,6 +64,7 @@ import { CategoryDetails } from "./pages/classement/CategoryDetails";
 import { AuthGuard } from "./components/guards/AuthGuard";
 import { HomeRedirect } from "./components/guards/HomeRedirect";
 import { PermissionName } from "./models/permissions.enum";
+import { AiAssistant } from "./pages/AiAssistant";
 
 const queryClient = new QueryClient();
 
@@ -110,6 +117,16 @@ const App = () => (
               element={
                 <AuthGuard permission={PermissionName.VIEW_CONFIRMED_ACCOUNT}>
                   <AccountDetails />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/account-management/password-reset-requests"
+              element={
+                <AuthGuard
+                  permission={PermissionName.ACCESS_PASSWORD_RESET_REQUESTS_PAGE}
+                >
+                  <PasswordResetRequests />
                 </AuthGuard>
               }
             />
@@ -278,6 +295,52 @@ const App = () => (
               element={
                 <AuthGuard permission={PermissionName.VIEW_RETURN}>
                   <ConfirmedReturnDetails />
+                </AuthGuard>
+              }
+            />
+
+            {/* ── Purchase Requests (Demandes d'achat) ── */}
+            <Route
+              path="/purchase-requests/pending"
+              element={
+                <AuthGuard
+                  permission={PermissionName.ACCESS_PURCHASE_REQUESTS_PAGE}
+                >
+                  <PendingPurchaseRequests />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/purchase-requests/confirmed"
+              element={
+                <AuthGuard
+                  permission={PermissionName.ACCESS_PURCHASE_REQUESTS_PAGE}
+                >
+                  <ConfirmedPurchaseRequests />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/purchase-requests/pending/create"
+              element={
+                <AuthGuard permission={PermissionName.CREATE_PURCHASE_REQUEST}>
+                  <CreatePurchaseRequestPage />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/purchase-requests/pending/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_PURCHASE_REQUEST}>
+                  <PendingPurchaseRequestDetails />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/purchase-requests/confirmed/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_PURCHASE_REQUEST}>
+                  <ConfirmedPurchaseRequestDetails />
                 </AuthGuard>
               }
             />
@@ -506,6 +569,16 @@ const App = () => (
               element={
                 <AuthGuard permission={PermissionName.CREATE_ROLE}>
                   <CreateRolePage />
+                </AuthGuard>
+              }
+            />
+
+            {/* ── Full-page AI Assistant (outside DashboardLayout) ── */}
+            <Route
+              path="/ai-assistant"
+              element={
+                <AuthGuard>
+                  <AiAssistant />
                 </AuthGuard>
               }
             />

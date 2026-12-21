@@ -17,6 +17,7 @@ import {
   Clock,
   Inbox,
   CalendarClock,
+  Menu,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -33,7 +34,11 @@ import { useNotificationStore } from "@/store/notificationStore";
 import { useNavigate } from "react-router-dom";
 import { NotificationType, notificationTypes } from "@/hooks/useNotifications";
 
-export function DashboardHeader() {
+interface DashboardHeaderProps {
+  onOpenMobileMenu?: () => void;
+}
+
+export function DashboardHeader({ onOpenMobileMenu }: DashboardHeaderProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("clients");
@@ -92,26 +97,45 @@ export function DashboardHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-background/80 px-6 backdrop-blur-md">
-      {/* Search Section with Popover */}
-      <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-        <PopoverTrigger asChild>
-          <div className="relative w-[530px] group">
-           
-          </div>
-        </PopoverTrigger>
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-background/80 px-4 backdrop-blur-md sm:px-6">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        {onOpenMobileMenu && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onOpenMobileMenu}
+            className="shrink-0 lg:hidden"
+            aria-label="Ouvrir le menu de navigation"
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+        )}
 
-       
-      </Popover>
+        {/* Search Section with Popover */}
+        <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
+          <PopoverTrigger asChild>
+            <div className="group relative w-full max-w-[530px]">
+             
+            </div>
+          </PopoverTrigger>
+
+         
+        </Popover>
+      </div>
 
       {/* Actions */}
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         <ThemeToggle />
         
-        <div className="h-8 w-px bg-border mx-2" />
-        <div className="text-right hidden sm:block">
-          <p className="text-sm font-medium text-foreground">Welcome back</p>
-          <p className="text-xs text-muted-foreground">{currentDate}</p>
+        <div className="h-8 w-px bg-border mx-1 sm:mx-2" />
+        <div className="text-right">
+          <p className="hidden text-sm font-medium text-foreground sm:block">
+            Welcome back
+          </p>
+          <p className="text-xs font-medium text-muted-foreground sm:font-normal">
+            {currentDate}
+          </p>
         </div>
       </div>
     </header>

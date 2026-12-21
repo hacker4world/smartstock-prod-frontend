@@ -34,6 +34,20 @@ export function useCreateSite(onSuccess: () => void): UseCreateSiteReturn {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const form = useForm<CreateSiteFormData>({
+    resolver: zodResolver(createSiteSchema),
+    defaultValues: {
+      name: "",
+      address: "",
+      locationType: "manual",
+      lat: null,
+      long: null,
+      managerIds: [],
+    },
+  });
+
+  const watchedManagerIds = form.watch("managerIds") ?? [];
+
   // ── Manager state (fetched from the API on open / search, never cached) ──
   const {
     options: managerOptions,
@@ -45,18 +59,8 @@ export function useCreateSite(onSuccess: () => void): UseCreateSiteReturn {
     handleSearch: handleManagerSearch,
     loadMore: handleManagerLoadMore,
     reset: resetManagerOptions,
-  } = useRemoteManagerOptions();
-
-  const form = useForm<CreateSiteFormData>({
-    resolver: zodResolver(createSiteSchema),
-    defaultValues: {
-      name: "",
-      address: "",
-      locationType: "manual",
-      lat: null,
-      long: null,
-      managerId: undefined,
-    },
+  } = useRemoteManagerOptions({
+    selected: watchedManagerIds.map((id) => ({ id })),
   });
 
   const onSubmit = async (data: CreateSiteFormData) => {
@@ -70,7 +74,7 @@ export function useCreateSite(onSuccess: () => void): UseCreateSiteReturn {
         locationType: data.locationType,
         lat: data.locationType === "map" ? (data.lat ?? null) : null,
         long: data.locationType === "map" ? (data.long ?? null) : null,
-        managerId: data.managerId,
+        managerIds: data.managerIds,
       };
       const response = await createConstructionSite(payload);
       const siteModel = mapToSiteModel(response.data);

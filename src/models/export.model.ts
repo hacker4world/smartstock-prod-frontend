@@ -25,6 +25,7 @@ export interface CreateExportItemDto {
 export interface CreateExportDto {
   date: string;
   observation?: string;
+  shippingMethod: string;
   exportType: ExportType;
   fromWarehouseId?: number;
   warehouseId?: number;
@@ -51,6 +52,7 @@ export interface UpdateExportItemDto {
 export interface UpdateExportDto {
   date?: string;
   observation?: string;
+  shippingMethod?: string;
   exportType?: ExportType;
   fromWarehouseId?: number;
   warehouseId?: number;
@@ -99,6 +101,7 @@ export interface ExportEntity {
   id: number;
   date: string;
   observation: string | null;
+  shippingMethod?: string | null;
   confirmed: boolean;
   exportType: ExportType;
   fromWarehouse: WarehouseModel | null;
@@ -181,3 +184,27 @@ export type ExportAdvancedFilterKey =
 export type ExportFilterLabels = Partial<
   Record<ExportAdvancedFilterKey, string>
 >;
+
+/** Extract the product's TVA percentage (0 when absent or invalid). */
+export function getProductTvaRate(
+  product?: Pick<Product, "tva"> | null,
+): number {
+  const raw = product?.tva?.amount;
+  if (raw == null) return 0;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+/** Compute line totals without TVA (HT) and with TVA (TTC). */
+export function computeExportLineTotals(
+  quantity: number,
+  unitPrice: number,
+  tvaRate: number,
+): { totalWithoutTva: number; totalWithTva: number } {
+  const safeQty = Number.isFinite(quantity) ? quantity : 0;
+  const safePrice = Number.isFinite(unitPrice) ? unitPrice : 0;
+  const safeTva = Number.isFinite(tvaRate) && tvaRate > 0 ? tvaRate : 0;
+  const totalWithoutTva = safeQty * safePrice;
+  const totalWithTva = totalWithoutTva * (1 + safeTva / 100);
+  return { totalWithoutTva, totalWithTva };
+}

@@ -65,20 +65,20 @@ export const PendingAccounts = () => {
 
   return (
     <DashboardLayout>
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Management des comptes en attente
           </h1>
-          <p className="text-muted-foreground mt-1">
+          <p className="mt-1 text-sm text-muted-foreground sm:text-base">
             Gérez les comptes en attente de validation
           </p>
         </div>
       </div>
 
       {/* Search & Actions Bar */}
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center justify-between">
-        <div className="relative flex-1 max-w-md">
+      <div className="mb-6 flex flex-col justify-between gap-4 sm:mb-8 sm:flex-row sm:items-center">
+        <div className="relative w-full flex-1 sm:max-w-md">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Rechercher comptes par nom"
@@ -89,18 +89,18 @@ export const PendingAccounts = () => {
                 handleSearchSubmit();
               }
             }}
-            className="pl-10 h-10 bg-background border-input shadow-sm focus-visible:ring-1"
+            className="h-10 border-input bg-background pl-10 shadow-sm focus-visible:ring-1"
           />
           {isLoading && (
             <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             onClick={handleRefreshAccounts}
             variant="outline"
             disabled={isLoading}
-            className="gap-2 border-border h-10 shadow-sm"
+            className="h-10 flex-1 gap-2 border-border shadow-sm sm:flex-initial"
           >
             <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
             Actualiser
@@ -141,8 +141,97 @@ export const PendingAccounts = () => {
         </div>
       )}
 
-      {/* Accounts Table */}
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+      {/* Accounts Cards (Mobile & Tablet) */}
+      <div className="block lg:hidden">
+        {isLoading && accounts.length === 0 ? (
+          <div className="rounded-xl border border-border bg-card px-6 py-12 text-center shadow-sm">
+            <div className="flex flex-col items-center gap-3">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">
+                Chargement des comptes en attente...
+              </p>
+            </div>
+          </div>
+        ) : !hasAccounts ? (
+          <div className="rounded-xl border border-border bg-card px-6 py-12 text-center shadow-sm">
+            <div className="flex flex-col items-center gap-3">
+              <Badge className="h-8 w-8 text-muted-foreground/40" />
+              <p className="text-sm text-muted-foreground">
+                Aucun compte en attente trouvé
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+            {accounts.map((account: Account) => {
+              const initials =
+                `${account.firstname?.charAt(0) ?? ""}${account.lastname?.charAt(0) ?? ""}`.toUpperCase();
+              return (
+                <div
+                  key={account.id}
+                  className="flex flex-col justify-between gap-3.5 rounded-2xl border border-border/80 bg-card p-4 shadow-sm transition-all hover:border-border hover:shadow-md"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary ring-1 ring-primary/20">
+                        {initials || <User className="h-5 w-5" />}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="truncate text-base font-semibold leading-tight text-foreground">
+                          {account.firstname} {account.lastname}
+                        </h3>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          @{account.username}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="inline-flex shrink-0 items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400">
+                      En attente
+                    </span>
+                  </div>
+
+                  {(canConfirmAccount || canDeleteAccount) && (
+                    <div className="flex items-center gap-2 border-t border-border/50 pt-3">
+                      {canConfirmAccount && (
+                        <Button
+                          onClick={() => handleOpenConfirmModal(account)}
+                          variant="outline"
+                          size="sm"
+                          disabled={confirmingId === account.id || isLoading}
+                          className="h-9 flex-1 gap-1.5 border-primary/25 bg-primary/5 font-medium text-primary hover:bg-primary/15 hover:text-primary"
+                        >
+                          {confirmingId === account.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <ClipboardCheck className="h-4 w-4" />
+                          )}
+                          Confirmer
+                        </Button>
+                      )}
+                      {canDeleteAccount && (
+                        <Button
+                          onClick={() => {
+                            handleOpenDeleteModal(account);
+                          }}
+                          variant="outline"
+                          size="sm"
+                          className="h-9 flex-1 gap-1.5 border-destructive/25 bg-destructive/5 font-medium text-destructive hover:bg-destructive/15 hover:text-destructive"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                          Supprimer
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Accounts Table (Desktop) */}
+      <div className="hidden overflow-hidden rounded-xl border border-border bg-card shadow-sm lg:block">
         <table className="w-full caption-bottom text-sm">
           <thead className="[&_tr]:border-b">
             <tr className="border-b border-border/50 bg-muted/30 transition-colors hover:bg-muted/40">
@@ -267,7 +356,7 @@ export const PendingAccounts = () => {
 
       {/* Pagination Controls */}
       {hasAccounts && (
-        <div className="mt-6 flex items-center justify-between">
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-muted-foreground">
             Page {page} sur {totalPages || 1} — {total} compte
             {total !== 1 ? "s" : ""} au total

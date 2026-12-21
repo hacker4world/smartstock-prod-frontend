@@ -12,7 +12,7 @@ import { AddressModeInput } from "@/components/reusables/AddressModeInput";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { StatusBanner } from "@/components/reusables/status-banner";
-import { CustomSelect } from "@/components/reusables/CustomSelect";
+import { MultiSelect } from "@/components/reusables/MultiSelect";
 import { SiteModel } from "@/models/Site.model";
 import { useSiteDetails } from "@/hooks/sites/useSiteDetails";
 import { useAuthStore } from "@/store/authStore";
@@ -26,6 +26,7 @@ import {
   HardHat,
   MapPin,
   User,
+  Users,
   UserRoundPen,
   Loader2,
   Building2,
@@ -98,8 +99,7 @@ export function SiteInformationsTab({
     lat: null,
     long: null,
     status: "not_started",
-    managerName: "",
-    managerId: undefined,
+    managers: [],
     createdAt: "",
     updatedAt: "",
   };
@@ -125,6 +125,10 @@ export function SiteInformationsTab({
     onSuccess?.();
   });
 
+  const siteManagerIdsKey = (site?.managers ?? [])
+    .map((manager) => manager.id)
+    .join(",");
+
   // Reset form and state when the site becomes available or changes
   useEffect(() => {
     if (site) {
@@ -134,13 +138,19 @@ export function SiteInformationsTab({
         locationType: site.locationType ?? "manual",
         lat: site.lat ?? null,
         long: site.long ?? null,
-        managerId: site.managerId ?? undefined,
+        managerIds: site.managers.map((manager) => manager.id),
       });
       setError(null);
       setIsEditMode(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [site?.id, site?.name, site?.address, site?.managerId, site?.status]);
+  }, [
+    site?.id,
+    site?.name,
+    site?.address,
+    siteManagerIdsKey,
+    site?.status,
+  ]);
 
   const isCompleted = site?.status === "completed";
   const canEditSite = canUpdateSite && !isCompleted;
@@ -156,7 +166,7 @@ export function SiteInformationsTab({
         locationType: site.locationType ?? "manual",
         lat: site.lat ?? null,
         long: site.long ?? null,
-        managerId: site.managerId ?? undefined,
+        managerIds: site.managers.map((manager) => manager.id),
       });
       setError(null);
     }
@@ -301,19 +311,27 @@ export function SiteInformationsTab({
 
                     <FormField
                       control={form.control}
-                      name="managerId"
+                      name="managerIds"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="flex items-center gap-2">
-                            <User className="h-3.5 w-3.5 text-muted-foreground" />
-                            Responsable
-                          </FormLabel>
+                          <div className="flex items-center justify-between gap-3">
+                            <FormLabel className="flex items-center gap-2">
+                              <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                              Responsables
+                            </FormLabel>
+                            <span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-[11px] font-medium text-primary">
+                              {(field.value ?? []).length} sélectionné
+                              {(field.value ?? []).length > 1 ? "s" : ""}
+                            </span>
+                          </div>
                           <FormControl>
-                            <CustomSelect
+                            <MultiSelect
                               options={managerOptions}
-                              value={field.value ?? ""}
-                              onValueChange={(val) =>
-                                field.onChange(Number(val))
+                              values={field.value ?? []}
+                              onValuesChange={(values) =>
+                                field.onChange(
+                                  values.map((value) => Number(value)),
+                                )
                               }
                               onOpen={handleManagerOpen}
                               onSearch={handleManagerSearch}
@@ -325,7 +343,10 @@ export function SiteInformationsTab({
                               placeholder={
                                 loadingManagers
                                   ? "Chargement des responsables..."
-                                  : "Sélectionner un responsable"
+                                  : "Sélectionner un ou plusieurs responsables"
+                              }
+                              summaryLabel={(count) =>
+                                `${count} responsable${count > 1 ? "s" : ""} sélectionné${count > 1 ? "s" : ""}`
                               }
                               searchable
                               disabled={
@@ -421,9 +442,25 @@ export function SiteInformationsTab({
                 value={site.address || "Non renseignée"}
               />
               <DetailRow
-                icon={<User className="h-3.5 w-3.5 text-muted-foreground" />}
-                label="Responsable"
-                value={site.managerName || "Non renseigné"}
+                icon={<Users className="h-3.5 w-3.5 text-muted-foreground" />}
+                label="Responsables"
+                value={
+                  site.managers.length > 0 ? (
+                    <div className="flex flex-wrap justify-end gap-1.5">
+                      {site.managers.map((manager) => (
+                        <span
+                          key={manager.id}
+                          className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-muted/50 px-2 py-0.5 text-xs font-medium text-foreground"
+                        >
+                          <User className="h-3 w-3 shrink-0 text-muted-foreground" />
+                          {manager.name}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    "Non renseigné"
+                  )
+                }
               />
               <DetailRow
                 icon={<Flag className="h-3.5 w-3.5 text-muted-foreground" />}

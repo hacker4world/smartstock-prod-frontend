@@ -226,7 +226,7 @@ export function AuthLayout({ mode, children }: AuthLayoutProps) {
         </div>
 
         <div className="relative z-10 flex flex-1 items-center justify-center px-5 pb-10 pt-4 sm:px-8 lg:px-12 lg:py-16">
-          <div className="w-full max-w-xl">{children}</div>
+          <div className="w-full max-w-3xl">{children}</div>
         </div>
 
         <div className="relative z-10 hidden items-center justify-between px-12 pb-8 text-xs text-muted-foreground lg:flex">

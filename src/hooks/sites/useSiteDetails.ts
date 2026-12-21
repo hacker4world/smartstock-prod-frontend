@@ -51,8 +51,10 @@ export function useSiteDetails(
     loadMore: handleManagerLoadMore,
     reset: resetManagerOptions,
   } = useRemoteManagerOptions({
-    selectedId: site.managerId ?? null,
-    selectedLabel: site.managerName ?? null,
+    selected: site.managers.map((manager) => ({
+      id: manager.id,
+      label: manager.name,
+    })),
   });
 
   const form = useForm<UpdateSiteFormData>({
@@ -63,7 +65,7 @@ export function useSiteDetails(
       locationType: site.locationType ?? "manual",
       lat: site.lat ?? null,
       long: site.long ?? null,
-      managerId: site.managerId ?? undefined,
+      managerIds: site.managers.map((manager) => manager.id),
     },
   });
 
@@ -78,7 +80,7 @@ export function useSiteDetails(
         locationType: data.locationType,
         lat: data.locationType === "map" ? (data.lat ?? null) : null,
         long: data.locationType === "map" ? (data.long ?? null) : null,
-        managerId: data.managerId,
+        managerIds: data.managerIds,
       };
       const response = await updateConstructionSite(site.id, payload);
       const siteModel = mapToSiteModel(response.data);
@@ -114,7 +116,7 @@ export function useSiteDetails(
       locationType: site.locationType ?? "manual",
       lat: site.lat ?? null,
       long: site.long ?? null,
-      managerId: site.managerId ?? undefined,
+      managerIds: site.managers.map((manager) => manager.id),
     });
     setError(null);
     resetManagerOptions();

@@ -11,6 +11,7 @@ import {
   Factory,
   FileSpreadsheet,
   HardHat,
+  KeyRound,
   Layers,
   ListChecks,
   ListRestart,
@@ -20,10 +21,12 @@ import {
   PackageX,
   Percent,
   Power,
+  ShoppingCart,
   TriangleAlert,
   Truck,
   Warehouse,
   Wrench,
+  X,
 } from "lucide-react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -65,6 +68,12 @@ const navigationItems: NavItem[] = [
         url: "/account-management/pending",
         icon: CalendarSync,
         permission: PermissionName.ACCESS_PENDING_ACCOUNTS_PAGE,
+      },
+      {
+        title: "Demandes de réinitialisation",
+        url: "/account-management/password-reset-requests",
+        icon: KeyRound,
+        permission: PermissionName.ACCESS_PASSWORD_RESET_REQUESTS_PAGE,
       },
     ],
   },
@@ -147,6 +156,25 @@ const navigationItems: NavItem[] = [
         url: "/article-returns/confirmed-returns",
         icon: PackageCheck,
         permission: PermissionName.ACCESS_RETURNS_PAGE,
+      },
+    ],
+  },
+  {
+    title: "Demandes d'Achat",
+    url: "/purchase-requests",
+    icon: ShoppingCart,
+    children: [
+      {
+        title: "Demandes d’achat en attente",
+        url: "/purchase-requests/pending",
+        icon: ListRestart,
+        permission: PermissionName.ACCESS_PURCHASE_REQUESTS_PAGE,
+      },
+      {
+        title: "Demandes d’achat confirmées",
+        url: "/purchase-requests/confirmed",
+        icon: ListChecks,
+        permission: PermissionName.ACCESS_PURCHASE_REQUESTS_PAGE,
       },
     ],
   },
@@ -249,7 +277,13 @@ const navIconClass = (isActive: boolean) =>
   );
 
 // ── Sub-components ──
-function SidebarLogo({ collapsed }: { collapsed: boolean }) {
+function SidebarLogo({
+  collapsed,
+  onCloseMobile,
+}: {
+  collapsed: boolean;
+  onCloseMobile?: () => void;
+}) {
   return (
     <div className="flex h-20 flex-shrink-0 items-center justify-between border-b border-sidebar-border px-6">
       <div className={cn("flex items-center gap-3", collapsed && "mx-auto")}>
@@ -267,6 +301,16 @@ function SidebarLogo({ collapsed }: { collapsed: boolean }) {
           </div>
         )}
       </div>
+      {onCloseMobile && (
+        <button
+          type="button"
+          onClick={onCloseMobile}
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground lg:hidden"
+          aria-label="Fermer le menu"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      )}
     </div>
   );
 }
@@ -287,9 +331,11 @@ function NavBadge({ count }: { count: number }) {
 function SidebarChildItem({
   child,
   badgeCount,
+  onNavigate,
 }: {
   child: NavItem;
   badgeCount: number;
+  onNavigate?: () => void;
 }) {
   const location = useLocation();
   const isActive = location.pathname === child.url;
@@ -297,6 +343,7 @@ function SidebarChildItem({
   return (
     <NavLink
       to={child.url}
+      onClick={onNavigate}
       className={cn(
         "group flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium transition-all duration-200",
         "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
@@ -324,6 +371,7 @@ function SidebarNavItem({
   isExpanded,
   isActive,
   onToggle,
+  onNavigate,
 }: {
   item: NavItem;
   childItems: NavItem[];
@@ -333,6 +381,7 @@ function SidebarNavItem({
   isExpanded: boolean;
   isActive: boolean;
   onToggle: (title: string) => void;
+  onNavigate?: () => void;
 }) {
   const hasChildren = childItems.length > 0;
 
@@ -343,6 +392,7 @@ function SidebarNavItem({
     return (
       <NavLink
         to={item.url}
+        onClick={onNavigate}
         className={cn(
           navItemBaseClass,
           navItemStateClass(isActive),
@@ -417,6 +467,7 @@ function SidebarNavItem({
               key={child.title}
               child={child}
               badgeCount={badges[child.url] ?? 0}
+              onNavigate={onNavigate}
             />
           ))}
         </div>
@@ -457,8 +508,10 @@ function SidebarCollapseButton({
 }) {
   return (
     <button
+      type="button"
       onClick={onToggle}
-      className="absolute -right-3 top-24 flex h-6 w-6 items-center justify-center rounded-full border border-sidebar-border bg-sidebar text-muted-foreground shadow-lg transition-colors hover:bg-sidebar-accent hover:text-foreground"
+      aria-label={collapsed ? "Déplier la barre latérale" : "Replier la barre latérale"}
+      className="absolute -right-3 top-24 hidden h-6 w-6 items-center justify-center rounded-full border border-sidebar-border bg-sidebar text-muted-foreground shadow-lg transition-colors hover:bg-sidebar-accent hover:text-foreground lg:flex"
     >
       {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
     </button>
@@ -491,12 +544,14 @@ function SidebarNav({
   expandedItem,
   onToggle,
   onLogout,
+  onNavigate,
 }: {
   items: NavItem[];
   collapsed: boolean;
   expandedItem: string | null;
   onToggle: (title: string) => void;
   onLogout: () => void;
+  onNavigate?: () => void;
 }) {
   const location = useLocation();
   const notifications = useNotificationStore((state) => state.notifications);
@@ -553,6 +608,7 @@ function SidebarNav({
               isExpanded={isExpanded}
               isActive={isActive}
               onToggle={onToggle}
+              onNavigate={onNavigate}
             />
           </div>
         );
@@ -563,8 +619,27 @@ function SidebarNav({
 }
 
 // ── Main component ──
-export function DashboardSidebar() {
-  const [collapsed, setCollapsed] = useState(false);
+interface DashboardSidebarProps {
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
+}
+
+export function DashboardSidebar({
+  collapsed: controlledCollapsed,
+  onToggleCollapse,
+  mobileOpen = false,
+  onCloseMobile,
+}: DashboardSidebarProps) {
+  const [internalCollapsed, setInternalCollapsed] = useState(false);
+  const collapsed = controlledCollapsed ?? internalCollapsed;
+  const handleToggleCollapse =
+    onToggleCollapse ?? (() => setInternalCollapsed((prev) => !prev));
+
+  // On mobile/tablet drawer mode, always render full labels even if desktop was collapsed.
+  const effectiveCollapsed = collapsed && !mobileOpen;
+
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
   const location = useLocation();
 
@@ -632,7 +707,7 @@ export function DashboardSidebar() {
   };
 
   useEffect(() => {
-    if (collapsed) {
+    if (effectiveCollapsed) {
       setExpandedItem(null);
       return;
     }
@@ -642,36 +717,47 @@ export function DashboardSidebar() {
     if (activeParent) {
       setExpandedItem(activeParent.title);
     }
-  }, [location.pathname, collapsed, visibleItems]);
+  }, [location.pathname, effectiveCollapsed, visibleItems]);
 
   const handleToggle = (title: string) => {
-    if (collapsed) return;
+    if (effectiveCollapsed) return;
     setExpandedItem(expandedItem === title ? null : title);
   };
 
   return (
-    <aside
-      className={cn(
-        "fixed left-0 top-0 z-40 flex h-screen flex-col border-r border-sidebar-border bg-sidebar transition-all duration-300 ease-in-out",
-        collapsed ? "w-20" : "w-72",
+    <>
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm lg:hidden"
+          onClick={onCloseMobile}
+          aria-hidden="true"
+        />
       )}
-    >
-      <SidebarLogo collapsed={collapsed} />
+      <aside
+        className={cn(
+          "fixed left-0 top-0 z-40 flex h-screen w-72 flex-col border-r border-sidebar-border bg-sidebar transition-all duration-300 ease-in-out",
+          mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
+          collapsed ? "lg:w-20" : "lg:w-72",
+        )}
+      >
+        <SidebarLogo collapsed={effectiveCollapsed} onCloseMobile={onCloseMobile} />
 
-      {/* Navigation */}
-      <SidebarNav
-        items={navItems}
-        collapsed={collapsed}
-        expandedItem={expandedItem}
-        onToggle={handleToggle}
-        onLogout={handleLogout}
-      />
+        {/* Navigation */}
+        <SidebarNav
+          items={navItems}
+          collapsed={effectiveCollapsed}
+          expandedItem={expandedItem}
+          onToggle={handleToggle}
+          onLogout={handleLogout}
+          onNavigate={onCloseMobile}
+        />
 
-      {/* Collapse Button */}
-      <SidebarCollapseButton collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />
+        {/* Collapse Button (Desktop) */}
+        <SidebarCollapseButton collapsed={collapsed} onToggle={handleToggleCollapse} />
 
-      {/* Footer */}
-      {!collapsed && <SidebarFooter account={account} />}
-    </aside>
+        {/* Footer */}
+        {!effectiveCollapsed && <SidebarFooter account={account} />}
+      </aside>
+    </>
   );
 }

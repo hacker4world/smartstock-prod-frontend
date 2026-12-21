@@ -16,6 +16,10 @@ import { StatusBanner } from "@/components/reusables/status-banner";
 import { CustomSelect } from "@/components/reusables/CustomSelect";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useCreateExport } from "@/hooks/pending-exports/useCreateExport";
+import {
+  computeExportLineTotals,
+  getProductTvaRate,
+} from "@/models/export.model";
 import { cn } from "@/lib/utils";
 import {
   ArrowLeft,
@@ -120,6 +124,7 @@ export function CreateExportPage() {
 
   const watchedDate = form.watch("date");
   const watchedExportType = form.watch("exportType");
+  const watchedShippingMethod = form.watch("shippingMethod");
   const watchedFromWarehouseId = form.watch("fromWarehouseId");
   const watchedWarehouseId = form.watch("warehouseId");
   const watchedConstructionSiteId = form.watch("constructionSiteId");
@@ -190,10 +195,23 @@ export function CreateExportPage() {
     (sum, item) => sum + (Number(item.exitedStock) || 0),
     0,
   );
-  const totalAmount = exportItems.reduce(
-    (sum, item) =>
-      sum + (Number(item.exitedStock) || 0) * (Number(item.unitPrice) || 0),
-    0,
+  const { totalAmountWithoutTva, totalAmountWithTva } = exportItems.reduce(
+    (acc, item) => {
+      const product = item.productId
+        ? productsById[Number(item.productId)]
+        : undefined;
+      const tvaRate = getProductTvaRate(product);
+      const { totalWithoutTva, totalWithTva } = computeExportLineTotals(
+        Number(item.exitedStock) || 0,
+        Number(item.unitPrice) || 0,
+        tvaRate,
+      );
+      return {
+        totalAmountWithoutTva: acc.totalAmountWithoutTva + totalWithoutTva,
+        totalAmountWithTva: acc.totalAmountWithTva + totalWithTva,
+      };
+    },
+    { totalAmountWithoutTva: 0, totalAmountWithTva: 0 },
   );
 
   const formItemsErrors = form.formState.errors.exportItems as unknown as
@@ -679,6 +697,30 @@ export function CreateExportPage() {
                         </>
                       )}
 
+                      {/* Shipping method (applies to all export types) */}
+                      <FormField
+                        control={form.control}
+                        name="shippingMethod"
+                        render={({ field }) => (
+                          <FormItem className="md:col-span-2">
+                            <FormLabel className="flex items-center gap-2">
+                              <Truck className="h-3.5 w-3.5 text-muted-foreground" />
+                              Méthode d'expédition
+                              <span className="text-destructive">*</span>
+                            </FormLabel>
+                            <FormControl>
+                              <Input
+                                placeholder="Ex : Nos propres moyens"
+                                disabled={isLoading}
+                                className="h-11"
+                                {...field}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
                       {/* Observation */}
                       <FormField
                         control={form.control}
@@ -732,9 +774,6 @@ export function CreateExportPage() {
 
                       {exportItems.map((item, index) => {
                         const itemErrors = productErrors[index];
-                        const lineTotal =
-                          (Number(item.exitedStock) || 0) *
-                          (Number(item.unitPrice) || 0);
                         const hasItemError =
                           Boolean(itemErrors?.productId) ||
                           Boolean(itemErrors?.exitedStock) ||
@@ -744,6 +783,15 @@ export function CreateExportPage() {
                         const selectedProduct = item.productId
                           ? productsById[Number(item.productId)]
                           : undefined;
+                        const tvaRate = getProductTvaRate(selectedProduct);
+                        const {
+                          totalWithoutTva: lineTotalWithoutTva,
+                          totalWithTva: lineTotalWithTva,
+                        } = computeExportLineTotals(
+                          Number(item.exitedStock) || 0,
+                          Number(item.unitPrice) || 0,
+                          tvaRate,
+                        );
                         const stockEntries =
                           selectedProduct?.warehouseStocks ?? [];
                         const isDepotTransfer =
@@ -1110,14 +1158,25 @@ export function CreateExportPage() {
                               </div>
                             </div>
 
-                            {lineTotal > 0 && (
-                              <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/30 px-3 py-2">
-                                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                  Sous-total
-                                </span>
-                                <span className="text-sm font-semibold text-foreground">
-                                  {formatPrice(lineTotal)}
-                                </span>
+                            {lineTotalWithoutTva > 0 && (
+                              <div className="grid grid-cols-1 gap-2 rounded-lg border border-border/70 bg-muted/30 px-3 py-2.5 sm:grid-cols-2">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                    Total sans TVA
+                                  </span>
+                                  <span className="text-sm font-semibold text-foreground">
+                                    {formatPrice(lineTotalWithoutTva)}
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2 sm:border-l sm:border-border/70 sm:pl-3">
+                                  <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                    Total avec TVA
+                                    {tvaRate > 0 ? ` (${tvaRate}%)` : ""}
+                                  </span>
+                                  <span className="text-sm font-semibold text-primary">
+                                    {formatPrice(lineTotalWithTva)}
+                                  </span>
+                                </div>
                               </div>
                             )}
                           </div>
@@ -1198,6 +1257,12 @@ export function CreateExportPage() {
                     }
                   />
                   <SummaryRow
+                    icon={<Truck className="h-3.5 w-3.5" />}
+                    label="Méthode d'expédition"
+                    value={watchedShippingMethod?.trim() || ""}
+                    placeholder="Non renseignée"
+                  />
+                  <SummaryRow
                     icon={<Package className="h-3.5 w-3.5" />}
                     label="Produits"
                     value={
@@ -1219,8 +1284,22 @@ export function CreateExportPage() {
                   />
                   <SummaryRow
                     icon={<Coins className="h-3.5 w-3.5" />}
-                    label="Montant estimé"
-                    value={totalAmount > 0 ? formatPrice(totalAmount) : ""}
+                    label="Total sans TVA"
+                    value={
+                      totalAmountWithoutTva > 0
+                        ? formatPrice(totalAmountWithoutTva)
+                        : ""
+                    }
+                    placeholder="0,00 DT"
+                  />
+                  <SummaryRow
+                    icon={<Coins className="h-3.5 w-3.5" />}
+                    label="Total avec TVA"
+                    value={
+                      totalAmountWithTva > 0
+                        ? formatPrice(totalAmountWithTva)
+                        : ""
+                    }
                     placeholder="0,00 DT"
                   />
                 </ProductSummaryCard>

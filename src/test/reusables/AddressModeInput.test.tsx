@@ -50,10 +50,17 @@ describe("LocationPicker", () => {
     tileLayerSpy.mockClear();
   });
 
-  it("mounts OpenStreetMap tile layer and reports lat/lng on click", () => {
+  it("mounts OpenStreetMap tile layer and reports lat/lng on click", async () => {
+    const L = (await import("leaflet")).default;
     const onChange = vi.fn();
     render(<LocationPicker value={null} onChange={onChange} />);
 
+    expect(L.map).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      expect.objectContaining({
+        center: [36.81, 10.18],
+      }),
+    );
     expect(tileLayerSpy).toHaveBeenCalledWith(
       expect.stringContaining("openstreetmap.org"),
       expect.any(Object),

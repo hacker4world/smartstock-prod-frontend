@@ -219,6 +219,7 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
     defaultValues: {
       date: "",
       observation: "",
+      shippingMethod: "",
       exportType: undefined,
       fromWarehouseId: 0,
       warehouseId: 0,
@@ -620,6 +621,7 @@ export function useCreateExport(onSuccess: () => void): UseCreateExportReturn {
       const payload = {
         date: data.date,
         observation: data.observation || undefined,
+        shippingMethod: data.shippingMethod.trim(),
         exportType: data.exportType,
         fromWarehouseId:
           data.exportType === "to-warehouse" ? data.fromWarehouseId : undefined,

@@ -55,6 +55,10 @@ const destinations: { path: string; permission: PermissionName }[] = [
     path: "/account-management/pending",
     permission: PermissionName.ACCESS_PENDING_ACCOUNTS_PAGE,
   },
+  {
+    path: "/account-management/password-reset-requests",
+    permission: PermissionName.ACCESS_PASSWORD_RESET_REQUESTS_PAGE,
+  },
 ];
 
 export function HomeRedirect() {

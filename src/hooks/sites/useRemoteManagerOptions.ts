@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { listAccounts } from "@/services/account.service";
 import type { Account, AccountFilters } from "@/models/Account.model";
@@ -6,11 +6,18 @@ import type { IconSelectOption } from "@/components/reusables/CustomSelect";
 
 const PAGE_SIZE = 50;
 
+export interface RemoteManagerSelection {
+  id: number;
+  label?: string;
+}
+
 interface UseRemoteManagerOptionsParams {
-  /** Currently selected manager id (kept visible even when absent from the fetched page). */
-  selectedId?: number | null;
-  /** Label used to display the selected manager before/while fetching. */
-  selectedLabel?: string | null;
+  /**
+   * Currently selected managers. They are always kept in the returned options
+   * (even when absent from the fetched page) so selects / multi-selects can
+   * display them.
+   */
+  selected?: RemoteManagerSelection[];
 }
 
 function extractErrorMessage(err: unknown, fallback: string): string {
@@ -37,21 +44,13 @@ function toOption(account: Account): IconSelectOption {
  *
  * Every load goes straight to the API (page 1, optionally filtered by last
  * name); no store/cache is consulted. Call `handleOpen` when the dropdown
- * opens, `handleSearch` (debounced by CustomSelect) while the user types, and
+ * opens, `handleSearch` (debounced by the select) while the user types, and
  * `loadMore` to append the next page of the active query.
  */
 export function useRemoteManagerOptions({
-  selectedId = null,
-  selectedLabel = null,
+  selected = [],
 }: UseRemoteManagerOptionsParams = {}) {
-  const selectedOption: IconSelectOption | null =
-    selectedId !== null && selectedId !== undefined && selectedLabel
-      ? { value: selectedId, label: selectedLabel }
-      : null;
-
-  const [options, setOptions] = useState<IconSelectOption[]>(
-    selectedOption ? [selectedOption] : [],
-  );
+  const [fetchedOptions, setFetchedOptions] = useState<IconSelectOption[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,22 +58,29 @@ export function useRemoteManagerOptions({
   const [lastPage, setLastPage] = useState(false);
   const requestIdRef = useRef(0);
   const currentQueryRef = useRef("");
+  // Remembers labels of loaded accounts so selected managers stay displayable
+  // even after another search replaces the fetched page.
+  const labelCacheRef = useRef<Map<number, string>>(new Map());
 
-  // Keep the selected option visible even if it is not part of the fetched page.
-  useEffect(() => {
-    if (selectedId === null || selectedId === undefined || !selectedLabel) {
-      return;
+  const options = useMemo(() => {
+    const result = [...fetchedOptions];
+    const existingKeys = new Set(result.map((option) => String(option.value)));
+    const missingSelected: IconSelectOption[] = [];
+
+    for (const entry of selected) {
+      const key = String(entry.id);
+      if (existingKeys.has(key)) continue;
+
+      const label =
+        entry.label ??
+        labelCacheRef.current.get(entry.id) ??
+        `Compte #${entry.id}`;
+      missingSelected.push({ value: entry.id, label });
+      existingKeys.add(key);
     }
-    setOptions((prev) =>
-      prev.some((option) => String(option.value) === String(selectedId))
-        ? prev.map((option) =>
-            String(option.value) === String(selectedId)
-              ? { value: selectedId, label: selectedLabel }
-              : option,
-          )
-        : [{ value: selectedId, label: selectedLabel }, ...prev],
-    );
-  }, [selectedId, selectedLabel]);
+
+    return [...missingSelected, ...result];
+  }, [fetchedOptions, selected]);
 
   const loadOptions = useCallback(
     async (query = "", targetPage = 1) => {
@@ -105,30 +111,17 @@ export function useRemoteManagerOptions({
         if (requestId !== requestIdRef.current) return;
 
         const results: IconSelectOption[] = response.data.items.map(toOption);
+        for (const option of results) {
+          const numericId = Number(option.value);
+          if (!Number.isNaN(numericId)) {
+            labelCacheRef.current.set(numericId, option.label);
+          }
+        }
 
         if (isFirstPage) {
-          setOptions((prev) => {
-            const previousSelected =
-              (selectedId !== null &&
-              selectedId !== undefined &&
-              selectedLabel
-                ? { value: selectedId, label: selectedLabel }
-                : undefined) ??
-              prev.find((option) => String(option.value) === String(selectedId));
-
-            if (
-              previousSelected &&
-              !results.some(
-                (option) =>
-                  String(option.value) === String(previousSelected.value),
-              )
-            ) {
-              return [previousSelected, ...results];
-            }
-            return results;
-          });
+          setFetchedOptions(results);
         } else {
-          setOptions((prev) => {
+          setFetchedOptions((prev) => {
             const existing = new Set(
               prev.map((option) => String(option.value)),
             );
@@ -155,7 +148,7 @@ export function useRemoteManagerOptions({
         }
       }
     },
-    [selectedId, selectedLabel],
+    [],
   );
 
   const handleOpen = useCallback(() => {
@@ -180,18 +173,14 @@ export function useRemoteManagerOptions({
     setPage(1);
     setLastPage(false);
     currentQueryRef.current = "";
-    setOptions(
-      selectedId !== null && selectedId !== undefined && selectedLabel
-        ? [{ value: selectedId, label: selectedLabel }]
-        : [],
-    );
-  }, [selectedId, selectedLabel]);
+    setFetchedOptions([]);
+  }, []);
 
   return {
     options,
     isLoading,
     isLoadingMore,
-    hasMore: !lastPage && !isLoading && options.length > 0,
+    hasMore: !lastPage && !isLoading && fetchedOptions.length > 0,
     error,
     loadOptions,
     handleOpen,

@@ -20,6 +20,7 @@ interface ConfirmDeleteModalProps {
   onConfirm: () => boolean | void | Promise<boolean | void>;
   title?: string;
   description?: string;
+  confirmLabel?: string;
   error?: string | null;
 }
 
@@ -29,6 +30,7 @@ export function ConfirmDeleteModal({
   onConfirm,
   title = "Confirmer la suppression",
   description = "Êtes-vous sûr de vouloir supprimer cet élément ? Cette action est irréversible.",
+  confirmLabel = "Supprimer",
   error = null,
 }: ConfirmDeleteModalProps) {
   const [isPending, setIsPending] = useState(false);
@@ -87,7 +89,7 @@ export function ConfirmDeleteModal({
             className="w-full sm:w-auto gap-2"
           >
             {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            Supprimer
+            {confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

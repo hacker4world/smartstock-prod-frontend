@@ -22,7 +22,7 @@ export interface LocationPickerProps {
   value?: Coordinates | null;
   /** Callback fired when the user selects or drags a location on the map. */
   onChange: (coords: Coordinates) => void;
-  /** Initial map center when no value is provided (defaults to Algiers). */
+  /** Initial map center when no value is provided (defaults to Tunis). */
   defaultCenter?: Coordinates;
   /** Initial map zoom level. */
   defaultZoom?: number;
@@ -34,7 +34,7 @@ export interface LocationPickerProps {
   className?: string;
 }
 
-const DEFAULT_CENTER: Coordinates = { lat: 36.7538, lng: 3.0588 };
+const DEFAULT_CENTER: Coordinates = { lat: 36.81, lng: 10.18 };
 const SEARCH_DEBOUNCE_MS = 450;
 const MIN_SEARCH_LENGTH = 3;
 

@@ -55,7 +55,7 @@ interface UseFilterSitesModalReturn {
 export function useFilterSitesModal(
   onClose: () => void,
 ): UseFilterSitesModalReturn {
-  const { addressFilter, managerIdFilter, statusFilter } =
+  const { addressFilter, managerIdFilter, statusFilter, filterLabels } =
     useConstructionSiteStore();
 
   const [addressInput, setAddressInput] = useState(addressFilter);
@@ -80,7 +80,18 @@ export function useFilterSitesModal(
     loadMore: handleManagerLoadMore,
     reset: resetManagerOptions,
   } = useRemoteManagerOptions({
-    selectedId: managerIdInput ?? null,
+    selected:
+      managerIdInput !== undefined
+        ? [
+            {
+              id: managerIdInput,
+              label:
+                managerIdInput === managerIdFilter
+                  ? filterLabels.managerId
+                  : undefined,
+            },
+          ]
+        : [],
   });
 
   const handleApply = useCallback(async () => {

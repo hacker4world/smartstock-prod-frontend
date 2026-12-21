@@ -19,6 +19,7 @@ import {
   Smartphone,
   Shield,
   ListChecks,
+  KeyRound,
 } from "lucide-react";
 
 export interface PermissionGroup {
@@ -191,6 +192,15 @@ export const permissionGroups: PermissionGroup[] = [
     ],
   },
   {
+    entity: "Demandes de réinitialisation",
+    icon: KeyRound,
+    permissions: [
+      "ACCESS_PASSWORD_RESET_REQUESTS_PAGE",
+      "CONFIRM_PASSWORD_RESET_REQUEST",
+      "DENY_PASSWORD_RESET_REQUEST",
+    ],
+  },
+  {
     entity: "Rôles",
     icon: Shield,
     permissions: [
@@ -317,6 +327,10 @@ export const permissionLabels: Record<string, string> = {
   VIEW_CONFIRMED_ACCOUNT: "Voir",
   UPDATE_CONFIRMED_ACCOUNT: "Modifier",
   DELETE_CONFIRMED_ACCOUNT: "Supprimer",
+  // Password reset requests
+  ACCESS_PASSWORD_RESET_REQUESTS_PAGE: "Accès à la page",
+  CONFIRM_PASSWORD_RESET_REQUEST: "Confirmer et modifier le mot de passe",
+  DENY_PASSWORD_RESET_REQUEST: "Refuser",
   // Roles
   ACCESS_ROLES_PAGE: "Accès à la page",
   VIEW_ROLE: "Voir",

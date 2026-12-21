@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { SITE_STATUS_LABELS, SiteStatusBadge } from "@/lib/site-status";
-import { SiteModel } from "@/models/Site.model";
+import { SiteModel, formatSiteManagers } from "@/models/Site.model";
 import type {
   ConstructionSiteStatus,
   SiteAdvancedFilterKey,
@@ -398,7 +398,7 @@ export function SiteListingView({
                   <div className="flex items-center gap-2">
                     <User className="h-4 w-4 text-primary/70" />
                     <span className="text-xs uppercase tracking-wider">
-                      Responsable
+                      Responsables
                     </span>
                   </div>
                 </th>
@@ -518,15 +518,35 @@ export function SiteListingView({
                     </td>
 
                     <td className="px-6 py-4 align-middle">
-                      <div className="flex items-center gap-2 text-foreground/80">
-                        <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                        <span
-                          className="max-w-[180px] truncate"
-                          title={site.managerName}
+                      {(site.managers ?? []).length > 0 ? (
+                        <div
+                          className="flex max-w-[240px] flex-wrap items-center gap-1.5"
+                          title={formatSiteManagers(site.managers)}
                         >
-                          {site.managerName || "—"}
-                        </span>
-                      </div>
+                          {site.managers.slice(0, 2).map((manager) => (
+                            <span
+                              key={manager.id}
+                              className="inline-flex max-w-[150px] items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2 py-0.5 text-xs font-medium text-foreground"
+                            >
+                              <User className="h-3 w-3 shrink-0 text-muted-foreground" />
+                              <span className="truncate">{manager.name}</span>
+                            </span>
+                          ))}
+                          {site.managers.length > 2 && (
+                            <span
+                              className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
+                              title={site.managers
+                                .slice(2)
+                                .map((manager) => manager.name)
+                                .join(", ")}
+                            >
+                              +{site.managers.length - 2}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-sm text-muted-foreground">—</span>
+                      )}
                     </td>
 
                     <td className="px-6 py-4 align-middle">

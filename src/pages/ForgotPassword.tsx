@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { isAxiosError } from "axios";
+import { toast } from "sonner";
 import {
   ArrowLeft,
   KeyRound,
+  Loader2,
   MailCheck,
   RotateCcw,
   Send,
@@ -13,21 +16,58 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { StatusBanner } from "@/components/reusables/status-banner";
 import { AuthLayout, AuthTrustNote } from "@/components/auth/AuthLayout";
+import { createPasswordResetRequest } from "@/services/password-reset.service";
 
 export const ForgotPassword = () => {
   const [username, setUsername] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!username.trim()) return;
-    // Design-only for now: no backend call is made.
-    setIsSubmitted(true);
+    if (!username.trim() || isLoading) return;
+
+    setError(null);
+    setIsLoading(true);
+
+    try {
+      const response = await createPasswordResetRequest({
+        username: username.trim(),
+      });
+      toast.success(
+        response.message || "Votre demande de réinitialisation a été envoyée",
+      );
+      setIsSubmitted(true);
+    } catch (err: unknown) {
+      if (isAxiosError(err)) {
+        const message = err.response?.data?.message;
+        if (Array.isArray(message)) {
+          setError(message.join(", "));
+        } else if (typeof message === "string" && message.length > 0) {
+          setError(message);
+        } else if (!err.response) {
+          setError(
+            "Une erreur réseau est survenue. Veuillez vérifier votre connexion et réessayer.",
+          );
+        } else {
+          setError("Erreur lors de l'envoi de la demande. Veuillez réessayer.");
+        }
+      } else if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Erreur lors de l'envoi de la demande. Veuillez réessayer.");
+      }
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleReset = () => {
     setIsSubmitted(false);
+    setError(null);
   };
 
   return (
@@ -47,20 +87,20 @@ export const ForgotPassword = () => {
                 Demande envoyée
               </h1>
               <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-                Si un compte correspond au nom d'utilisateur{" "}
+                Votre demande de réinitialisation pour le compte{" "}
                 <span className="font-semibold text-foreground">
                   « {username.trim()} »
-                </span>
-                , les instructions de réinitialisation vous seront envoyées.
+                </span>{" "}
+                a bien été enregistrée. Un administrateur va la vérifier et
+                définir votre nouveau mot de passe.
               </p>
             </div>
 
             <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3.5">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
               <p className="text-xs leading-relaxed text-foreground/80">
-                Pour votre sécurité, le lien de réinitialisation sera valable
-                pendant une durée limitée. Pensez à vérifier vos courriers
-                indésirables.
+                Pour votre sécurité, cette demande est valable 15 minutes et
+                une nouvelle demande ne peut être envoyée qu'après 30 minutes.
               </p>
             </div>
 
@@ -103,6 +143,14 @@ export const ForgotPassword = () => {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5">
+              {error && (
+                <StatusBanner
+                  variant="danger"
+                  title="Erreur"
+                  description={error}
+                />
+              )}
+
               <div className="space-y-2">
                 <Label
                   htmlFor="reset-username"
@@ -117,6 +165,7 @@ export const ForgotPassword = () => {
                     type="text"
                     placeholder="Votre nom d'utilisateur"
                     required
+                    disabled={isLoading}
                     className="h-12 rounded-xl border-border/80 bg-background pl-10 shadow-sm transition-shadow focus-visible:ring-2"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
@@ -130,10 +179,20 @@ export const ForgotPassword = () => {
 
               <Button
                 type="submit"
+                disabled={isLoading}
                 className="h-12 w-full gap-2 rounded-xl text-sm font-semibold shadow-lg shadow-primary/20 transition-all hover:shadow-xl hover:shadow-primary/25"
               >
-                <Send className="h-4 w-4" />
-                Envoyer la demande
+                {isLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Envoi en cours...
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4" />
+                    Envoyer la demande
+                  </>
+                )}
               </Button>
 
               <AuthTrustNote />

@@ -73,7 +73,11 @@ import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { ConfirmActionModal } from "@/components/reusables/ConfirmActionModal";
 import { TasksTable } from "@/components/dashboard/TasksTable";
 import { SiteInformationsTab } from "@/components/sites/SiteInformationsTab";
-import { mapToSiteModel, type SiteModel } from "@/models/Site.model";
+import {
+  formatSiteManagers,
+  mapToSiteModel,
+  type SiteModel,
+} from "@/models/Site.model";
 import type { Task, TaskStatus } from "@/models/Task.model";
 
 // ── Calendar types & helpers ───────────────────────
@@ -516,8 +520,8 @@ export function ConstructionSiteHistory() {
             <p className="mt-1 text-muted-foreground">
               Mouvements du chantier{" "}
               <span className="font-medium text-foreground">#{siteId}</span>
-              {site?.managerName && site.managerName !== "—"
-                ? ` · Responsable : ${site.managerName}`
+              {site?.managers?.length
+                ? ` · ${site.managers.length > 1 ? "Responsables" : "Responsable"} : ${formatSiteManagers(site.managers)}`
                 : ""}
             </p>
           </div>

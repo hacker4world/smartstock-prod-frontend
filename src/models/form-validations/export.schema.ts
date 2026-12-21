@@ -43,6 +43,10 @@ export const createExportSchema = z
   .object({
     date: z.string().min(1, "La date est requise"),
     observation: z.string().optional(),
+    shippingMethod: z
+      .string()
+      .trim()
+      .min(1, "La méthode d'expédition est requise"),
     exportType: ExportTypeEnum,
     fromWarehouseId: z.coerce.number().optional(),
     warehouseId: z.coerce.number().optional(),

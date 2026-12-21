@@ -21,7 +21,7 @@ export interface ConstructionSite {
   lat: number | null;
   long: number | null;
   status: ConstructionSiteStatus;
-  manager: Account | null;
+  managers: Account[];
   createdAt: string;
   updatedAt: string;
 }
@@ -45,7 +45,7 @@ export interface CreateConstructionSiteRequest {
   locationType?: ConstructionSiteLocationType;
   lat?: number | null;
   long?: number | null;
-  managerId: number;
+  managerIds: number[];
 }
 
 export interface UpdateConstructionSiteRequest {
@@ -54,7 +54,7 @@ export interface UpdateConstructionSiteRequest {
   locationType?: ConstructionSiteLocationType;
   lat?: number | null;
   long?: number | null;
-  managerId?: number;
+  managerIds?: number[];
   status?: ConstructionSiteStatus;
 }
 
