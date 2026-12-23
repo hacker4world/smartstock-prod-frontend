@@ -26,7 +26,6 @@ import { PendingImports } from "./pages/imports/PendingImports";
 import { ConfirmedImports } from "./pages/imports/ConfirmedImports";
 import { PendingExports } from "./pages/exports/PendingExports";
 import { ConfirmedExports } from "./pages/exports/ConfirmedExports";
-import { Notifications } from "./pages/Notifications";
 import { PendingRequests } from "./pages/requests/PendingRequests";
 import { ConfirmedRequests } from "./pages/requests/ConfirmedRequests";
 import { PendingReturns } from "./pages/returns/PendingReturns";
@@ -561,18 +560,6 @@ const App = () => (
               element={
                 <AuthGuard permission={PermissionName.ACCESS_CALENDAR_PAGE}>
                   <Calendar />
-                </AuthGuard>
-              }
-            />
-
-            {/* ── Notifications (auth only, no specific page permission) ── */}
-            <Route
-              path="/notifications"
-              element={
-                <AuthGuard
-                  permission={PermissionName.ACCESS_NOTIFICATIONS_PAGE}
-                >
-                  <Notifications />
                 </AuthGuard>
               }
             />

@@ -15,7 +15,6 @@ import {
   RotateCcw,
   Clock,
   CheckCircle2,
-  Bell,
   Smartphone,
   Shield,
   ListChecks,
@@ -253,11 +252,6 @@ export const permissionGroups: PermissionGroup[] = [
     ],
   },
   {
-    entity: "Notifications",
-    icon: Bell, // add Bell to the lucide-react imports
-    permissions: ["ACCESS_NOTIFICATIONS_PAGE", "VIEW_NOTIFICATION"],
-  },
-  {
     entity: "Tâches",
     icon: ListChecks,
     permissions: [
@@ -396,9 +390,6 @@ export const permissionLabels: Record<string, string> = {
   CREATE_UNIT: "Créer",
   UPDATE_UNIT: "Modifier",
   DELETE_UNIT: "Supprimer",
-  // Notifications
-  ACCESS_NOTIFICATIONS_PAGE: "Accès à la page",
-  VIEW_NOTIFICATION: "Voir les notifications",
   UPDATE_CALENDAR_EVENT: "Modifier un événement",
   DELETE_CALENDAR_EVENT: "Supprimer un événement",
   // Tasks

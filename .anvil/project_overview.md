@@ -2,14 +2,14 @@
 
 ## 1. Project Summary
 - **Purpose:** "SmartStock" — a construction-site inventory management platform. It tracks articles/products, classification (family/subfamily/category), supp
-liers & manufacturers, warehouses & units, imports/exports, article requests & returns, construction sites/tasks, calendar events, notifications, and role-based permissions. A web dashboard is used by admins/managers; a mobile app lets site workers request/return articles.
+liers & manufacturers, warehouses & units, imports/exports, article requests & returns, construction sites/tasks, calendar events, and role-based permissions. A web dashboard is used by admins/managers; a mobile app lets site workers request/return articles.
 - **Architecture:** Monorepo with three independent workspaces (no shared workspace config — each has its own `package.json` and `package-lock.json`): a NestJS backend API (`/backend`), a Vite + React web dashboard (`/src` at root), and an Expo React Native mobile app (`/mobile-app`).
 
 ## 2. Core Tech Stack
 - **Languages:** TypeScript throughout (backend TS 5.7, web TS 5.8, mobile TS 6.0).
-- **Frontend (web):** React 18, Vite 5 (SWC), React Router DOM 6, TanStack React Query 5, Zustand 5, shadcn/ui (Radix UI primitives) + Tailwind CSS 3, react-hook-form + zod, axios, socket.io-client, recharts, sonner, next-themes, lucide-react.
+- **Frontend (web):** React 18, Vite 5 (SWC), React Router DOM 6, TanStack React Query 5, Zustand 5, shadcn/ui (Radix UI primitives) + Tailwind CSS 3, react-hook-form + zod, axios, recharts, sonner, next-themes, lucide-react.
 - **Frontend (mobile):** Expo SDK 57 / React Native 0.86 / React 19, Expo Router (file-based), React Native Paper (MD3), Zustand, AsyncStorage, @react-native-community/netinfo, expo-haptics.
-- **Backend:** NestJS 11 (`@nestjs/platform-express`, `@nestjs/platform-socket.io`, `@nestjs/websockets`, `@nestjs/jwt`, `@nestjs/config`, `@nestjs/typeorm`), TypeORM 0.3, MySQL (`mysql2`), class-validator/class-transformer, bcrypt, cookie-parser, multer, puppeteer (PDF document generation).
+- **Backend:** NestJS 11 (`@nestjs/platform-express`, `@nestjs/jwt`, `@nestjs/config`, `@nestjs/typeorm`), TypeORM 0.3, MySQL (`mysql2`), class-validator/class-transformer, bcrypt, cookie-parser, multer, puppeteer (PDF document generation).
 - **Database & ORM:** MySQL via TypeORM (`synchronize: true`, `autoLoadEntities: true`).
 - **Infrastructure:** None found (no Docker/CI configs). Backend serves static `/uploads/` (demandes, retours, sorties PDFs). Mobile has `eas.json` for Expo Application Services builds.
 
@@ -17,7 +17,7 @@ liers & manufacturers, warehouses & units, imports/exports, article requests & r
 
 - `/` (Root): Web dashboard workspace. Holds `package.json`, `vite.config.ts`, `vitest.config.ts`, `tailwind.config.ts`, `tsconfig*.json`, `index.html`, `components.json` (shadcn). Note: stray artifacts `$(if`, `anvil.md`, `details.txt`, `bun.lockb` exist at root.
 - `/src`: Web dashboard source (entry `main.tsx` → `App.tsx`).
-  - `/src/pages`: Route-level screens — `Articles.tsx`, `ProductDetails.tsx`, `Index.tsx` (dashboard), `Login.tsx`, `Signup.tsx`, `Suppliers.tsx`, `SupplierDetails.tsx`, `Manufacturers.tsx`, `ManufacturerDetails.tsx`, `Sites.tsx`, `Calendar.tsx`, `Notifications.tsx`, `Permissions.tsx`
+  - `/src/pages`: Route-level screens — `Articles.tsx`, `ProductDetails.tsx`, `Index.tsx` (dashboard), `Login.tsx`, `Signup.tsx`, `Suppliers.tsx`, `SupplierDetails.tsx`, `Manufacturers.tsx`, `ManufacturerDetails.tsx`, `Sites.tsx`, `Calendar.tsx`, `Permissions.tsx`
     - `/src/pages/accounts`: `VerifiedAccounts.tsx`, `PendingAccounts.tsx`, `AccountDetails.tsx`
     - `/src/pages/classement`: `Families.tsx`, `FamilyDetails.tsx`, `Subfamilies.tsx`, `SubfamilyDetails.tsx`, `Categories.tsx`, `CategoryDetails.tsx`
     - `/src/pages/config`: `Warehouses.tsx`, `WarehouseDetails.tsx`, `Unit.tsx`, `UnitDetails.tsx`
@@ -28,13 +28,13 @@ liers & manufacturers, warehouses & units, imports/exports, article requests & r
     - `/src/pages/history`: `ConstructionSiteHistory.tsx`
   - `/src/services`: One axios-based API service per domain — `axios.client.ts` (baseURL `http://localhost:3000`, `withCredentials`), `account.service.ts`, `p
 roduct.service.ts`, `category.service.ts`, `family.service.ts`, `subfamily.service.ts`, `supplier.service.ts`, `manufacturer.service.ts`, `warehouse.service.t
-s`, `unit.service.ts`, `construction-site.service.ts`, `import-export.service.ts`, `export.service.ts`, `request.service.ts`, `return.service.ts`, `calendar.service.ts`, `event.service.ts`, `notifications.service.ts`, `role.service.ts`
+s`, `unit.service.ts`, `construction-site.service.ts`, `import-export.service.ts`, `export.service.ts`, `request.service.ts`, `return.service.ts`, `calendar.service.ts`, `event.service.ts`, `role.service.ts`
   - `/src/store`: Zustand stores mirroring services — `authStore.ts`, `productStore.ts`, `categoryStore.ts`, `familyStore.ts`, `subfamilyStore.ts`, `supplierS
 tore.ts`, `manufacturerStore.ts`, `unitStore.ts`, `warehouseStore.ts`, `constructionSiteStore.ts`, `pendingImportStore.ts`, `confirmedImportsStore.ts`, `pendi
-ngExportsStore.ts`, `confirmedExportsStore.ts`, `pendingRequestsStore.ts`, `confirmedRequestsStore.ts`, `pendingReturnsStore.ts`, `confirmedReturnsStore.ts`, `pendingAccountStore.ts`, `verifiedAccountStore.ts`, `notificationStore.ts`
+ngExportsStore.ts`, `confirmedExportsStore.ts`, `pendingRequestsStore.ts`, `confirmedRequestsStore.ts`, `pendingReturnsStore.ts`, `confirmedReturnsStore.ts`, `pendingAccountStore.ts`, `verifiedAccountStore.ts`
   - `/src/hooks`: Domain data hooks (React Query wrappers) in folders: `articles/`, `categories/`, `families/`, `subfamilies/`, `suppliers/`, `manufacturers/`
 , `units/`, `warehouses/`, `sites/`, `pending-imports/`, `confirmed-imports/`, `pending-exports/`, `confirmed-exports/`, `pending-requests/`, `confirmed-reque
-sts/`, `pending-returns/`, `confirmed-returns/`, `pending-accounts/`, `verified-accounts/`; plus root files `useNotifications.tsx`, `useWebSocketNotification.ts`, `use-toast.ts`, `use-mobile.tsx`
+sts/`, `pending-returns/`, `confirmed-returns/`, `pending-accounts/`, `verified-accounts/`; plus root files `use-toast.ts`, `use-mobile.tsx`
   - `/src/models`: TypeScript domain types & Zod validations — `Account.model.ts`, `Product.model.ts`, `Category.model.ts`, `family.model.ts`, `Subfamily.mode
 l.ts`, `Supplier.model.ts`, `Manufacturer.model.ts`, `Unit.model.ts`, `Warehouse.model.ts`, `Site.model.ts`, `ConstructionSite.model.ts`, `Task.model.ts`, `im
 port.model.ts`, `export.model.ts`, `request.model.ts`, `return.model.ts`, `calendar.model.ts`, `Role.model.ts`, `permissions.enum.ts`, `global.model.ts`, `import-export.dtos.ts`; folder `form-validations/`
@@ -46,7 +46,7 @@ l.tsx`, `Filter*Modal.tsx`; `reusables/` (`ConfirmActionModal.tsx`, `CustomSelec
 - `/backend`: NestJS workspace. `nest-cli.json`, `tsconfig.json`, `tsconfig.build.json`, `.prettierrc`, `.env`, `.env.example`, `test/app.e2e-spec.ts`, `test/jest-e2e.json`, `uploads/` (generated PDFs), `assets/logo.jpg`.
   - `/backend/src`: `main.ts`, `app.module.ts`, `app.controller.ts`, `app.service.ts`, `seed.ts`, `seed-test.tmp.ts`
   - `/backend/src/common`: `guards/jwt-auth.guard.ts`, `guards/permissions.guard.ts`, `decorators/require-permission.decorator.ts`, `jwt/jwt.module.ts`, `perm
-issions/permissions.module.ts`, `websocket/` (`websocket.gateway.ts`, `websocket.module.ts`, `websocket.service.ts`), `document-generation/` (`document-genera
+issions/permissions.module.ts`, `document-generation/` (`document-genera
 tion.service.ts`, `document.service.ts`, `documents.module.ts`, `company-config.ts`), `multer/multer.config.ts`, `enums/account-role.enum.ts`, `utils/success-response.ts`
   - `/backend/src/accounts-module`: `accounts.controller.ts`, `accounts.service.ts`, `accounts.module.ts`, `dto/` (`login.dto.ts`, `create-account.dto.ts`, `update-account.dto.ts`, `list-account.dto.ts`, `account-stats.dto.ts`), `entities/account.entity.ts`
   - `/backend/src/product-module`: `product.controller.ts`, `product.service.ts`, `stock-change.service.ts`, `product.module.ts`, `dto/` (create/update/list-product), `entities/` (`product.entity.ts`, `stock-change.entity.ts`)
@@ -57,7 +57,6 @@ tion.service.ts`, `document.service.ts`, `documents.module.ts`, `company-config.
   - `/backend/src/import-export-module`: `import.controller.ts`, `import.service.ts`, `export.controller.ts`, `export.service.ts`, DTOs, `entities/` (`import.entity.ts`, `import-item.entity.ts`, `export.entity.ts`, `export-item.entity.ts`)
   - `/backend/src/request-return-module`: `request.controller.ts`, `request.service.ts`, `request.service.spec.ts`, `return.controller.ts`, `return.service.ts
 `, DTOs (incl. `create-mobile-product-request.dto.ts`, `turn-product-request-into-export.dto.ts`, `confirm-return.dto.ts`), `entities/` (`request.entity.ts`, `request-items.entity.ts`, `return.entity.ts`, `return-item.entity.ts`)
-  - `/backend/src/notifications-module`: `notifications.controller.ts`, `notifications.service.ts`, `dto/`, `entities/notification.entity.ts`, `enums/notification-type.enum.ts`
   - `/backend/src/calendar-module`, `/backend/src/events-module`, `/backend/src/roles-module` (incl. `permission.enum.ts`, `entities/Role.entity.ts`, `entities/Permission.entity.ts`): standard controller/service/module/entity/DTO structure.
 - `/mobile-app`: Expo workspace. `app.json`, `eas.json`, `metro.config.js`, `babel.config.js`, `INTEGRATION.md`, `.env`, `.env.example`.
   - `/mobile-app/app`: Expo Router routes — `_layout.tsx` (root: auth gating, Paper theme, toasts), `index.tsx`, `(auth)/` (`login.tsx`, `signup.tsx`, `_layout.tsx`), `(tabs)/` (`request.tsx`, `return.tsx`, `history.tsx`, `profile.tsx`, `_layout.tsx`)
@@ -69,7 +68,7 @@ tore.ts`, `request.store.ts`, `toast.store.ts`, `index.ts`; `/mobile-app/data`: 
 ## 4. Architecture & Data Flow
 - **Backend wiring:** `main.ts` bootstraps NestExpressApplication on `PORT ?? 3000`, enables CORS for the origins listed in `CORS_ORIGINS` (credentials), adds cookie-parser, a global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`), and serves `/uploads` statically. `app.mo
 dule.ts` registers global `ConfigModule`, `SharedJwtModule`, `PermissionsModule`, async TypeORM MySQL config from env (`DB_HOST/PORT/USERNAME/PASSWORD/DA
-TABASE`), plus 13 feature modules. Each feature module follows Controller → Service → TypeORM Entity with DTOs for validation. Real-time updates flow through Socket.io (`websocket.gateway.ts`/`websocket.service.ts`); PDFs are generated via puppeteer (`document-generation/`).
+TABASE`), plus 13 feature modules. Each feature module follows Controller → Service → TypeORM Entity with DTOs for validation. PDFs are generated via puppeteer (`document-generation/`).
 - **Web routing:** `App.tsx` defines all routes in `BrowserRouter` wrapped in `QueryClientProvider` (TanStack React Query), `ThemeProvider` (next-themes, dark
  default), and `TooltipProvider`. Every protected route is wrapped in `<AuthGuard permission={PermissionName.X}>`. Server state is fetched via `/src/hooks/*` (React Query) calling `/src/services/*` (axios, `withCredentials`); UI/local state in `/src/store/*` (Zustand). Path alias `@` → `/src`.
 - **Mobile routing:** Expo Router file-based groups `(auth)` and `(tabs)`; `_layout.tsx` checks auth on startup (AsyncStorage), redirects unauthenticated users to `(auth)/login`, initializes NetInfo connectivity store, and applies React Native Paper MD3 theme.

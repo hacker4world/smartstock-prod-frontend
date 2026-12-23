@@ -56,10 +56,6 @@ const destinations: { path: string; permission: PermissionName }[] = [
   { path: "/calendar", permission: PermissionName.ACCESS_CALENDAR_PAGE },
   { path: "/permissions", permission: PermissionName.ACCESS_ROLES_PAGE },
   {
-    path: "/notifications",
-    permission: PermissionName.ACCESS_NOTIFICATIONS_PAGE,
-  },
-  {
     path: "/account-management/confirmed",
     permission: PermissionName.ACCESS_CONFIRMED_ACCOUNTS_PAGE,
   },
@@ -81,5 +77,5 @@ export function HomeRedirect() {
     permissionSet.has(item.permission),
   );
 
-  return <Navigate to={destination?.path ?? "/notifications"} replace />;
+  return <Navigate to={destination?.path ?? "/ai-assistant"} replace />;
 }

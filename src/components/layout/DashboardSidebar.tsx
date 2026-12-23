@@ -1,6 +1,5 @@
 import {
   ArrowUpRight,
-  Bell,
   Bolt,
   Box,
   Calendar,
@@ -44,12 +43,9 @@ import {
 } from "react";
 import type { LucideIcon } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
-import { useNotificationStore } from "@/store/notificationStore";
-import { badgeRouteForType, isRouteWithin, typesForRoute } from "@/lib/notificationBadges";
 import { PermissionName } from "@/models/permissions.enum";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout } from "@/services/account.service";
-import { markAllNotificationsSeen } from "@/services/notifications.service";
 import type { Account } from "@/models/Account.model";
 import { PrismMascot } from "@/components/ai/AiAgentWidget";
 import {
@@ -320,14 +316,12 @@ const navigationItems: NavItem[] = [
     permission: PermissionName.ACCESS_ROLES_PAGE,
     section: "admin",
   },
-  {
-    title: "Notifications",
-    url: "/notifications",
-    icon: Bell,
-    permission: PermissionName.ACCESS_NOTIFICATIONS_PAGE,
-    section: "admin",
-  },
 ];
+
+/** True when the given route is the page (or a sub-page) the item belongs to. */
+function isRouteWithin(pathname: string, route: string): boolean {
+  return pathname === route || pathname.startsWith(`${route}/`);
+}
 
 // ── Shared styling helpers ──
 const rowBaseClass =
@@ -347,38 +341,7 @@ const iconStateClass = (isActive: boolean) =>
   );
 
 // ── Small UI primitives ──
-function NavBadge({ count, className }: { count: number; className?: string }) {
-  if (count <= 0) return null;
-
-  return (
-    <span
-      title={`${count} nouvelle${count > 1 ? "s" : ""} notification${count > 1 ? "s" : ""}`}
-      className={cn(
-        "flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-emerald-500 px-1.5 text-[10.5px] font-bold leading-none text-white shadow-[0_0_10px_-2px_rgb(16_185_129/0.75)] ring-1 ring-emerald-400/40",
-        className,
-      )}
-    >
-      {count > 99 ? "99+" : count}
-    </span>
-  );
-}
-
-function CollapsedBadgeDot() {
-  return (
-    <span className="pointer-events-none absolute -right-1 -top-1 flex h-2.5 w-2.5">
-      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-sidebar" />
-    </span>
-  );
-}
-
-function CollapsedTooltipContent({
-  label,
-  count,
-}: {
-  label: string;
-  count?: number;
-}) {
+function CollapsedTooltipContent({ label }: { label: string }) {
   return (
     <TooltipContent
       side="right"
@@ -386,7 +349,6 @@ function CollapsedTooltipContent({
       className="flex items-center gap-2 rounded-lg border-sidebar-border bg-popover px-2.5 py-1.5 text-xs font-medium shadow-xl"
     >
       <span>{label}</span>
-      <NavBadge count={count ?? 0} />
     </TooltipContent>
   );
 }
@@ -442,12 +404,10 @@ function SidebarLogo({
 
 function SidebarChildItem({
   child,
-  badgeCount,
   focusable,
   onNavigate,
 }: {
   child: NavItem;
-  badgeCount: number;
   focusable: boolean;
   onNavigate?: () => void;
 }) {
@@ -479,11 +439,6 @@ function SidebarChildItem({
         strokeWidth={isActive ? 2.2 : 1.9}
       />
       <span className="truncate">{child.title}</span>
-      {badgeCount > 0 && (
-        <span className="ml-auto flex items-center">
-          <NavBadge count={badgeCount} />
-        </span>
-      )}
     </NavLink>
   );
 }
@@ -491,16 +446,12 @@ function SidebarChildItem({
 function CollapsedParentItem({
   item,
   childItems,
-  badges,
   isActive,
-  childBadgeCount,
   onNavigate,
 }: {
   item: NavItem;
   childItems: NavItem[];
-  badges: Record<string, number>;
   isActive: boolean;
-  childBadgeCount: number;
   onNavigate?: () => void;
 }) {
   const location = useLocation();
@@ -524,7 +475,6 @@ function CollapsedParentItem({
               className={iconStateClass(isActive)}
               strokeWidth={isActive ? 2.2 : 1.9}
             />
-            {childBadgeCount > 0 && <CollapsedBadgeDot />}
           </span>
         </button>
       </PopoverTrigger>
@@ -543,7 +493,6 @@ function CollapsedParentItem({
         <div className="flex flex-col gap-0.5">
           {childItems.map((child) => {
             const isChildActive = isRouteWithin(location.pathname, child.url);
-            const count = badges[child.url] ?? 0;
             return (
               <NavLink
                 key={child.title}
@@ -566,11 +515,6 @@ function CollapsedParentItem({
                   )}
                 />
                 <span className="truncate">{child.title}</span>
-                {count > 0 && (
-                  <span className="ml-auto flex items-center">
-                    <NavBadge count={count} />
-                  </span>
-                )}
               </NavLink>
             );
           })}
@@ -583,8 +527,6 @@ function CollapsedParentItem({
 function SidebarParentItem({
   item,
   childItems,
-  badges,
-  childBadgeCount,
   isActive,
   isExpanded,
   onToggle,
@@ -592,8 +534,6 @@ function SidebarParentItem({
 }: {
   item: NavItem;
   childItems: NavItem[];
-  badges: Record<string, number>;
-  childBadgeCount: number;
   isActive: boolean;
   isExpanded: boolean;
   onToggle: (title: string) => void;
@@ -612,9 +552,6 @@ function SidebarParentItem({
           strokeWidth={isActive ? 2.2 : 1.9}
         />
         <span className="flex-1 truncate text-left">{item.title}</span>
-        {!isExpanded && childBadgeCount > 0 && (
-          <NavBadge count={childBadgeCount} />
-        )}
         <ChevronDown
           className={cn(
             "h-3.5 w-3.5 shrink-0 transition-transform duration-300 ease-out",
@@ -646,7 +583,6 @@ function SidebarParentItem({
               <SidebarChildItem
                 key={child.title}
                 child={child}
-                badgeCount={badges[child.url] ?? 0}
                 focusable={isExpanded}
                 onNavigate={onNavigate}
               />
@@ -660,13 +596,11 @@ function SidebarParentItem({
 
 function SidebarLeafItem({
   item,
-  badgeCount,
   collapsed,
   isActive,
   onNavigate,
 }: {
   item: NavItem;
-  badgeCount: number;
   collapsed: boolean;
   isActive: boolean;
   onNavigate?: () => void;
@@ -688,7 +622,6 @@ function SidebarLeafItem({
             className={iconStateClass(isActive)}
             strokeWidth={isActive ? 2.2 : 1.9}
           />
-          {badgeCount > 0 && <CollapsedBadgeDot />}
         </span>
       ) : (
         <>
@@ -697,9 +630,7 @@ function SidebarLeafItem({
             strokeWidth={isActive ? 2.2 : 1.9}
           />
           <span className="flex-1 truncate">{item.title}</span>
-          {badgeCount > 0 ? (
-            <NavBadge count={badgeCount} />
-          ) : isActive ? (
+          {isActive ? (
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary shadow-[0_0_8px_hsl(var(--primary))]" />
           ) : null}
         </>
@@ -712,7 +643,7 @@ function SidebarLeafItem({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{link}</TooltipTrigger>
-      <CollapsedTooltipContent label={item.title} count={badgeCount} />
+      <CollapsedTooltipContent label={item.title} />
     </Tooltip>
   );
 }
@@ -957,8 +888,6 @@ function SidebarNav({
   onNavigate?: () => void;
 }) {
   const location = useLocation();
-  const notifications = useNotificationStore((state) => state.notifications);
-  const markTypesAsSeen = useNotificationStore((state) => state.markTypesAsSeen);
   const [query, setQuery] = useState("");
   // Groups the user manually collapsed while a search is active.
   const [collapsedSearchGroups, setCollapsedSearchGroups] = useState<
@@ -969,34 +898,6 @@ function SidebarNav({
   useEffect(() => {
     if (collapsed) setQuery("");
   }, [collapsed]);
-
-  // Badge counts are derived from the per-user unseen notifications.
-  const badges = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const notification of notifications) {
-      if (notification.isSeen) continue;
-      const route = badgeRouteForType(notification.type);
-      if (!route) continue;
-      counts[route] = (counts[route] ?? 0) + 1;
-    }
-    return counts;
-  }, [notifications]);
-
-  // Opening a page marks its notification type(s) as seen for this user.
-  useEffect(() => {
-    const types = typesForRoute(location.pathname);
-    if (types.length === 0) return;
-
-    const unseenCounts = useNotificationStore.getState().unseenCountByType;
-    const typesToMark = types.filter((type) => (unseenCounts[type] ?? 0) > 0);
-    if (typesToMark.length === 0) return;
-
-    Promise.all(typesToMark.map((type) => markAllNotificationsSeen(type)))
-      .then(() => markTypesAsSeen(typesToMark))
-      .catch(() => {
-        // Keep the badges on failure; the next visit retries.
-      });
-  }, [location.pathname, markTypesAsSeen]);
 
   const normalizedQuery = query.trim().toLowerCase();
   const isSearching = normalizedQuery.length > 0;
@@ -1130,10 +1031,6 @@ function SidebarNav({
                     childItems.some((child) =>
                       isRouteWithin(location.pathname, child.url),
                     );
-                  const childBadgeCount = childItems.reduce(
-                    (sum, child) => sum + (badges[child.url] ?? 0),
-                    0,
-                  );
                   const isExpanded = isSearching
                     ? hasChildren && !collapsedSearchGroups.has(item.title)
                     : expandedItem === item.title;
@@ -1144,9 +1041,7 @@ function SidebarNav({
                         key={item.title}
                         item={item}
                         childItems={childItems}
-                        badges={badges}
                         isActive={isActive}
-                        childBadgeCount={childBadgeCount}
                         onNavigate={onNavigate}
                       />
                     ) : (
@@ -1154,8 +1049,6 @@ function SidebarNav({
                         key={item.title}
                         item={item}
                         childItems={childItems}
-                        badges={badges}
-                        childBadgeCount={childBadgeCount}
                         isActive={isActive}
                         isExpanded={isExpanded}
                         onToggle={handleParentToggle}
@@ -1168,7 +1061,6 @@ function SidebarNav({
                     <SidebarLeafItem
                       key={item.title}
                       item={item}
-                      badgeCount={badges[item.url] ?? 0}
                       collapsed={collapsed}
                       isActive={isActive}
                       onNavigate={onNavigate}
@@ -1284,7 +1176,6 @@ export function DashboardSidebar({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const clearAuth = useAuthStore((state) => state.clearAuth);
-  const resetNotifications = useNotificationStore((state) => state.reset);
 
   const handleLogout = async () => {
     try {
@@ -1293,7 +1184,6 @@ export function DashboardSidebar({
       // Even if the API call fails, we still log out locally
     }
     clearAuth();
-    resetNotifications();
     queryClient.clear(); // Clear all React Query cache
     navigate("/login");
   };

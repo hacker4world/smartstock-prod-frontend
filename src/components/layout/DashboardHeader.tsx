@@ -1,5 +1,4 @@
 import {
-  Bell,
   Search,
   User,
   Car,
@@ -7,16 +6,7 @@ import {
   MapPin,
   X,
   Layers,
-  TriangleAlert,
-  PackageMinus,
-  PackageX,
   CircleUser,
-  Package,
-  Truck,
-  HardHat,
-  Clock,
-  Inbox,
-  CalendarClock,
   Menu,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -30,9 +20,7 @@ import {
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { useNotificationStore } from "@/store/notificationStore";
 import { useNavigate } from "react-router-dom";
-import { NotificationType, notificationTypes } from "@/hooks/useNotifications";
 
 interface DashboardHeaderProps {
   onOpenMobileMenu?: () => void;
@@ -42,9 +30,6 @@ export function DashboardHeader({ onOpenMobileMenu }: DashboardHeaderProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("clients");
-
-  const [notifOpen, setNotifOpen] = useState(false);
-  const [notifTab, setNotifTab] = useState("reservations");
 
   const [currentDate, setCurrentDate] = useState("");
 
@@ -78,24 +63,6 @@ export function DashboardHeader({ onOpenMobileMenu }: DashboardHeaderProps) {
   };
 
   const navigate = useNavigate();
-  const { notifications, unseenCountByType: unreadCountByType } =
-    useNotificationStore();
-
-  // Recent notifications by type for the tabs
-  const getNotificationsByType = (type: string) => {
-    if (type === "all") return notifications.slice(0, 10);
-    return notifications.filter((n) => n.type === type).slice(0, 10);
-  };
-
-  const typeTabIcons: Record<string, React.ElementType> = {
-    "new-account": CircleUser,
-    "new-import": Package,
-    "new-export": Truck,
-    "new-request": HardHat,
-    "new-return": HardHat,
-    "stock-alert": TriangleAlert,
-    "event-reminder": CalendarClock,
-  };
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-background/80 px-4 backdrop-blur-md sm:px-6">
