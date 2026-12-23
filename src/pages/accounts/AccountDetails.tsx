@@ -1,23 +1,21 @@
-import React, { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { format, parseISO } from "date-fns";
+import { fr } from "date-fns/locale";
 import {
+  ArrowLeft,
+  CalendarDays,
+  HardHat,
   IdCard,
   List,
-  User,
-  UserRoundPen,
-  ClipboardCheck,
-  Warehouse,
-  Truck,
-  NotepadText,
   Loader2,
-  ArrowLeft,
-  ShieldPlus,
-  HardHat,
   MapPin,
+  NotepadText,
   RotateCcw,
-  Building2,
-  Mail,
-  CalendarDays,
+  ShieldPlus,
+  Truck,
+  User,
+  Warehouse,
 } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -29,171 +27,154 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
 import { StatusBanner } from "@/components/reusables/status-banner";
-import {
-  CustomSelect,
-  IconSelectOption,
-} from "@/components/reusables/CustomSelect";
-import { StatCard } from "@/components/dashboard/StatCard";
+import { AccountInformationsTab } from "@/components/accounts/AccountInformationsTab";
 import { Account, AccountActivityType } from "@/models/Account.model";
-import { useUpdateVerifiedAccount } from "@/hooks/verified-accounts/updateVerifiedAccount.hook";
 import { useAccountActivity } from "@/hooks/verified-accounts/useAccountActivity";
 import { useVerifiedAccountStore } from "@/store/verifiedAccountStore";
 import { useAuthStore } from "@/store/authStore";
-import { PermissionName } from "@/models/permissions.enum";
 import { getAccountById } from "@/services/account.service";
 import { cn } from "@/lib/utils";
-import { getAllRoles } from "@/services/role.service";
-import { RoleResponse } from "@/models/Role.model";
 
-// Reusable Table / Card Component for History
+function formatDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  try {
+    const parsed = parseISO(value);
+    if (Number.isNaN(parsed.getTime())) return value;
+    return format(parsed, "dd MMMM yyyy", { locale: fr });
+  } catch {
+    return value;
+  }
+}
+
+function formatDateTime(value: string | null | undefined): string {
+  if (!value) return "—";
+  try {
+    const parsed = parseISO(value);
+    if (Number.isNaN(parsed.getTime())) return value;
+    return format(parsed, "dd MMMM yyyy 'à' HH:mm", { locale: fr });
+  } catch {
+    return value;
+  }
+}
+
+interface HistoryColumn {
+  label: string;
+  icon: React.ElementType;
+}
+
+// Reusable Table Component for History
 const HistoryTable = ({
   icon: Icon,
   title,
   headers,
   data,
   renderRow,
-  renderCard,
   emptyMessage,
   loading = false,
   className,
 }: {
   icon: React.ElementType;
   title: string;
-  headers: string[];
+  headers: HistoryColumn[];
   data: any[] | undefined;
   renderRow: (item: any, index: number) => React.ReactNode;
-  renderCard: (item: any, index: number) => React.ReactNode;
   emptyMessage: string;
   loading?: boolean;
   className?: string;
-}) => (
-  <div
-    className={cn(
-      "rounded-xl border border-border bg-card shadow-sm overflow-hidden flex flex-col",
-      className,
-    )}
-  >
-    <div className="p-4 border-b border-border bg-muted/30 font-semibold flex items-center gap-2">
-      <Icon className="h-4 w-4 shrink-0 text-primary" />
-      <span className="truncate">{title}</span>
-      <span className="ml-auto flex shrink-0 items-center gap-2">
-        {loading && (
-          <Loader2
-            className="h-3.5 w-3.5 animate-spin text-muted-foreground"
-            aria-label="Actualisation"
-          />
-        )}
-        <span className="text-xs font-normal text-muted-foreground bg-background px-2 py-1 rounded-full">
-          {data?.length || 0} enregistrement{data && data.length > 1 ? "s" : ""}
-        </span>
-      </span>
-    </div>
+}) => {
+  const count = data?.length || 0;
 
-    {/* Mobile & Tablet Cards */}
-    <div className="block lg:hidden">
-      {data && data.length > 0 ? (
-        <div className="grid grid-cols-1 gap-3 p-3 sm:p-4 md:grid-cols-2">
-          {data.map((item, idx) => (
-            <div
-              key={idx}
-              className="rounded-xl border border-border/80 bg-background/60 p-3.5 shadow-sm"
-            >
-              {renderCard(item, idx)}
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="p-8 text-center text-muted-foreground">
-          <div className="flex flex-col items-center gap-2 text-sm">
-            <Icon className="h-6 w-6 opacity-40" />
-            {emptyMessage}
-          </div>
-        </div>
+  return (
+    <section
+      className={cn(
+        "overflow-hidden rounded-2xl border border-border bg-card shadow-sm",
+        className,
       )}
-    </div>
-
-    {/* Desktop Table */}
-    <div className="hidden overflow-x-auto flex-1 lg:block">
-      <table className="w-full text-sm">
-        <thead className="border-b border-border/50 text-muted-foreground bg-muted/10">
-          <tr>
-            {headers.map((h) => (
-              <th
-                key={h}
-                className="p-4 text-left uppercase text-xs tracking-wider font-medium whitespace-nowrap"
-              >
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {data && data.length > 0 ? (
-            data.map((item, idx) => (
-              <tr
-                key={idx}
-                className="border-b border-border/50 last:border-0 hover:bg-muted/20 transition-colors"
-              >
-                {renderRow(item, idx)}
-              </tr>
-            ))
-          ) : (
-            <tr>
-              <td
-                colSpan={headers.length}
-                className="p-8 text-center text-muted-foreground"
-              >
-                <div className="flex flex-col items-center gap-2">
-                  <Icon className="h-6 w-6 opacity-40" />
-                  {emptyMessage}
-                </div>
-              </td>
-            </tr>
+    >
+      <div className="flex items-center justify-between gap-3 border-b border-border/70 bg-muted/30 px-6 py-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
+            <Icon className="h-4 w-4" />
+          </div>
+          <h3 className="truncate text-base font-semibold text-foreground">
+            {title}
+          </h3>
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-foreground shadow-sm">
+          {loading && (
+            <Loader2
+              className="h-3.5 w-3.5 animate-spin text-muted-foreground"
+              aria-label="Actualisation"
+            />
           )}
-        </tbody>
-      </table>
-    </div>
-  </div>
-);
+          {count} enregistrement{count > 1 ? "s" : ""}
+        </span>
+      </div>
 
-// Reusable Info Display Component for Read Mode
-const InfoDisplayItem = ({
-  icon: Icon,
-  label,
-  value,
-  className,
-}: {
-  icon: React.ElementType;
-  label: string;
-  value: string;
-  className?: string;
-}) => (
-  <div
-    className={cn(
-      "space-y-1 p-4 rounded-lg border border-border bg-muted/20",
-      className,
-    )}
-  >
-    <Label className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
-      <Icon className="h-3.5 w-3.5" /> {label}
-    </Label>
-    <div className="text-sm font-medium text-foreground py-1">
-      {value || "—"}
-    </div>
-  </div>
-);
+      <div className="overflow-x-auto">
+        <table className="w-full caption-bottom text-sm">
+          <thead className="[&_tr]:border-b">
+            <tr className="border-b border-border/50 bg-muted/20">
+              {headers.map((header) => {
+                const HeaderIcon = header.icon;
+                return (
+                  <th
+                    key={header.label}
+                    className="h-12 px-6 text-left align-middle font-medium text-muted-foreground"
+                  >
+                    <div className="flex items-center gap-2">
+                      <HeaderIcon className="h-4 w-4 text-primary/70" />
+                      <span className="text-xs uppercase tracking-wider">
+                        {header.label}
+                      </span>
+                    </div>
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody className="[&_tr:last-child]:border-0">
+            {loading && count === 0 ? (
+              <tr>
+                <td colSpan={headers.length} className="px-6 py-12 text-center">
+                  <div className="flex flex-col items-center gap-3">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    <p className="text-sm text-muted-foreground">
+                      Chargement...
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            ) : count === 0 ? (
+              <tr>
+                <td colSpan={headers.length} className="px-6 py-14 text-center">
+                  <div className="flex flex-col items-center gap-2">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                      <Icon className="h-6 w-6" />
+                    </div>
+                    <p className="text-sm font-medium text-foreground">
+                      {emptyMessage}
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              data!.map((item, idx) => (
+                <tr
+                  key={idx}
+                  className="border-b border-border/50 transition-colors hover:bg-muted/50"
+                >
+                  {renderRow(item, idx)}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+};
 
 // One tab per activity table. Only the active tab's data is requested.
 const ACTIVITY_TABS: {
@@ -201,45 +182,36 @@ const ACTIVITY_TABS: {
   label: string;
   icon: React.ElementType;
   title: string;
-  headers: string[];
+  headers: HistoryColumn[];
   emptyMessage: string;
   renderRow: (item: any) => React.ReactNode;
-  renderCard: (item: any) => React.ReactNode;
 }[] = [
   {
     value: "imports",
     label: "Entrées",
     icon: Warehouse,
     title: "Entrées",
-    headers: ["Date", "Articles", "Observation"],
+    headers: [
+      { label: "Date", icon: CalendarDays },
+      { label: "Articles", icon: Warehouse },
+      { label: "Observation", icon: NotepadText },
+    ],
     emptyMessage: "Aucun historique d'entrée",
     renderRow: (entry) => (
       <>
-        <td className="p-4 whitespace-nowrap">{entry.date}</td>
-        <td className="p-4">
-          <span className="px-2 py-1 rounded-md bg-primary/10 text-primary text-xs font-medium">
+        <td className="whitespace-nowrap px-6 py-4 align-middle text-foreground/80">
+          {formatDate(entry.date)}
+        </td>
+        <td className="px-6 py-4 align-middle">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 text-xs font-medium text-foreground">
+            <Warehouse className="h-3 w-3 text-muted-foreground" />
             {entry.importItems?.length ?? 0} produits
           </span>
         </td>
-        <td className="p-4 text-muted-foreground">
+        <td className="px-6 py-4 align-middle text-muted-foreground">
           {entry.observation || "—"}
         </td>
       </>
-    ),
-    renderCard: (entry) => (
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-muted-foreground">
-            {entry.date}
-          </span>
-          <span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-            {entry.importItems?.length ?? 0} produits
-          </span>
-        </div>
-        <p className="text-sm text-foreground/90">
-          {entry.observation || "Aucune observation"}
-        </p>
-      </div>
     ),
   },
   {
@@ -247,35 +219,27 @@ const ACTIVITY_TABS: {
     label: "Sorties",
     icon: Truck,
     title: "Sorties",
-    headers: ["Date", "Produits", "Observations"],
+    headers: [
+      { label: "Date", icon: CalendarDays },
+      { label: "Produits", icon: Truck },
+      { label: "Observations", icon: NotepadText },
+    ],
     emptyMessage: "Aucun historique de sortie",
     renderRow: (exit) => (
       <>
-        <td className="p-4 whitespace-nowrap">{exit.createdAt}</td>
-        <td className="p-4">
-          <span className="px-2 py-1 rounded-md bg-orange-500/10 text-orange-600 text-xs font-medium">
+        <td className="whitespace-nowrap px-6 py-4 align-middle text-foreground/80">
+          {formatDateTime(exit.createdAt)}
+        </td>
+        <td className="px-6 py-4 align-middle">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 text-xs font-medium text-foreground">
+            <Truck className="h-3 w-3 text-muted-foreground" />
             {exit.exportItems?.length ?? 0} produits
           </span>
         </td>
-        <td className="p-4 text-muted-foreground">
+        <td className="px-6 py-4 align-middle text-muted-foreground">
           {exit.observation || "—"}
         </td>
       </>
-    ),
-    renderCard: (exit) => (
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-muted-foreground">
-            {exit.createdAt}
-          </span>
-          <span className="rounded-md bg-orange-500/10 px-2 py-0.5 text-xs font-medium text-orange-600">
-            {exit.exportItems?.length ?? 0} produits
-          </span>
-        </div>
-        <p className="text-sm text-foreground/90">
-          {exit.observation || "Aucune observation"}
-        </p>
-      </div>
     ),
   },
   {
@@ -283,35 +247,27 @@ const ACTIVITY_TABS: {
     label: "Demandes",
     icon: NotepadText,
     title: "Demandes",
-    headers: ["Date", "Produits", "Observation"],
+    headers: [
+      { label: "Date", icon: CalendarDays },
+      { label: "Produits", icon: NotepadText },
+      { label: "Observation", icon: NotepadText },
+    ],
     emptyMessage: "Aucune demande",
     renderRow: (req) => (
       <>
-        <td className="p-4 whitespace-nowrap">{req.createdAt}</td>
-        <td className="p-4 font-medium text-foreground">
-          {req.requestItems?.length ?? 0}
+        <td className="whitespace-nowrap px-6 py-4 align-middle text-foreground/80">
+          {formatDateTime(req.createdAt)}
         </td>
-        <td className="p-4">
-          <span className="px-2 py-1 rounded-md bg-blue-500/10 text-blue-600 text-xs font-medium">
-            {req.observation}
-          </span>
-        </td>
-      </>
-    ),
-    renderCard: (req) => (
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-muted-foreground">
-            {req.createdAt}
-          </span>
-          <span className="rounded-md bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-blue-600">
+        <td className="px-6 py-4 align-middle">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 text-xs font-medium text-foreground">
+            <NotepadText className="h-3 w-3 text-muted-foreground" />
             {req.requestItems?.length ?? 0} produits
           </span>
-        </div>
-        <p className="text-sm text-foreground/90">
-          {req.observation || "Aucune observation"}
-        </p>
-      </div>
+        </td>
+        <td className="px-6 py-4 align-middle text-muted-foreground">
+          {req.observation || "—"}
+        </td>
+      </>
     ),
   },
   {
@@ -319,30 +275,24 @@ const ACTIVITY_TABS: {
     label: "Chantiers",
     icon: MapPin,
     title: "Chantiers",
-    headers: ["Date", "Chantier", "Adresse"],
+    headers: [
+      { label: "Date", icon: CalendarDays },
+      { label: "Chantier", icon: HardHat },
+      { label: "Adresse", icon: MapPin },
+    ],
     emptyMessage: "Aucun historique de chantier",
     renderRow: (site) => (
       <>
-        <td className="p-4 whitespace-nowrap">{site.createdAt}</td>
-        <td className="p-4 font-medium text-foreground">{site.name}</td>
-        <td className="p-4 text-muted-foreground">{site.address || "—"}</td>
+        <td className="whitespace-nowrap px-6 py-4 align-middle text-foreground/80">
+          {formatDateTime(site.createdAt)}
+        </td>
+        <td className="px-6 py-4 align-middle font-medium text-foreground">
+          {site.name}
+        </td>
+        <td className="px-6 py-4 align-middle text-muted-foreground">
+          {site.address || "—"}
+        </td>
       </>
-    ),
-    renderCard: (site) => (
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate font-semibold text-foreground">
-            {site.name}
-          </span>
-          <span className="shrink-0 text-xs text-muted-foreground">
-            {site.createdAt}
-          </span>
-        </div>
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <MapPin className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">{site.address || "—"}</span>
-        </p>
-      </div>
     ),
   },
   {
@@ -350,35 +300,27 @@ const ACTIVITY_TABS: {
     label: "Retours",
     icon: RotateCcw,
     title: "Retours",
-    headers: ["Date", "Produits", "Observation"],
+    headers: [
+      { label: "Date", icon: CalendarDays },
+      { label: "Produits", icon: RotateCcw },
+      { label: "Observation", icon: NotepadText },
+    ],
     emptyMessage: "Aucun historique de retour",
     renderRow: (ret) => (
       <>
-        <td className="p-4 whitespace-nowrap">{ret.createdAt}</td>
-        <td className="p-4 font-medium text-foreground">
-          {ret.returnItems?.length ?? 0}
+        <td className="whitespace-nowrap px-6 py-4 align-middle text-foreground/80">
+          {formatDateTime(ret.createdAt)}
         </td>
-        <td className="p-4">
-          <span className="px-2 py-1 rounded-md bg-red-500/10 text-red-600 text-xs font-medium">
-            {ret.observation || "—"}
-          </span>
-        </td>
-      </>
-    ),
-    renderCard: (ret) => (
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-muted-foreground">
-            {ret.createdAt}
-          </span>
-          <span className="rounded-md bg-red-500/10 px-2 py-0.5 text-xs font-medium text-red-600">
+        <td className="px-6 py-4 align-middle">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 text-xs font-medium text-foreground">
+            <RotateCcw className="h-3 w-3 text-muted-foreground" />
             {ret.returnItems?.length ?? 0} produits
           </span>
-        </div>
-        <p className="text-sm text-foreground/90">
-          {ret.observation || "Aucune observation"}
-        </p>
-      </div>
+        </td>
+        <td className="px-6 py-4 align-middle text-muted-foreground">
+          {ret.observation || "—"}
+        </td>
+      </>
     ),
   },
 ];
@@ -386,11 +328,7 @@ const ACTIVITY_TABS: {
 export const AccountDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const permissions = useAuthStore((state) => state.permissions);
-  const canUpdateAccount = permissions?.some(
-    (p) => p.name === PermissionName.UPDATE_CONFIRMED_ACCOUNT,
-  );
-  const [isEditMode, setIsEditMode] = useState(false);
+  const currentAccount = useAuthStore((state) => state.account);
   const [activePageTab, setActivePageTab] = useState("history");
 
   const {
@@ -400,10 +338,7 @@ export const AccountDetails = () => {
     counts: activityCounts,
     isLoading: activityLoading,
     error: activityError,
-  } = useAccountActivity(
-    id ? Number(id) : undefined,
-    activePageTab === "history",
-  );
+  } = useAccountActivity(id ? Number(id) : undefined, activePageTab === "history");
 
   const accounts = useVerifiedAccountStore((state) => state.accounts);
   const storedAccount = accounts.find((a) => a.id.toString() === id) || null;
@@ -439,51 +374,14 @@ export const AccountDetails = () => {
     fetchAccount();
   }, [id, storedAccount]);
 
-  const [availableRoles, setAvailableRoles] = useState<IconSelectOption[]>([]);
-
-  useEffect(() => {
-    const fetchRoles = async () => {
-      try {
-        const response = await getAllRoles();
-        const roles = (response.data || []).map((role: RoleResponse) => ({
-          label: role.name,
-          value: role.id,
-          icon: ShieldPlus,
-        }));
-        setAvailableRoles(roles);
-      } catch (err) {
-        console.error("Erreur lors du chargement des rôles", err);
-      }
-    };
-    fetchRoles();
-  }, []);
-
-  const {
-    form,
-    isLoading,
-    error,
-    onSubmit,
-    reset: resetForm,
-  } = useUpdateVerifiedAccount(account, () => {
-    resetForm();
-    setIsEditMode(false);
-  });
-
-  useEffect(() => {
-    if (account) {
-      form.reset({
-        firstname: account.firstname,
-        lastname: account.lastname,
-        username: account.username,
-        roleId: account.role?.id ?? null, // ✅ dynamic
-      });
-    }
-  }, [account, form]);
+  const isOwnAccount = Boolean(
+    account?.id && currentAccount?.id === account.id,
+  );
 
   if (accountLoading || (!account && !accountError)) {
     return (
       <DashboardLayout>
-        <div className="flex flex-col items-center justify-center h-[60vh] gap-4">
+        <div className="flex h-[60vh] flex-col items-center justify-center gap-4">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           <p className="text-muted-foreground">
             Chargement des détails du compte...
@@ -496,137 +394,176 @@ export const AccountDetails = () => {
   if (accountError && !account) {
     return (
       <DashboardLayout>
-        <div className="flex flex-col items-center justify-center h-[60vh] gap-4">
-          <p className="text-destructive font-medium">{accountError}</p>
-          <Button variant="outline" onClick={() => navigate(-1)}>
-            Retour
+        <div className="flex h-[60vh] flex-col items-center justify-center gap-4">
+          <p className="font-medium text-destructive">{accountError}</p>
+          <Button
+            variant="outline"
+            onClick={() => navigate("/account-management/confirmed")}
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Retour aux comptes
           </Button>
         </div>
       </DashboardLayout>
     );
   }
 
-  const formattedCreatedAt = account.createdAt
-    ? new Date(account.createdAt).toLocaleDateString("fr-FR", {
-        day: "2-digit",
-        month: "long",
-        year: "numeric",
-      })
-    : "—";
+  const formattedCreatedAt = formatDate(account.createdAt);
+
+  const tabTriggerClass =
+    "gap-2 rounded-lg py-2 text-xs font-medium data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm sm:text-sm";
+
+  const statTiles: {
+    title: string;
+    value: number;
+    icon: React.ElementType;
+    description: string;
+  }[] = [
+    {
+      title: "Entrées",
+      value: activityCounts?.imports ?? 0,
+      icon: Warehouse,
+      description: "Entrées enregistrées par ce compte",
+    },
+    {
+      title: "Sorties",
+      value: activityCounts?.exports ?? 0,
+      icon: Truck,
+      description: "Sorties enregistrées par ce compte",
+    },
+    {
+      title: "Demandes",
+      value: activityCounts?.requests ?? 0,
+      icon: NotepadText,
+      description: "Demandes créées par ce compte",
+    },
+    {
+      title: "Chantiers",
+      value: activityCounts?.constructionSites ?? 0,
+      icon: MapPin,
+      description: "Chantiers gérés par ce compte",
+    },
+    {
+      title: "Retours",
+      value: activityCounts?.returns ?? 0,
+      icon: RotateCcw,
+      description: "Retours enregistrés par ce compte",
+    },
+  ];
 
   return (
     <DashboardLayout>
-      {/* Header Section */}
-      <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:mb-8 sm:flex-row sm:items-center">
-        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => navigate(-1)}
-            className="shrink-0 rounded-full"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-            <div className="hidden shrink-0 rounded-full border border-primary/20 bg-primary/10 p-3 text-primary sm:flex">
-              <User className="h-6 w-6" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="truncate text-xl font-bold tracking-tight sm:text-2xl">
-                {account.firstname} {account.lastname}
-              </h1>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:text-sm">
-                <span className="flex items-center gap-1.5">
-                  <Mail className="h-3.5 w-3.5 shrink-0" /> @{account.username}
-                </span>
-                <span className="hidden h-1 w-1 rounded-full bg-muted-foreground/50 sm:block" />
-                <span className="flex items-center gap-1.5">
-                  <CalendarDays className="h-3.5 w-3.5 shrink-0" /> Créé le{" "}
-                  {formattedCreatedAt}
-                </span>
-              </div>
-            </div>
+      {/* ── Back button ─────────────────────────────────── */}
+      <div className="mb-6 flex items-center justify-between">
+        <Button
+          variant="ghost"
+          onClick={() => navigate("/account-management/confirmed")}
+          className="-ml-3 gap-2 text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Retour aux comptes
+        </Button>
+      </div>
+
+      {/* ── Header ──────────────────────────────────────── */}
+      <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex min-w-0 items-start gap-4">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/20">
+            <User className="h-7 w-7" />
+          </div>
+          <div className="min-w-0">
+            <p className="mb-0.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Comptes / Détails du compte
+            </p>
+            <h1 className="truncate text-3xl font-bold tracking-tight text-foreground">
+              {account.firstname} {account.lastname}
+            </h1>
+            <p className="mt-1 text-muted-foreground">
+              Compte{" "}
+              <span className="font-medium text-foreground">
+                @{account.username}
+              </span>{" "}
+              · Créé le {formattedCreatedAt}
+            </p>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2 self-start rounded-full border border-border bg-muted/50 px-3 py-1.5 sm:self-auto">
-          <ShieldPlus className="h-4 w-4 text-primary" />
-          <span className="text-sm font-medium">
-            {account.role?.name || "—"}
-          </span>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-end">
+          <div className="flex flex-wrap items-center gap-2">
+            {isOwnAccount && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary shadow-sm">
+                Votre compte
+              </span>
+            )}
+            <span className="inline-flex max-w-[260px] items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
+              <ShieldPlus className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span className="truncate">
+                {account.role?.name || "Aucun rôle"}
+              </span>
+            </span>
+          </div>
         </div>
       </div>
 
       {/* Error Banner */}
-      {(error || activityError || accountError) && (
+      {(activityError || accountError) && (
         <StatusBanner
           variant="danger"
           title="Erreur"
-          description={error || activityError || accountError}
+          description={activityError || accountError}
           className="mb-6"
         />
       )}
 
+      {/* Outer Tabs: history / informations */}
       <Tabs
         value={activePageTab}
         onValueChange={setActivePageTab}
         className="w-full"
       >
-        <TabsList className="mb-6 grid w-full grid-cols-2 rounded-lg bg-muted p-1 sm:mb-8 sm:max-w-md">
-          <TabsTrigger
-            value="history"
-            className="gap-2 rounded-md data-[state=active]:bg-background data-[state=active]:shadow-sm"
-          >
+        <TabsList className="grid h-auto w-full max-w-lg grid-cols-2 gap-1 rounded-xl bg-muted/70 p-1">
+          <TabsTrigger value="history" className={tabTriggerClass}>
             <List className="h-4 w-4" /> Historique
           </TabsTrigger>
-          <TabsTrigger
-            value="informations"
-            className="gap-2 rounded-md data-[state=active]:bg-background data-[state=active]:shadow-sm"
-          >
-            <IdCard className="h-4 w-4" /> Informations
+          <TabsTrigger value="informations" className={tabTriggerClass}>
+            <IdCard className="h-4 w-4" /> Informations du compte
           </TabsTrigger>
         </TabsList>
 
         {/* History Tab */}
-        <TabsContent value="history" className="space-y-8">
+        <TabsContent
+          value="history"
+          className="mt-6 space-y-6 focus-visible:outline-none"
+        >
           {activityLoading && !activityCounts ? (
-            <div className="flex justify-center py-24 rounded-xl border border-dashed border-border">
+            <div className="flex justify-center rounded-2xl border border-border bg-card py-24 shadow-sm">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
           ) : (
             <>
-              {/* Stats Grid */}
-              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
-                <StatCard
-                  title="Total Entrées"
-                  value={(activityCounts?.imports ?? 0).toString()}
-                  icon={Warehouse}
-                  delay={0}
-                />
-                <StatCard
-                  title="Total Sorties"
-                  value={(activityCounts?.exports ?? 0).toString()}
-                  icon={Truck}
-                  delay={100}
-                />
-                <StatCard
-                  title="Demandes"
-                  value={(activityCounts?.requests ?? 0).toString()}
-                  icon={NotepadText}
-                  delay={200}
-                />
-                <StatCard
-                  title="Chantiers"
-                  value={(activityCounts?.constructionSites ?? 0).toString()}
-                  icon={MapPin}
-                  delay={300}
-                />
-                <div className="col-span-2 md:col-span-1">
-                  <StatCard
-                    title="Retours"
-                    value={(activityCounts?.returns ?? 0).toString()}
-                    icon={RotateCcw}
-                    delay={400}
-                  />
+              {/* Stat Cards */}
+              <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                  {statTiles.map((tile) => {
+                    const TileIcon = tile.icon;
+                    return (
+                      <div
+                        key={tile.title}
+                        className="rounded-xl border border-border/70 bg-background p-4 shadow-sm"
+                      >
+                        <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                          <TileIcon className="h-3.5 w-3.5" />
+                          {tile.title}
+                        </div>
+                        <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
+                          {tile.value}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {tile.description}
+                        </p>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -646,7 +583,7 @@ export const AccountDetails = () => {
                       setActiveType(value as AccountActivityType)
                     }
                   >
-                    <SelectTrigger className="h-11 w-full bg-card">
+                    <SelectTrigger className="h-11 w-full rounded-xl bg-card">
                       <SelectValue placeholder="Sélectionner une activité" />
                     </SelectTrigger>
                     <SelectContent>
@@ -670,7 +607,7 @@ export const AccountDetails = () => {
                 </div>
 
                 {/* Tablet & Desktop Tabs */}
-                <TabsList className="hidden h-auto w-full flex-wrap justify-start gap-1 rounded-lg bg-muted p-1 sm:flex">
+                <TabsList className="hidden h-auto w-full grid-cols-5 gap-1 rounded-xl bg-muted/70 p-1 sm:grid">
                   {ACTIVITY_TABS.map((tab) => {
                     const TabIcon = tab.icon;
                     const count = activityCounts?.[tab.value] ?? 0;
@@ -678,11 +615,11 @@ export const AccountDetails = () => {
                       <TabsTrigger
                         key={tab.value}
                         value={tab.value}
-                        className="gap-2 rounded-md data-[state=active]:bg-background data-[state=active]:shadow-sm"
+                        className={tabTriggerClass}
                       >
                         <TabIcon className="h-4 w-4" />
                         <span>{tab.label}</span>
-                        <span className="text-xs text-muted-foreground bg-muted-foreground/10 px-1.5 py-0.5 rounded-full">
+                        <span className="rounded-full bg-muted-foreground/10 px-1.5 py-0.5 text-xs text-muted-foreground">
                           {count}
                         </span>
                       </TabsTrigger>
@@ -694,7 +631,7 @@ export const AccountDetails = () => {
                   <TabsContent
                     key={tab.value}
                     value={tab.value}
-                    className="mt-0"
+                    className="mt-4 focus-visible:outline-none"
                   >
                     <HistoryTable
                       icon={tab.icon}
@@ -702,7 +639,6 @@ export const AccountDetails = () => {
                       headers={tab.headers}
                       data={itemsByType[tab.value] ?? []}
                       renderRow={tab.renderRow}
-                      renderCard={tab.renderCard}
                       emptyMessage={tab.emptyMessage}
                       loading={activityLoading && activeType === tab.value}
                     />
@@ -714,168 +650,11 @@ export const AccountDetails = () => {
         </TabsContent>
 
         {/* Informations Tab */}
-        <TabsContent value="informations">
-          <div className="space-y-6 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-6">
-            {/* Edit Mode Toggle */}
-            <div className="flex flex-col items-start justify-between gap-4 border-b border-border pb-4 sm:flex-row sm:items-center">
-              <div>
-                <h2 className="text-lg font-semibold">
-                  Profil de l'utilisateur
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Gérez les informations personnelles et les permissions de ce
-                  compte.
-                </p>
-              </div>
-              {canUpdateAccount && (
-                <div className="flex w-full items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2 sm:w-auto sm:justify-start">
-                  <Switch
-                    id="edit-mode"
-                    checked={isEditMode}
-                    onCheckedChange={setIsEditMode}
-                  />
-                  <Label
-                    htmlFor="edit-mode"
-                    className="text-sm font-medium cursor-pointer"
-                  >
-                    {isEditMode ? "Désactiver l'édition" : "Activer l'édition"}
-                  </Label>
-                </div>
-              )}
-            </div>
-
-            {isEditMode ? (
-              <Form {...form}>
-                <form
-                  onSubmit={form.handleSubmit(onSubmit)}
-                  className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full pt-2"
-                >
-                  <FormField
-                    control={form.control}
-                    name="firstname"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="flex items-center gap-2">
-                          <User className="h-3.5 w-3.5 text-muted-foreground" />{" "}
-                          Prénom
-                        </FormLabel>
-                        <FormControl>
-                          <Input {...field} className="bg-background" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="lastname"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="flex items-center gap-2">
-                          <User className="h-3.5 w-3.5 text-muted-foreground" />{" "}
-                          Nom
-                        </FormLabel>
-                        <FormControl>
-                          <Input {...field} className="bg-background" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="username"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="flex items-center gap-2">
-                          <UserRoundPen className="h-3.5 w-3.5 text-muted-foreground" />{" "}
-                          Nom d'Utilisateur
-                        </FormLabel>
-                        <FormControl>
-                          <Input {...field} className="bg-background" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="roleId" // ✅
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="flex items-center gap-2">
-                          <ClipboardCheck className="h-3.5 w-3.5 text-muted-foreground" />{" "}
-                          Rôle
-                        </FormLabel>
-                        <FormControl>
-                          <CustomSelect
-                            options={availableRoles} // ✅ dynamic
-                            value={field.value ?? undefined}
-                            onValueChange={(val) => field.onChange(Number(val))}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <div className="mt-4 flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end sm:gap-3 md:col-span-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="w-full sm:w-auto"
-                      onClick={() => {
-                        resetForm();
-                        setIsEditMode(false);
-                      }}
-                    >
-                      Annuler
-                    </Button>
-                    <Button
-                      type="submit"
-                      disabled={isLoading}
-                      className="w-full gap-2 sm:w-auto sm:min-w-[180px]"
-                    >
-                      {isLoading ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <UserRoundPen className="h-4 w-4" />
-                      )}
-                      Enregistrer
-                    </Button>
-                  </div>
-                </form>
-              </Form>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 pt-2 sm:gap-6 md:grid-cols-2">
-                <InfoDisplayItem
-                  icon={User}
-                  label="Prénom"
-                  value={account.firstname}
-                />
-                <InfoDisplayItem
-                  icon={User}
-                  label="Nom"
-                  value={account.lastname}
-                />
-                <InfoDisplayItem
-                  icon={UserRoundPen}
-                  label="Nom d'Utilisateur"
-                  value={`@${account.username}`}
-                />
-                <InfoDisplayItem
-                  icon={ShieldPlus}
-                  label="Rôle"
-                  value={account.role?.name || "—"}
-                />
-                <InfoDisplayItem
-                  icon={CalendarDays}
-                  label="Date de création"
-                  value={formattedCreatedAt}
-                  className="md:col-span-2"
-                />
-              </div>
-            )}
-          </div>
+        <TabsContent
+          value="informations"
+          className="mt-6 focus-visible:outline-none"
+        >
+          <AccountInformationsTab account={account} />
         </TabsContent>
       </Tabs>
     </DashboardLayout>

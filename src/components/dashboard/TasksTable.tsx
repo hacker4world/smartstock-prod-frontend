@@ -517,14 +517,14 @@ function TaskRow({
 
       <TableCell className="py-3.5 px-4 whitespace-nowrap">
         <span className="text-sm text-muted-foreground">
-          {format(parseISO(task.createdAt), "dd MMM yyyy", { locale: fr })}
+          {format(parseISO(task.createdAt), "dd MMMM yyyy", { locale: fr })}
         </span>
       </TableCell>
 
       <TableCell className="py-3.5 px-4 whitespace-nowrap">
         <span className="text-sm text-muted-foreground">
           {task.startDate
-            ? format(parseISO(task.startDate), "dd MMM yyyy", { locale: fr })
+            ? format(parseISO(task.startDate), "dd MMMM yyyy", { locale: fr })
             : "—"}
         </span>
       </TableCell>
@@ -539,7 +539,7 @@ function TaskRow({
                 : "text-foreground/90",
             )}
           >
-            {format(deadline, "dd MMM yyyy", { locale: fr })}
+            {format(deadline, "dd MMMM yyyy", { locale: fr })}
           </span>
           {deadlineHint && (
             <span

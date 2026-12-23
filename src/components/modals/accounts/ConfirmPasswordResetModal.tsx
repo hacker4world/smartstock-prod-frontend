@@ -171,7 +171,7 @@ export function ConfirmPasswordResetModal({
             <span className="font-semibold">
               {format(
                 getPasswordResetRequestExpiry(request),
-                "dd MMM yyyy 'à' HH:mm",
+                "dd MMMM yyyy 'à' HH:mm",
                 { locale: fr },
               )}
             </span>

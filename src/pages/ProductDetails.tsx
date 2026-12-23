@@ -139,7 +139,7 @@ function formatDateTime(value: string | null): string {
   if (!value) return "—";
   const parsed = parseISO(value);
   if (Number.isNaN(parsed.getTime())) return "—";
-  return format(parsed, "dd MMM yyyy 'à' HH:mm", { locale: fr });
+  return format(parsed, "dd MMMM yyyy 'à' HH:mm", { locale: fr });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -944,7 +944,7 @@ function ProductRelationsTab({ productId }: { productId: number }) {
                       <TableRow key={imp.id}>
                         <TableCell className="font-medium">#{imp.id}</TableCell>
                         <TableCell className="whitespace-nowrap">
-                          {format(parseISO(imp.date), "dd MMM yyyy", {
+                          {format(parseISO(imp.date), "dd MMMM yyyy", {
                             locale: fr,
                           })}
                         </TableCell>
@@ -1056,7 +1056,7 @@ function ProductRelationsTab({ productId }: { productId: number }) {
                             #{exp.id}
                           </TableCell>
                           <TableCell className="whitespace-nowrap">
-                            {format(parseISO(exp.date), "dd MMM yyyy", {
+                            {format(parseISO(exp.date), "dd MMMM yyyy", {
                               locale: fr,
                             })}
                           </TableCell>
@@ -1165,7 +1165,7 @@ function ProductRelationsTab({ productId }: { productId: number }) {
                       <TableRow key={req.id}>
                         <TableCell className="font-medium">#{req.id}</TableCell>
                         <TableCell className="whitespace-nowrap">
-                          {format(parseISO(req.date), "dd MMM yyyy", {
+                          {format(parseISO(req.date), "dd MMMM yyyy", {
                             locale: fr,
                           })}
                         </TableCell>
@@ -1269,7 +1269,7 @@ function ProductRelationsTab({ productId }: { productId: number }) {
                       <TableRow key={ret.id}>
                         <TableCell className="font-medium">#{ret.id}</TableCell>
                         <TableCell className="whitespace-nowrap">
-                          {format(parseISO(ret.date), "dd MMM yyyy", {
+                          {format(parseISO(ret.date), "dd MMMM yyyy", {
                             locale: fr,
                           })}
                         </TableCell>

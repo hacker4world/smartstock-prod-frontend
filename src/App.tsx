@@ -34,6 +34,7 @@ import { ConfirmedReturns } from "./pages/returns/ConfirmedReturns";
 import { Calendar } from "./pages/Calendar";
 import { Permissions } from "./pages/Permissions";
 import { CreateRolePage } from "./pages/roles/CreateRolePage";
+import { RoleDetails } from "./pages/roles/RoleDetails";
 import { ProductDetails } from "./pages/ProductDetails";
 import { ConstructionSiteHistory } from "./pages/history/ConstructionSiteHistory";
 import { AccountDetails } from "./pages/accounts/AccountDetails";
@@ -220,7 +221,9 @@ const App = () => (
             <Route
               path="/article-requests/pending-requests"
               element={
-                <AuthGuard permission={PermissionName.ACCESS_REQUESTS_PAGE}>
+                <AuthGuard
+                  permission={PermissionName.ACCESS_PENDING_REQUESTS_PAGE}
+                >
                   <PendingRequests />
                 </AuthGuard>
               }
@@ -228,7 +231,9 @@ const App = () => (
             <Route
               path="/article-requests/confirmed-requests"
               element={
-                <AuthGuard permission={PermissionName.ACCESS_REQUESTS_PAGE}>
+                <AuthGuard
+                  permission={PermissionName.ACCESS_CONFIRMED_REQUESTS_PAGE}
+                >
                   <ConfirmedRequests />
                 </AuthGuard>
               }
@@ -236,7 +241,9 @@ const App = () => (
             <Route
               path="/article-requests/pending-requests/create"
               element={
-                <AuthGuard permission={PermissionName.ACCESS_REQUESTS_PAGE}>
+                <AuthGuard
+                  permission={PermissionName.ACCESS_PENDING_REQUESTS_PAGE}
+                >
                   <CreateRequestPage />
                 </AuthGuard>
               }
@@ -244,7 +251,7 @@ const App = () => (
             <Route
               path="/article-requests/pending-requests/:id"
               element={
-                <AuthGuard permission={PermissionName.VIEW_REQUEST}>
+                <AuthGuard permission={PermissionName.VIEW_PENDING_REQUEST}>
                   <PendingRequestDetails />
                 </AuthGuard>
               }
@@ -252,7 +259,7 @@ const App = () => (
             <Route
               path="/article-requests/confirmed-requests/details/:id"
               element={
-                <AuthGuard permission={PermissionName.VIEW_REQUEST}>
+                <AuthGuard permission={PermissionName.VIEW_CONFIRMED_REQUEST}>
                   <ConfirmedRequestDetails />
                 </AuthGuard>
               }
@@ -305,7 +312,7 @@ const App = () => (
               path="/purchase-requests/pending"
               element={
                 <AuthGuard
-                  permission={PermissionName.ACCESS_PURCHASE_REQUESTS_PAGE}
+                  permission={PermissionName.ACCESS_PENDING_PURCHASE_REQUESTS_PAGE}
                 >
                   <PendingPurchaseRequests />
                 </AuthGuard>
@@ -315,7 +322,7 @@ const App = () => (
               path="/purchase-requests/confirmed"
               element={
                 <AuthGuard
-                  permission={PermissionName.ACCESS_PURCHASE_REQUESTS_PAGE}
+                  permission={PermissionName.ACCESS_CONFIRMED_PURCHASE_REQUESTS_PAGE}
                 >
                   <ConfirmedPurchaseRequests />
                 </AuthGuard>
@@ -324,7 +331,9 @@ const App = () => (
             <Route
               path="/purchase-requests/pending/create"
               element={
-                <AuthGuard permission={PermissionName.CREATE_PURCHASE_REQUEST}>
+                <AuthGuard
+                  permission={PermissionName.CREATE_PENDING_PURCHASE_REQUEST}
+                >
                   <CreatePurchaseRequestPage />
                 </AuthGuard>
               }
@@ -332,7 +341,9 @@ const App = () => (
             <Route
               path="/purchase-requests/pending/:id"
               element={
-                <AuthGuard permission={PermissionName.VIEW_PURCHASE_REQUEST}>
+                <AuthGuard
+                  permission={PermissionName.VIEW_PENDING_PURCHASE_REQUEST}
+                >
                   <PendingPurchaseRequestDetails />
                 </AuthGuard>
               }
@@ -340,7 +351,9 @@ const App = () => (
             <Route
               path="/purchase-requests/confirmed/:id"
               element={
-                <AuthGuard permission={PermissionName.VIEW_PURCHASE_REQUEST}>
+                <AuthGuard
+                  permission={PermissionName.VIEW_CONFIRMED_PURCHASE_REQUEST}
+                >
                   <ConfirmedPurchaseRequestDetails />
                 </AuthGuard>
               }
@@ -578,6 +591,14 @@ const App = () => (
               element={
                 <AuthGuard permission={PermissionName.CREATE_ROLE}>
                   <CreateRolePage />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/permissions/:id"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_ROLE}>
+                  <RoleDetails />
                 </AuthGuard>
               }
             />

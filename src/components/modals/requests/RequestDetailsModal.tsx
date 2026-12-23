@@ -34,6 +34,8 @@ import {
 import { ConfirmActionModal } from "@/components/reusables/ConfirmActionModal";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { base_url } from "@/services/axios.client";
+import { PermissionName } from "@/models/permissions.enum";
+import { useAuthStore } from "@/store/authStore";
 
 interface RequestDetailsModalProps {
   open: boolean;
@@ -70,6 +72,14 @@ export function RequestDetailsModal({
   };
 
   const isOperating = isConfirming || isDeleting;
+
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canDelete = permissionSet.has(PermissionName.DELETE_PENDING_REQUEST);
+  const canConfirm = permissionSet.has(PermissionName.CONFIRM_PENDING_REQUEST);
+  const canConvert = permissionSet.has(
+    PermissionName.CONVERT_CONFIRMED_REQUEST,
+  );
 
   // Build document URL for confirmed requests
   const ficheExpedition = requestData.ficheExpedition;
@@ -298,49 +308,58 @@ export function RequestDetailsModal({
             </Button>
 
             {!requestData.confirmed ? (
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="destructive"
-                  onClick={handleOpenDeleteModal}
-                  disabled={isOperating}
-                  className="gap-2"
-                >
-                  {isDeleting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Trash2 className="h-4 w-4" />
+              (canDelete || canConfirm) && (
+                <div className="flex gap-2">
+                  {canDelete && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      onClick={handleOpenDeleteModal}
+                      disabled={isOperating}
+                      className="gap-2"
+                    >
+                      {isDeleting ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" />
+                      )}
+                      Supprimer la demande
+                    </Button>
                   )}
-                  Supprimer la demande
-                </Button>
 
+                  {canConfirm && (
+                    <Button
+                      type="button"
+                      onClick={handleOpenConfirmModal}
+                      disabled={isOperating}
+                      className="gap-2"
+                    >
+                      {isConfirming ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <CheckCircle className="h-4 w-4" />
+                      )}
+                      Confirmer la demande
+                    </Button>
+                  )}
+                </div>
+              )
+            ) : (
+              canConvert &&
+              onConvert && (
                 <Button
                   type="button"
-                  onClick={handleOpenConfirmModal}
-                  disabled={isOperating}
+                  onClick={() => {
+                    reset();
+                    onOpenChange(false);
+                    onConvert(requestData);
+                  }}
                   className="gap-2"
                 >
-                  {isConfirming ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <CheckCircle className="h-4 w-4" />
-                  )}
-                  Confirmer la demande
+                  <Truck className="h-4 w-4" />
+                  Convertir en exportation
                 </Button>
-              </div>
-            ) : (
-              <Button
-                type="button"
-                onClick={() => {
-                  reset();
-                  onOpenChange(false);
-                  onConvert?.(requestData);
-                }}
-                className="gap-2"
-              >
-                <Truck className="h-4 w-4" />
-                Convertir en exportation
-              </Button>
+              )
             )}
           </DialogFooter>
         </div>

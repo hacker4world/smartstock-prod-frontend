@@ -30,6 +30,16 @@ export interface AccountFilters {
   confirmed?: boolean;
 }
 
+export type AccountAdvancedFilterKey =
+  | "firstname"
+  | "lastname"
+  | "username"
+  | "roleId";
+
+export type AccountFilterLabels = Partial<
+  Record<AccountAdvancedFilterKey, string>
+>;
+
 export interface CreateAccountDto {
   firstname: string;
   lastname: string;

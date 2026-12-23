@@ -50,13 +50,13 @@ function formatDate(value: string | null | undefined): string {
   if (!value) return "—";
   const parsed = parseISO(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return format(parsed, "dd MMM yyyy", { locale: fr });
+  return format(parsed, "dd MMMM yyyy", { locale: fr });
 }
 
 function formatFilterDate(value: string): string {
   const parsed = parseISO(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return format(parsed, "dd MMM yyyy", { locale: fr });
+  return format(parsed, "dd MMMM yyyy", { locale: fr });
 }
 
 function getRequestTotalQuantity(req: ProductRequestEntity): number {
@@ -113,6 +113,7 @@ export interface RequestListingViewProps {
     canView: boolean;
     canDelete?: boolean;
     canCreate?: boolean;
+    canConvert?: boolean;
   };
 
   /** Modals rendered by the page (filter modal, delete confirmation, ...) */
@@ -689,7 +690,9 @@ export function RequestListingView({
                               )}
                             </Button>
                           )}
-                          {!isPending && onConvert && (
+                          {!isPending &&
+                            permissions.canConvert &&
+                            onConvert && (
                             <Button
                               onClick={() => onConvert(req)}
                               variant="ghost"

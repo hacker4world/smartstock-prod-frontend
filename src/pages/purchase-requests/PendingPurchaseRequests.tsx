@@ -9,9 +9,15 @@ import { useAuthStore } from "@/store/authStore";
 export function PendingPurchaseRequests() {
   const permissions = useAuthStore((state) => state.permissions);
   const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
-  const canCreate = permissionSet.has(PermissionName.CREATE_PURCHASE_REQUEST);
-  const canView = permissionSet.has(PermissionName.VIEW_PURCHASE_REQUEST);
-  const canDelete = permissionSet.has(PermissionName.DENY_PURCHASE_REQUEST);
+  const canCreate = permissionSet.has(
+    PermissionName.CREATE_PENDING_PURCHASE_REQUEST,
+  );
+  const canView = permissionSet.has(
+    PermissionName.VIEW_PENDING_PURCHASE_REQUEST,
+  );
+  const canDelete = permissionSet.has(
+    PermissionName.DELETE_PENDING_PURCHASE_REQUEST,
+  );
 
   const {
     requests,

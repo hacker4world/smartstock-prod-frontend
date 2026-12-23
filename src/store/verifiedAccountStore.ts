@@ -1,5 +1,7 @@
 import {
   Account,
+  AccountAdvancedFilterKey,
+  AccountFilterLabels,
   AccountFilters,
   ListAccountDto,
 } from "@/models/Account.model";
@@ -22,6 +24,7 @@ interface VerifiedAccountState {
   lastnameFilter: string;
   usernameFilter: string;
   roleFilter: number | null;
+  filterLabels: AccountFilterLabels;
   isFiltered: boolean;
 
   // UI state
@@ -45,7 +48,8 @@ interface VerifiedAccountState {
   setLastnameFilter: (value: string) => void;
   setUsernameFilter: (value: string) => void;
   setRoleFilter: (value: number | null) => void;
-  applyFilters: () => Promise<void>;
+  applyFilters: (labels?: AccountFilterLabels) => Promise<void>;
+  removeFilter: (key: AccountAdvancedFilterKey) => Promise<void>;
   clearFilters: () => Promise<void>;
   removeAccount: (id: number) => void;
   updateAccount: (id: number, updatedAccount: Account) => void;
@@ -64,6 +68,7 @@ const initialState = {
   lastnameFilter: "",
   usernameFilter: "",
   roleFilter: null,
+  filterLabels: {} as AccountFilterLabels,
   isFiltered: false,
   isLoading: false,
   error: null,
@@ -274,10 +279,44 @@ export const useVerifiedAccountStore = create<VerifiedAccountState>()((set, get)
     set({ roleFilter: value });
   },
 
-  applyFilters: async () => {
+  applyFilters: async (labels = {}) => {
     set({
+      filterLabels: labels,
       page: 1,
       isFiltered: true,
+      error: null,
+    });
+
+    await get().goToPage(1, true, true);
+  },
+
+  removeFilter: async (key: AccountAdvancedFilterKey) => {
+    const state = get();
+
+    const nextLabels: AccountFilterLabels = { ...state.filterLabels };
+    delete nextLabels[key];
+
+    const nextFirstname =
+      key === "firstname" ? "" : state.firstnameFilter;
+    const nextLastname = key === "lastname" ? "" : state.lastnameFilter;
+    const nextUsername = key === "username" ? "" : state.usernameFilter;
+    const nextRoleId = key === "roleId" ? null : state.roleFilter;
+
+    const hasAdvancedFilters = Boolean(
+      nextFirstname.trim() ||
+        nextLastname.trim() ||
+        nextUsername.trim() ||
+        nextRoleId !== null,
+    );
+
+    set({
+      firstnameFilter: nextFirstname,
+      lastnameFilter: nextLastname,
+      usernameFilter: nextUsername,
+      roleFilter: nextRoleId,
+      filterLabels: nextLabels,
+      page: 1,
+      isFiltered: Boolean(state.searchQuery.trim()) || hasAdvancedFilters,
       error: null,
     });
 
@@ -292,6 +331,7 @@ export const useVerifiedAccountStore = create<VerifiedAccountState>()((set, get)
       lastnameFilter: "",
       usernameFilter: "",
       roleFilter: null,
+      filterLabels: {},
       isFiltered: false,
       page: 1,
       error: null,

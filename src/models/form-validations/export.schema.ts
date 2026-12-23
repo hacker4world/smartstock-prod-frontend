@@ -144,7 +144,7 @@ export const createExportSchema = z
       if (!data.matriculeFiscale || data.matriculeFiscale.trim() === "") {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "La matricule fiscale est requise pour une sortie externe",
+          message: "Le matricule voiture est requis pour une sortie externe",
           path: ["matriculeFiscale"],
         });
       }
@@ -162,7 +162,7 @@ export const createExportSchema = z
         ) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: "La matricule fiscale du chauffeur est requise",
+            message: "Le matricule voiture du chauffeur est requis",
             path: ["transporterMatricule"],
           });
         }

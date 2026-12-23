@@ -4,8 +4,18 @@ import { RequestDetailsModal } from "@/components/modals/requests/RequestDetails
 import { FilterConfirmedRequestsModal } from "@/components/modals/requests/FilterConfirmedRequestsModal";
 import { TurnIntoExportModal } from "@/components/modals/requests/TurnIntoExport";
 import { useConfirmedRequests } from "@/hooks/confirmed-requests/useConfirmedRequests";
+import { PermissionName } from "@/models/permissions.enum";
+import { useAuthStore } from "@/store/authStore";
 
 export function ConfirmedRequests() {
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canView = permissionSet.has(PermissionName.VIEW_CONFIRMED_REQUEST);
+  const canConvert = permissionSet.has(
+    PermissionName.CONVERT_CONFIRMED_REQUEST,
+  );
+  const canExport = permissionSet.has(PermissionName.EXPORT_CONFIRMED_REQUEST);
+
   const {
     requests,
     total,
@@ -70,10 +80,10 @@ export function ConfirmedRequests() {
       onRefresh={handleRefreshRequests}
       onLoadNextPage={handleLoadNextPage}
       onLoadPreviousPage={handleLoadPreviousPage}
-      onConvert={openConvertModal}
-      onExport={handleExportExcel}
+      onConvert={canConvert ? openConvertModal : undefined}
+      onExport={canExport ? handleExportExcel : undefined}
       isExporting={isExporting}
-      permissions={{ canView: true }}
+      permissions={{ canView, canConvert }}
     >
       {/* Details Modal */}
       {selectedRequestForDetails && (
@@ -81,10 +91,14 @@ export function ConfirmedRequests() {
           open={showDetailsModal}
           onOpenChange={setShowDetailsModal}
           requestData={selectedRequestForDetails}
-          onConvert={(req) => {
-            setShowDetailsModal(false);
-            openConvertModal(req);
-          }}
+          onConvert={
+            canConvert
+              ? (req) => {
+                  setShowDetailsModal(false);
+                  openConvertModal(req);
+                }
+              : undefined
+          }
         />
       )}
 

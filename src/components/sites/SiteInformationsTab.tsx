@@ -45,7 +45,7 @@ function formatDate(value: string | null | undefined): string {
   if (!value) return "—";
   const parsed = parseISO(value);
   if (Number.isNaN(parsed.getTime())) return "—";
-  return format(parsed, "dd MMM yyyy 'à' HH:mm", { locale: fr });
+  return format(parsed, "dd MMMM yyyy 'à' HH:mm", { locale: fr });
 }
 
 function DetailRow({

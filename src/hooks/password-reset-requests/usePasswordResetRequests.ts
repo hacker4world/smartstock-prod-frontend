@@ -177,6 +177,8 @@ export function usePasswordResetRequests() {
     setSearchInput,
     handleSearchSubmit,
     clearSearch,
+    handleClearSearch: clearSearch,
+    appliedUsername,
     handleRefresh: refresh,
     handleLoadNextPage,
     handleLoadPreviousPage,

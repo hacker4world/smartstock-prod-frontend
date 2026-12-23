@@ -10,6 +10,7 @@ import {
   ChevronRight,
   CircleUser,
   ClipboardCheck,
+  Code2,
   Factory,
   FileSpreadsheet,
   HardHat,
@@ -143,14 +144,14 @@ const navigationItems: NavItem[] = [
         title: "Demandes en attentes",
         url: "/article-requests/pending-requests",
         icon: ListRestart,
-        permission: PermissionName.ACCESS_REQUESTS_PAGE,
+        permission: PermissionName.ACCESS_PENDING_REQUESTS_PAGE,
         section: "operations",
       },
       {
         title: "Demandes confirmés",
         url: "/article-requests/confirmed-requests",
         icon: ListChecks,
-        permission: PermissionName.ACCESS_REQUESTS_PAGE,
+        permission: PermissionName.ACCESS_CONFIRMED_REQUESTS_PAGE,
         section: "operations",
       },
     ],
@@ -187,14 +188,14 @@ const navigationItems: NavItem[] = [
         title: "Demandes d’achat en attente",
         url: "/purchase-requests/pending",
         icon: ListRestart,
-        permission: PermissionName.ACCESS_PURCHASE_REQUESTS_PAGE,
+        permission: PermissionName.ACCESS_PENDING_PURCHASE_REQUESTS_PAGE,
         section: "operations",
       },
       {
         title: "Demandes d’achat confirmées",
         url: "/purchase-requests/confirmed",
         icon: ListChecks,
-        permission: PermissionName.ACCESS_PURCHASE_REQUESTS_PAGE,
+        permission: PermissionName.ACCESS_CONFIRMED_PURCHASE_REQUESTS_PAGE,
         section: "operations",
       },
     ],
@@ -716,6 +717,23 @@ function SidebarLeafItem({
   );
 }
 
+// Placeholder mark for the developer credit. Swap the inner icon for the
+// official BeliveCode logo image when it is available, e.g.
+// <img src="/belivecode-logo.svg" alt="" className="h-full w-full object-contain" />.
+function BeliveCodeLogo({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "flex items-center justify-center rounded-md bg-gradient-to-br from-sky-500 via-indigo-500 to-fuchsia-500 text-white shadow-sm shadow-indigo-500/30 ring-1 ring-inset ring-white/20",
+        className,
+      )}
+    >
+      <Code2 className="h-[65%] w-[65%]" strokeWidth={2.4} />
+    </span>
+  );
+}
+
 function SidebarUserFooter({
   account,
   collapsed,
@@ -770,6 +788,28 @@ function SidebarUserFooter({
             Se déconnecter
           </TooltipContent>
         </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div
+              aria-label="Développé par BeliveCode"
+              className="flex h-11 w-11 cursor-default items-center justify-center rounded-xl border border-sidebar-border/70 bg-secondary/40 transition-colors hover:border-primary/25 hover:bg-secondary/60"
+            >
+              <BeliveCodeLogo className="h-7 w-7" />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent
+            side="right"
+            sideOffset={12}
+            className="rounded-lg border-sidebar-border bg-popover px-2.5 py-1.5 text-xs shadow-xl"
+          >
+            <span className="font-medium text-muted-foreground">
+              Développé par{" "}
+            </span>
+            <span className="font-semibold text-popover-foreground">
+              BeliveCode
+            </span>
+          </TooltipContent>
+        </Tooltip>
       </div>
     );
   }
@@ -807,6 +847,15 @@ function SidebarUserFooter({
             Se déconnecter
           </TooltipContent>
         </Tooltip>
+      </div>
+      <div className="mt-2.5 flex items-center justify-center gap-2 rounded-xl border border-sidebar-border/60 bg-secondary/25 px-3 py-2.5 transition-colors duration-200 hover:border-indigo-400/30 hover:bg-secondary/45">
+        <BeliveCodeLogo className="h-6 w-6 shrink-0" />
+        <span className="truncate text-[12px] font-medium text-muted-foreground">
+          Développé par
+        </span>
+        <span className="bg-gradient-to-r from-sky-600 via-indigo-600 to-fuchsia-600 bg-clip-text text-[13px] font-bold tracking-tight text-transparent dark:from-sky-300 dark:via-indigo-300 dark:to-fuchsia-300">
+          BeliveCode
+        </span>
       </div>
     </div>
   );

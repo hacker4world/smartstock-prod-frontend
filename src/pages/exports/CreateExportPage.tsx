@@ -505,11 +505,11 @@ export function CreateExportPage() {
                               <FormItem>
                                 <FormLabel className="flex items-center gap-2">
                                   <FileText className="h-3.5 w-3.5 text-muted-foreground" />
-                                  Matricule fiscale du chauffeur
+                                  Matricule voiture du chauffeur
                                 </FormLabel>
                                 <FormControl>
                                   <Input
-                                    placeholder="Entrez la matricule fiscale"
+                                    placeholder="Entrez le matricule voiture"
                                     disabled={isLoading}
                                     className="h-11"
                                     {...field}
@@ -601,12 +601,12 @@ export function CreateExportPage() {
                               <FormItem>
                                 <FormLabel className="flex items-center gap-2">
                                   <FileText className="h-3.5 w-3.5 text-muted-foreground" />
-                                  Matricule fiscale
+                                  Matricule voiture
                                   <span className="text-destructive">*</span>
                                 </FormLabel>
                                 <FormControl>
                                   <Input
-                                    placeholder="Entrez la matricule fiscale"
+                                    placeholder="Entrez le matricule voiture"
                                     disabled={isLoading}
                                     className="h-11"
                                     {...field}
@@ -677,12 +677,12 @@ export function CreateExportPage() {
                                   <FormItem>
                                     <FormLabel className="flex items-center gap-2">
                                       <FileText className="h-3.5 w-3.5 text-muted-foreground" />
-                                      Matricule fiscale du chauffeur
+                                      Matricule voiture du chauffeur
                                       <span className="text-destructive">*</span>
                                     </FormLabel>
                                     <FormControl>
                                       <Input
-                                        placeholder="Entrez la matricule fiscale"
+                                        placeholder="Entrez le matricule voiture"
                                         disabled={isLoading}
                                         className="h-11"
                                         {...field}

@@ -8,7 +8,12 @@ import { useAuthStore } from "@/store/authStore";
 export function ConfirmedPurchaseRequests() {
   const permissions = useAuthStore((state) => state.permissions);
   const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
-  const canView = permissionSet.has(PermissionName.VIEW_PURCHASE_REQUEST);
+  const canView = permissionSet.has(
+    PermissionName.VIEW_CONFIRMED_PURCHASE_REQUEST,
+  );
+  const canExport = permissionSet.has(
+    PermissionName.EXPORT_CONFIRMED_PURCHASE_REQUEST,
+  );
 
   const {
     requests,
@@ -63,7 +68,7 @@ export function ConfirmedPurchaseRequests() {
       onRefresh={handleRefreshRequests}
       onLoadNextPage={handleLoadNextPage}
       onLoadPreviousPage={handleLoadPreviousPage}
-      onExport={handleExportExcel}
+      onExport={canExport ? handleExportExcel : undefined}
       isExporting={isExporting}
       permissions={{ canView }}
     >

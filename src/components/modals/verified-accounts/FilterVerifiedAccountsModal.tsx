@@ -51,7 +51,7 @@ export function FilterVerifiedAccountsModal({
     handleApply,
     handleReset,
     clearError,
-  } = useFilterVerifiedAccountsModal(() => onOpenChange(false));
+  } = useFilterVerifiedAccountsModal(() => onOpenChange(false), open);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

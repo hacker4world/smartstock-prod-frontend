@@ -21,6 +21,7 @@ import {
   Shield,
   Trash2,
   X,
+  Eye,
 } from "lucide-react";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -31,7 +32,7 @@ function formatDate(value: string | null | undefined): string {
   if (!value) return "—";
   const parsed = parseISO(value);
   if (Number.isNaN(parsed.getTime())) return "—";
-  return format(parsed, "dd MMM yyyy", { locale: fr });
+  return format(parsed, "dd MMMM yyyy", { locale: fr });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -54,12 +55,16 @@ export interface RoleListingViewProps {
   // Actions
   onRefresh: () => void;
   onOpenCreate: () => void;
+  onViewRole?: (role: RoleResponse) => void;
   onEditRole: (role: RoleResponse) => void;
   onDeleteRole: (role: RoleResponse) => void;
   currentRoleId: number | undefined;
   canCreate?: boolean;
+  canView?: boolean;
+  canUpdate?: boolean;
+  canDelete?: boolean;
 
-  /** Modals rendered by the page (update modal, delete confirmation, ...) */
+  /** Additional content rendered by the page (delete confirmation, ...) */
   children?: ReactNode;
 }
 
@@ -79,10 +84,14 @@ export function RoleListingView({
   onResetFilters,
   onRefresh,
   onOpenCreate,
+  onViewRole,
   onEditRole,
   onDeleteRole,
   currentRoleId,
   canCreate = true,
+  canView = true,
+  canUpdate = true,
+  canDelete = true,
   children,
 }: RoleListingViewProps) {
   const hasRoles = roles.length > 0;
@@ -346,9 +355,20 @@ export function RoleListingView({
                     </td>
 
                     <td className="px-6 py-4 text-right align-middle">
-                      {/* No actions on your own role row. */}
-                      {currentRoleId !== role.id && (
-                        <div className="flex items-center justify-end gap-1">
+                      <div className="flex items-center justify-end gap-1">
+                        {canView && onViewRole && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => onViewRole(role)}
+                            title="Voir les détails du rôle"
+                            className="h-8 w-8 p-0 text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                          >
+                            <Eye className="h-4 w-4" />
+                            <span className="sr-only">Voir détails</span>
+                          </Button>
+                        )}
+                        {currentRoleId !== role.id && canUpdate && (
                           <Button
                             variant="ghost"
                             size="sm"
@@ -359,6 +379,8 @@ export function RoleListingView({
                             <Pencil className="h-4 w-4" />
                             <span className="sr-only">Modifier</span>
                           </Button>
+                        )}
+                        {currentRoleId !== role.id && canDelete && (
                           <Button
                             variant="ghost"
                             size="sm"
@@ -369,8 +391,8 @@ export function RoleListingView({
                             <Trash2 className="h-4 w-4" />
                             <span className="sr-only">Supprimer</span>
                           </Button>
-                        </div>
-                      )}
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))

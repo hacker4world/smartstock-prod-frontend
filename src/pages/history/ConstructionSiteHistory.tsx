@@ -739,7 +739,7 @@ export function ConstructionSiteHistory() {
                               #{exp.id}
                             </td>
                             <td className="whitespace-nowrap px-6 py-4 align-middle text-foreground/80">
-                              {format(parseISO(exp.date), "dd MMM yyyy", {
+                              {format(parseISO(exp.date), "dd MMMM yyyy", {
                                 locale: fr,
                               })}
                             </td>
@@ -879,7 +879,7 @@ export function ConstructionSiteHistory() {
                             #{req.id}
                           </td>
                           <td className="whitespace-nowrap px-6 py-4 align-middle text-foreground/80">
-                            {format(parseISO(req.date), "dd MMM yyyy", {
+                            {format(parseISO(req.date), "dd MMMM yyyy", {
                               locale: fr,
                             })}
                           </td>
@@ -1023,7 +1023,7 @@ export function ConstructionSiteHistory() {
                             #{ret.id}
                           </td>
                           <td className="whitespace-nowrap px-6 py-4 align-middle text-foreground/80">
-                            {format(parseISO(ret.date), "dd MMM yyyy", {
+                            {format(parseISO(ret.date), "dd MMMM yyyy", {
                               locale: fr,
                             })}
                           </td>

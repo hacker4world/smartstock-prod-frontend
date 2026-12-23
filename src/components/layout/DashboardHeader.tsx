@@ -54,6 +54,7 @@ export function DashboardHeader({ onOpenMobileMenu }: DashboardHeaderProps) {
       weekday: "long",
       day: "numeric",
       month: "long",
+      year: "numeric",
     };
     // Get date in French (e.g., "dimanche 26 janvier")
     const dateStr = now.toLocaleDateString("fr-FR", options);

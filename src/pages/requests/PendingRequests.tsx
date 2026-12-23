@@ -13,8 +13,10 @@ export function PendingRequests() {
   const permissions = useAuthStore((state) => state.permissions);
   const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
   const canCreateRequest = permissionSet.has(
-    PermissionName.ACCESS_REQUESTS_PAGE,
+    PermissionName.ACCESS_PENDING_REQUESTS_PAGE,
   );
+  const canView = permissionSet.has(PermissionName.VIEW_PENDING_REQUEST);
+  const canDelete = permissionSet.has(PermissionName.DELETE_PENDING_REQUEST);
 
   const {
     requests,
@@ -83,8 +85,8 @@ export function PendingRequests() {
       onOpenDeleteModal={handleOpenDeleteModal}
       deletingId={deletingId}
       permissions={{
-        canView: true,
-        canDelete: true,
+        canView,
+        canDelete,
         canCreate: canCreateRequest,
       }}
     >

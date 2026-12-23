@@ -10,10 +10,20 @@ import { Loader2, CheckCircle, Trash2 } from "lucide-react";
 import { findPurchaseRequestById } from "@/services/purchaseRequest.service";
 import { PurchaseRequestEntity } from "@/models/purchaseRequest.model";
 import { usePurchaseRequestDetails } from "@/hooks/purchase-requests/usePurchaseRequestDetails";
+import { PermissionName } from "@/models/permissions.enum";
+import { useAuthStore } from "@/store/authStore";
 
 export function PendingPurchaseRequestDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canDelete = permissionSet.has(
+    PermissionName.DELETE_PENDING_PURCHASE_REQUEST,
+  );
+  const canConfirm = permissionSet.has(
+    PermissionName.CONFIRM_PENDING_PURCHASE_REQUEST,
+  );
 
   const [requestData, setRequestData] = useState<PurchaseRequestEntity | null>(
     null,
@@ -95,33 +105,39 @@ export function PendingPurchaseRequestDetails() {
         onBack={() => navigate("/purchase-requests/pending")}
         error={error}
         actions={
-          <>
-            <Button
-              variant="destructive"
-              onClick={handleOpenDenyModal}
-              disabled={isDenying || isConfirming}
-              className="h-10 gap-2 shadow-sm"
-            >
-              {isDenying ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Trash2 className="h-4 w-4" />
+          canDelete || canConfirm ? (
+            <>
+              {canDelete && (
+                <Button
+                  variant="destructive"
+                  onClick={handleOpenDenyModal}
+                  disabled={isDenying || isConfirming}
+                  className="h-10 gap-2 shadow-sm"
+                >
+                  {isDenying ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-4 w-4" />
+                  )}
+                  Supprimer
+                </Button>
               )}
-              Supprimer
-            </Button>
-            <Button
-              onClick={handleOpenConfirmModal}
-              disabled={isConfirming || isDenying}
-              className="h-10 gap-2 shadow-sm"
-            >
-              {isConfirming ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <CheckCircle className="h-4 w-4" />
+              {canConfirm && (
+                <Button
+                  onClick={handleOpenConfirmModal}
+                  disabled={isConfirming || isDenying}
+                  className="h-10 gap-2 shadow-sm"
+                >
+                  {isConfirming ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <CheckCircle className="h-4 w-4" />
+                  )}
+                  Confirmer la demande
+                </Button>
               )}
-              Confirmer la demande
-            </Button>
-          </>
+            </>
+          ) : undefined
         }
       />
 

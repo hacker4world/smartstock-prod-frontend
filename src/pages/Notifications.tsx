@@ -24,6 +24,8 @@ import {
   CalendarClock,
 } from "lucide-react";
 import { useState } from "react";
+import { format, parseISO } from "date-fns";
+import { fr } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import {
   Notification,
@@ -31,6 +33,17 @@ import {
   notificationTypes,
   useNotifications,
 } from "@/hooks/useNotifications";
+
+function formatNotificationDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  try {
+    const parsed = parseISO(value);
+    if (Number.isNaN(parsed.getTime())) return value;
+    return format(parsed, "dd MMMM yyyy 'à' HH:mm", { locale: fr });
+  } catch {
+    return value;
+  }
+}
 
 const typeConfig: Record<
   NotificationType,
@@ -239,7 +252,7 @@ function NotificationCard({ notification }: { notification: Notification }) {
         <div className="mt-3 flex items-center gap-3">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground/60">
             <Clock className="h-3.5 w-3.5" />
-            <span>{`${notification.date}`}</span>
+            <span>{formatNotificationDate(notification.date)}</span>
           </div>
           <Badge
             variant="outline"

@@ -9,10 +9,17 @@ import { Loader2, Truck } from "lucide-react";
 import { findRequestById } from "@/services/request.service";
 import { ProductRequestEntity } from "@/models/request.model";
 import { useConfirmedRequestDetails } from "@/hooks/confirmed-requests/useConfirmedRequestDetails";
+import { PermissionName } from "@/models/permissions.enum";
+import { useAuthStore } from "@/store/authStore";
 
 export function ConfirmedRequestDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const permissions = useAuthStore((state) => state.permissions);
+  const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
+  const canConvert = permissionSet.has(
+    PermissionName.CONVERT_CONFIRMED_REQUEST,
+  );
 
   // 1. State for data fetching
   const [requestData, setRequestData] = useState<ProductRequestEntity | null>(
@@ -93,18 +100,20 @@ export function ConfirmedRequestDetails() {
         onBack={() => navigate("/article-requests/confirmed-requests")}
         error={convertError}
         actions={
-          <Button
-            onClick={openConvertModal}
-            disabled={isConverting}
-            className="h-10 gap-2 shadow-sm"
-          >
-            {isConverting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Truck className="h-4 w-4" />
-            )}
-            Convertir en exportation
-          </Button>
+          canConvert ? (
+            <Button
+              onClick={openConvertModal}
+              disabled={isConverting}
+              className="h-10 gap-2 shadow-sm"
+            >
+              {isConverting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Truck className="h-4 w-4" />
+              )}
+              Convertir en exportation
+            </Button>
+          ) : undefined
         }
       />
 

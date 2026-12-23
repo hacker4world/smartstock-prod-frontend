@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useVerifiedAccountStore } from "@/store/verifiedAccountStore";
+import { AccountFilterLabels } from "@/models/Account.model";
 import { getAllRoles } from "@/services/role.service";
 import { IconSelectOption } from "@/components/reusables/CustomSelect";
 import { toast } from "sonner";
@@ -44,6 +45,7 @@ interface UseFilterVerifiedAccountsModalReturn {
 
 export function useFilterVerifiedAccountsModal(
   onClose: () => void,
+  open = false,
 ): UseFilterVerifiedAccountsModalReturn {
   const {
     firstnameFilter,
@@ -60,6 +62,18 @@ export function useFilterVerifiedAccountsModal(
   const [roleInput, setRoleInput] = useState<number | null>(roleFilter);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  // Re-sync local inputs with the store each time the dialog opens so filters
+  // removed from the listing chips (or reset elsewhere) are reflected here.
+  useEffect(() => {
+    if (!open) return;
+    const state = useVerifiedAccountStore.getState();
+    setFirstnameInput(state.firstnameFilter);
+    setLastnameInput(state.lastnameFilter);
+    setUsernameInput(state.usernameFilter);
+    setRoleInput(state.roleFilter);
+    setError(null);
+  }, [open]);
 
   // ── Role dropdown state ────────────────────────────────
   const [roleOptions, setRoleOptions] = useState<IconSelectOption[]>([]);
@@ -104,13 +118,27 @@ export function useFilterVerifiedAccountsModal(
     setError(null);
 
     try {
+      const labels: AccountFilterLabels = {};
+      const trimmedFirstname = firstnameInput.trim();
+      const trimmedLastname = lastnameInput.trim();
+      const trimmedUsername = usernameInput.trim();
+      if (trimmedFirstname) labels.firstname = trimmedFirstname;
+      if (trimmedLastname) labels.lastname = trimmedLastname;
+      if (trimmedUsername) labels.username = trimmedUsername;
+      if (roleInput !== null) {
+        const roleLabel =
+          roleOptions.find((option) => String(option.value) === String(roleInput))
+            ?.label ?? `#${roleInput}`;
+        labels.roleId = roleLabel;
+      }
+
       // Set the filters in the store
       useVerifiedAccountStore.getState().setFirstnameFilter(firstnameInput);
       useVerifiedAccountStore.getState().setLastnameFilter(lastnameInput);
       useVerifiedAccountStore.getState().setUsernameFilter(usernameInput);
       useVerifiedAccountStore.getState().setRoleFilter(roleInput);
       // Apply filters (combines searchQuery + all filter fields)
-      await useVerifiedAccountStore.getState().applyFilters();
+      await useVerifiedAccountStore.getState().applyFilters(labels);
       toast("Filtres appliqués avec succès");
       onClose();
     } catch (err: unknown) {
@@ -130,7 +158,14 @@ export function useFilterVerifiedAccountsModal(
     } finally {
       setIsLoading(false);
     }
-  }, [firstnameInput, lastnameInput, usernameInput, roleInput, onClose]);
+  }, [
+    firstnameInput,
+    lastnameInput,
+    usernameInput,
+    roleInput,
+    roleOptions,
+    onClose,
+  ]);
 
   const handleReset = useCallback(async () => {
     setIsLoading(true);

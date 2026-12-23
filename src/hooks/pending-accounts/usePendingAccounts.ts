@@ -34,6 +34,7 @@ export function usePendingAccounts() {
     page,
     pageSize,
     lastPage,
+    searchQuery,
     isFiltered,
     isLoading,
     error,
@@ -156,6 +157,15 @@ export function usePendingAccounts() {
     clearError();
   };
 
+  const handleClearSearch = () => {
+    setSearchInput("");
+    void clearSearch().catch(() => {});
+  };
+
+  const handleResetFilters = () => {
+    handleClearSearch();
+  };
+
   return {
     // Data
     accounts,
@@ -170,8 +180,11 @@ export function usePendingAccounts() {
     // Search
     searchInput,
     setSearchInput,
+    searchQuery,
     clearSearch,
     handleSearchSubmit,
+    handleClearSearch,
+    handleResetFilters,
 
     // Selected
     selectedAccount,

@@ -397,7 +397,7 @@ export function ExportDetailsModal({
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
                       <FileBadge className="h-3.5 w-3.5 text-muted-foreground" />
-                      Matricule fiscale
+                      Matricule voiture
                     </label>
                     <Input
                       value={exportData.matriculeFiscale || "—"}

@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Loader2 } from "lucide-react";
 import { RoleListingView } from "@/components/roles/RoleListingView";
-import { UpdateRoleModal } from "@/components/modals/roles/UpdateRoleModal";
 import { getAllRoles, deleteRole } from "@/services/role.service";
 import { RoleResponse } from "@/models/Role.model";
 import { PermissionName } from "@/models/permissions.enum";
@@ -24,6 +23,9 @@ export function Permissions() {
   const permissions = useAuthStore((state) => state.permissions);
   const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
   const canCreateRole = permissionSet.has(PermissionName.CREATE_ROLE);
+  const canViewRole = permissionSet.has(PermissionName.VIEW_ROLE);
+  const canUpdateRole = permissionSet.has(PermissionName.UPDATE_ROLE);
+  const canDeleteRole = permissionSet.has(PermissionName.DELETE_ROLE);
   const [roles, setRoles] = useState<RoleResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,10 +34,6 @@ export function Permissions() {
   // États pour la suppression
   const [roleToDelete, setRoleToDelete] = useState<RoleResponse | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  // États pour la modification
-  const [roleToUpdate, setRoleToUpdate] = useState<RoleResponse | null>(null);
-  const [showUpdateModal, setShowUpdateModal] = useState(false);
 
   const fetchRoles = useCallback(async () => {
     setIsLoading(true);
@@ -80,10 +78,12 @@ export function Permissions() {
     }
   };
 
-  // Ouvrir la modale de modification
-  const handleEditClick = (role: RoleResponse) => {
-    setRoleToUpdate(role);
-    setShowUpdateModal(true);
+  const handleViewRole = (role: RoleResponse) => {
+    navigate(`/permissions/${role.id}`);
+  };
+
+  const handleEditRole = (role: RoleResponse) => {
+    navigate(`/permissions/${role.id}?tab=modify`);
   };
 
   const handleClearSearch = () => setSearchQuery("");
@@ -101,19 +101,15 @@ export function Permissions() {
       onResetFilters={handleClearSearch}
       onRefresh={fetchRoles}
       onOpenCreate={() => navigate("/permissions/create")}
-      onEditRole={handleEditClick}
+      onViewRole={handleViewRole}
+      onEditRole={handleEditRole}
       onDeleteRole={setRoleToDelete}
       currentRoleId={currentRole?.id}
       canCreate={canCreateRole}
+      canView={canViewRole}
+      canUpdate={canUpdateRole}
+      canDelete={canDeleteRole}
     >
-      {/* Update Role Modal */}
-      <UpdateRoleModal
-        open={showUpdateModal}
-        onOpenChange={setShowUpdateModal}
-        role={roleToUpdate}
-        onRoleUpdated={fetchRoles}
-      />
-
       {/* Delete Confirmation Modal */}
       <AlertDialog
         open={!!roleToDelete}

@@ -42,7 +42,7 @@ function formatDate(value: string | null | undefined): string {
   if (!value) return "—";
   const parsed = parseISO(value);
   if (Number.isNaN(parsed.getTime())) return "—";
-  return format(parsed, "dd MMM yyyy", { locale: fr });
+  return format(parsed, "dd MMMM yyyy", { locale: fr });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

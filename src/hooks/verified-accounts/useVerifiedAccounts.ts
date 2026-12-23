@@ -1,4 +1,4 @@
-import { Account } from "@/models/Account.model";
+import { Account, AccountAdvancedFilterKey } from "@/models/Account.model";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useVerifiedAccountStore } from "@/store/verifiedAccountStore";
@@ -33,6 +33,11 @@ export function useVerifiedAccounts() {
     pageSize,
     lastPage,
     searchQuery,
+    firstnameFilter,
+    lastnameFilter,
+    usernameFilter,
+    roleFilter,
+    filterLabels,
     isFiltered,
     isLoading,
     error,
@@ -44,6 +49,7 @@ export function useVerifiedAccounts() {
     searchAccounts,
     clearSearch,
     clearFilters,
+    removeFilter,
     removeAccount,
     clearError,
     reset,
@@ -137,6 +143,21 @@ export function useVerifiedAccounts() {
     void clearFilters().catch(() => {});
   };
 
+  const handleClearSearch = () => {
+    setSearchInput("");
+    void clearSearch().catch(() => {});
+  };
+
+  const handleRemoveFilter = (key: AccountAdvancedFilterKey) => {
+    void removeFilter(key).catch(() => {});
+  };
+
+  const advancedFilterCount =
+    (firstnameFilter.trim() ? 1 : 0) +
+    (lastnameFilter.trim() ? 1 : 0) +
+    (usernameFilter.trim() ? 1 : 0) +
+    (roleFilter !== null ? 1 : 0);
+
   return {
     // Data
     accounts,
@@ -154,7 +175,17 @@ export function useVerifiedAccounts() {
     searchQuery,
     clearSearch,
     handleSearchSubmit,
+    handleClearSearch,
     handleResetFilters,
+
+    // Advanced filters
+    firstnameFilter,
+    lastnameFilter,
+    usernameFilter,
+    roleFilter,
+    filterLabels,
+    advancedFilterCount,
+    handleRemoveFilter,
 
     // Selected
     selectedAccount,

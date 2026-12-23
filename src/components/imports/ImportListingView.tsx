@@ -60,13 +60,13 @@ function formatDate(value: string | null | undefined): string {
   if (!value) return "—";
   const parsed = parseISO(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return format(parsed, "dd MMM yyyy", { locale: fr });
+  return format(parsed, "dd MMMM yyyy", { locale: fr });
 }
 
 function formatFilterDate(value: string): string {
   const parsed = parseISO(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return format(parsed, "dd MMM yyyy", { locale: fr });
+  return format(parsed, "dd MMMM yyyy", { locale: fr });
 }
 
 function getImportTotalQuantity(imp: ImportResponse): number {

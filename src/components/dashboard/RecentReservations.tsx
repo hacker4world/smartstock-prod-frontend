@@ -2,11 +2,11 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 const reservations = [
-  { id: "RES-001", client: "Emma Thompson", vehicle: "Mercedes S-Class", date: "Jan 26, 2026", status: "active" },
-  { id: "RES-002", client: "Michael Chen", vehicle: "BMW 7 Series", date: "Jan 25, 2026", status: "pending" },
-  { id: "RES-003", client: "Sarah Johnson", vehicle: "Audi A8", date: "Jan 24, 2026", status: "completed" },
-  { id: "RES-004", client: "David Williams", vehicle: "Porsche Panamera", date: "Jan 23, 2026", status: "active" },
-  { id: "RES-005", client: "Lisa Anderson", vehicle: "Tesla Model S", date: "Jan 22, 2026", status: "cancelled" },
+  { id: "RES-001", client: "Emma Thompson", vehicle: "Mercedes S-Class", date: "26 january 2026", status: "active" },
+  { id: "RES-002", client: "Michael Chen", vehicle: "BMW 7 Series", date: "25 january 2026", status: "pending" },
+  { id: "RES-003", client: "Sarah Johnson", vehicle: "Audi A8", date: "24 january 2026", status: "completed" },
+  { id: "RES-004", client: "David Williams", vehicle: "Porsche Panamera", date: "23 january 2026", status: "active" },
+  { id: "RES-005", client: "Lisa Anderson", vehicle: "Tesla Model S", date: "22 january 2026", status: "cancelled" },
 ];
 
 const statusStyles = {

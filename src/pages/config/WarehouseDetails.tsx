@@ -565,7 +565,7 @@ export function WarehouseDetails() {
                                 #{exp.id}
                               </TableCell>
                               <TableCell className="whitespace-nowrap">
-                                {format(parseISO(exp.date), "dd MMM yyyy", {
+                                {format(parseISO(exp.date), "dd MMMM yyyy", {
                                   locale: fr,
                                 })}
                               </TableCell>

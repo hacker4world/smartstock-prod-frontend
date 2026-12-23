@@ -347,7 +347,7 @@ export function ManufacturerDetails() {
                 <CalendarIcon className="h-3.5 w-3.5" />
                 Créé le{" "}
                 {manufacturer.createdAt
-                  ? format(parseISO(manufacturer.createdAt), "dd MMM yyyy", {
+                  ? format(parseISO(manufacturer.createdAt), "dd MMMM yyyy", {
                       locale: fr,
                     })
                   : "—"}
@@ -427,7 +427,7 @@ export function ManufacturerDetails() {
                       >
                         <TableCell className="font-medium">#{imp.id}</TableCell>
                         <TableCell className="whitespace-nowrap">
-                          {format(parseISO(imp.date), "dd MMM yyyy", {
+                          {format(parseISO(imp.date), "dd MMMM yyyy", {
                             locale: fr,
                           })}
                         </TableCell>

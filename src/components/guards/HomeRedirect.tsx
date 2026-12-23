@@ -14,7 +14,19 @@ const destinations: { path: string; permission: PermissionName }[] = [
   { path: "/exports/pending", permission: PermissionName.ACCESS_EXPORTS_PAGE },
   {
     path: "/article-requests/pending-requests",
-    permission: PermissionName.ACCESS_REQUESTS_PAGE,
+    permission: PermissionName.ACCESS_PENDING_REQUESTS_PAGE,
+  },
+  {
+    path: "/article-requests/confirmed-requests",
+    permission: PermissionName.ACCESS_CONFIRMED_REQUESTS_PAGE,
+  },
+  {
+    path: "/purchase-requests/pending",
+    permission: PermissionName.ACCESS_PENDING_PURCHASE_REQUESTS_PAGE,
+  },
+  {
+    path: "/purchase-requests/confirmed",
+    permission: PermissionName.ACCESS_CONFIRMED_PURCHASE_REQUESTS_PAGE,
   },
   {
     path: "/article-returns/pending-returns",
