@@ -19,6 +19,7 @@ import {
   Shield,
   ListChecks,
   KeyRound,
+  Bell,
 } from "lucide-react";
 
 export interface PermissionGroup {
@@ -252,6 +253,11 @@ export const permissionGroups: PermissionGroup[] = [
     ],
   },
   {
+    entity: "Notifications",
+    icon: Bell,
+    permissions: ["RECEIVE_NOTIFICATIONS"],
+  },
+  {
     entity: "Tâches",
     icon: ListChecks,
     permissions: [
@@ -390,6 +396,8 @@ export const permissionLabels: Record<string, string> = {
   CREATE_UNIT: "Créer",
   UPDATE_UNIT: "Modifier",
   DELETE_UNIT: "Supprimer",
+  // Notifications
+  RECEIVE_NOTIFICATIONS: "Recevoir notifications",
   UPDATE_CALENDAR_EVENT: "Modifier un événement",
   DELETE_CALENDAR_EVENT: "Supprimer un événement",
   // Tasks

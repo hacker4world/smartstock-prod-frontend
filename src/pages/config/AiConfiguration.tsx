@@ -33,6 +33,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { PrismMascot } from "@/components/ai/AiAgentWidget";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { useAiSettingsStore } from "@/store/aiSettingsStore";
 import { cn } from "@/lib/utils";
 
 // ── Configuration model ──────────────────────────────────────────────────
@@ -65,7 +66,6 @@ interface ToggleOption<K extends string> {
 }
 
 interface AiConfig {
-  enabled: boolean;
   permissions: Record<PermissionKey, boolean>;
   capabilities: Record<CapabilityKey, boolean>;
 }
@@ -185,7 +185,6 @@ const CAPABILITY_OPTIONS: ToggleOption<CapabilityKey>[] = [
 ];
 
 const DEFAULT_CONFIG: AiConfig = {
-  enabled: true,
   permissions: {
     products: true,
     warehouses: true,
@@ -209,7 +208,6 @@ const DEFAULT_CONFIG: AiConfig = {
 
 function cloneConfig(config: AiConfig): AiConfig {
   return {
-    enabled: config.enabled,
     permissions: { ...config.permissions },
     capabilities: { ...config.capabilities },
   };
@@ -237,10 +235,6 @@ function loadConfig(): AiConfig {
     if (!raw) return cloneConfig(DEFAULT_CONFIG);
     const parsed = JSON.parse(raw) as Partial<AiConfig>;
     return {
-      enabled:
-        typeof parsed.enabled === "boolean"
-          ? parsed.enabled
-          : DEFAULT_CONFIG.enabled,
       permissions: {
         ...DEFAULT_CONFIG.permissions,
         ...sanitizeToggleRecord(parsed.permissions, PERMISSION_OPTIONS),
@@ -396,6 +390,11 @@ function ConfigSection<K extends string>({
 // ── Page ─────────────────────────────────────────────────────────────────
 
 export function AiConfiguration() {
+  const isEnabled = useAiSettingsStore((state) => state.enabled);
+  const settingsLoading = useAiSettingsStore((state) => state.loading);
+  const settingsUpdating = useAiSettingsStore((state) => state.updating);
+  const setAgentEnabled = useAiSettingsStore((state) => state.setEnabled);
+
   const [saved, setSaved] = useState<AiConfig>(() => loadConfig());
   const [draft, setDraft] = useState<AiConfig>(saved);
 
@@ -407,7 +406,6 @@ export function AiConfiguration() {
     () => JSON.stringify(draft) === JSON.stringify(DEFAULT_CONFIG),
     [draft],
   );
-  const isEnabled = draft.enabled;
 
   const enabledPermissions = PERMISSION_OPTIONS.filter(
     (option) => draft.permissions[option.key],
@@ -416,8 +414,18 @@ export function AiConfiguration() {
     (option) => draft.capabilities[option.key],
   ).length;
 
-  const handleToggleEnabled = (value: boolean) => {
-    setDraft((prev) => ({ ...prev, enabled: value }));
+  const handleToggleEnabled = async (value: boolean) => {
+    if (settingsLoading || settingsUpdating) return;
+    try {
+      const nextEnabled = await setAgentEnabled(value);
+      toast.success(
+        nextEnabled
+          ? "Assistant SmartStock AI activé"
+          : "Assistant SmartStock AI désactivé",
+      );
+    } catch {
+      toast.error("Impossible de mettre à jour l'état de l'assistant");
+    }
   };
 
   const handleTogglePermission = (key: PermissionKey, value: boolean) => {
@@ -495,7 +503,7 @@ export function AiConfiguration() {
                 </h1>
                 <span className="inline-flex items-center gap-1 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-300">
                   <Sparkles className="h-2.5 w-2.5" />
-                  Frontend uniquement
+                  Paramètres de l'agent
                 </span>
               </div>
               <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
@@ -614,7 +622,8 @@ export function AiConfiguration() {
               </span>
               <Switch
                 checked={isEnabled}
-                onCheckedChange={handleToggleEnabled}
+                onCheckedChange={(value) => void handleToggleEnabled(value)}
+                disabled={settingsLoading || settingsUpdating}
                 aria-label="Activer l'assistant SmartStock AI"
                 className="[&>span]:bg-white [&>span]:shadow-sm data-[state=checked]:!bg-cyan-500 dark:data-[state=checked]:!bg-cyan-400"
               />
@@ -679,9 +688,9 @@ export function AiConfiguration() {
               </p>
               <p className="mt-0.5 flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                Réglages de démonstration enregistrés uniquement dans ce
-                navigateur (localStorage). Aucune modification n'est envoyée au
-                backend et l'agent existant n'est pas encore affecté.
+                L'activation de l'agent est enregistrée sur le serveur.
+                Les permissions et capacités sont enregistrées uniquement dans
+                ce navigateur (localStorage) pour le moment.
               </p>
             </div>
           </div>

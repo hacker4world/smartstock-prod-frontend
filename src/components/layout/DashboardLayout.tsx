@@ -1,7 +1,9 @@
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { DashboardSidebar } from "./DashboardSidebar";
 import { DashboardHeader } from "./DashboardHeader";
 import { AiAgentWidget } from "@/components/ai/AiAgentWidget";
+import { useAiAgentStore } from "@/store/aiAgentStore";
+import { useAiSettingsStore } from "@/store/aiSettingsStore";
 import { cn } from "@/lib/utils";
 
 interface DashboardLayoutProps {
@@ -11,6 +13,18 @@ interface DashboardLayoutProps {
 export function DashboardLayout({ children }: DashboardLayoutProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const aiEnabled = useAiSettingsStore((state) => state.enabled);
+  const fetchAiSettings = useAiSettingsStore((state) => state.fetchSettings);
+  const setAgentOpen = useAiAgentStore((state) => state.setOpen);
+
+  useEffect(() => {
+    void fetchAiSettings();
+  }, [fetchAiSettings]);
+
+  useEffect(() => {
+    if (!aiEnabled) setAgentOpen(false);
+  }, [aiEnabled, setAgentOpen]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -29,7 +43,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         <DashboardHeader onOpenMobileMenu={() => setMobileMenuOpen(true)} />
         <main className="p-4 sm:p-6">{children}</main>
       </div>
-      <AiAgentWidget />
+      {aiEnabled && <AiAgentWidget />}
     </div>
   );
 }

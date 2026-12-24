@@ -43,6 +43,7 @@ import {
 } from "react";
 import type { LucideIcon } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
+import { useAiSettingsStore } from "@/store/aiSettingsStore";
 import { PermissionName } from "@/models/permissions.enum";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout } from "@/services/account.service";
@@ -888,6 +889,7 @@ function SidebarNav({
   onNavigate?: () => void;
 }) {
   const location = useLocation();
+  const aiEnabled = useAiSettingsStore((state) => state.enabled);
   const [query, setQuery] = useState("");
   // Groups the user manually collapsed while a search is active.
   const [collapsedSearchGroups, setCollapsedSearchGroups] = useState<
@@ -948,9 +950,11 @@ function SidebarNav({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Demandez à SmartStock AI — highlighted entry above the search bar */}
-      <div className={cn("shrink-0", collapsed ? "px-3 pt-3" : "px-4 pt-4")}>
-        <SidebarAiLink collapsed={collapsed} onNavigate={onNavigate} />
-      </div>
+      {aiEnabled && (
+        <div className={cn("shrink-0", collapsed ? "px-3 pt-3" : "px-4 pt-4")}>
+          <SidebarAiLink collapsed={collapsed} onNavigate={onNavigate} />
+        </div>
+      )}
 
       {/* Search */}
       {!collapsed && (

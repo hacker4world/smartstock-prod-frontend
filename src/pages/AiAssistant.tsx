@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useAiAgentStore } from "@/store/aiAgentStore";
+import { useAiSettingsStore } from "@/store/aiSettingsStore";
 import { useAuthStore } from "@/store/authStore";
 
 const SIDEBAR_STORAGE_KEY = "smartstock-ai-sidebar-open";
@@ -193,6 +194,11 @@ export function AiAssistant() {
     sendMessage,
   } = useAiAgentStore();
   const account = useAuthStore((state) => state.account);
+  const aiEnabled = useAiSettingsStore((state) => state.enabled);
+  const aiSettingsInitialized = useAiSettingsStore(
+    (state) => state.initialized,
+  );
+  const fetchAiSettings = useAiSettingsStore((state) => state.fetchSettings);
 
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     if (typeof window === "undefined") return true;
@@ -253,6 +259,10 @@ export function AiAssistant() {
   const fullName = [account?.firstname, account?.lastname]
     .filter(Boolean)
     .join(" ");
+
+  useEffect(() => {
+    if (!aiSettingsInitialized) void fetchAiSettings();
+  }, [aiSettingsInitialized, fetchAiSettings]);
 
   useEffect(() => {
     window.localStorage.setItem(
@@ -569,6 +579,74 @@ export function AiAssistant() {
       </div>
     </div>
   );
+
+  if (!aiSettingsInitialized) {
+    return (
+      <div className="flex h-[100dvh] w-full items-center justify-center bg-background text-foreground">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Vérification de l'assistant…
+        </div>
+      </div>
+    );
+  }
+
+  if (!aiEnabled) {
+    return (
+      <div className="relative flex h-[100dvh] w-full items-center justify-center overflow-hidden bg-background px-4 text-foreground">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(ellipse 65% 45% at 50% 0%, rgba(245,158,11,0.12), transparent 72%)",
+          }}
+        />
+        <div
+          role="alert"
+          className="relative z-10 flex w-full max-w-md flex-col items-center rounded-3xl border border-amber-500/25 bg-card/90 px-6 py-8 text-center shadow-2xl backdrop-blur-xl sm:px-8"
+        >
+          <div className="relative flex h-20 w-20 items-center justify-center">
+            <span className="pointer-events-none absolute inset-0 rounded-full bg-amber-500/15 blur-2xl" />
+            <PrismMascot size="xl" active={false} />
+          </div>
+
+          <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+            <AlertTriangle className="h-3.5 w-3.5" />
+            Assistant désactivé
+          </span>
+
+          <h1 className="mt-4 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            L'assistant SmartStock AI est désactivé
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Une erreur s'est produite : l'agent IA est actuellement désactivé.
+            Activez l'assistant depuis la configuration pour pouvoir discuter
+            avec SmartStock AI.
+          </p>
+
+          <div className="mt-6 flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
+            <button
+              type="button"
+              onClick={() => navigate("/config/ai")}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgba(16,185,129,0.9)] transition-all hover:brightness-105 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+            >
+              <Sparkles className="h-4 w-4" />
+              Configurer l'IA
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/")}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+            >
+              <LayoutDashboard className="h-4 w-4" />
+              Tableau de bord
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative flex h-[100dvh] w-full overflow-hidden bg-background text-foreground">
