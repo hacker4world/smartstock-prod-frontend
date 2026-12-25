@@ -13,6 +13,7 @@ import {
   Code2,
   Factory,
   FileSpreadsheet,
+  FileText,
   HardHat,
   KeyRound,
   Layers,
@@ -24,10 +25,12 @@ import {
   PackageX,
   Percent,
   Search,
+  ShieldCheck,
   ShoppingCart,
   Sparkles,
   TriangleAlert,
   Truck,
+  WandSparkles,
   Warehouse,
   Wrench,
   X,
@@ -253,6 +256,26 @@ const navigationItems: NavItem[] = [
     url: "/config/ai",
     icon: Sparkles,
     section: "admin",
+    children: [
+      {
+        title: "Permissions",
+        url: "/config/ai/permissions",
+        icon: ShieldCheck,
+        section: "admin",
+      },
+      {
+        title: "Compétences",
+        url: "/config/ai/skills",
+        icon: WandSparkles,
+        section: "admin",
+      },
+      {
+        title: "Documents gérés",
+        url: "/config/ai/documents",
+        icon: FileText,
+        section: "admin",
+      },
+    ],
   },
   {
     title: "Configuration",
@@ -330,6 +353,14 @@ const navigationItems: NavItem[] = [
 /** True when the given route is the page (or a sub-page) the item belongs to. */
 function isRouteWithin(pathname: string, route: string): boolean {
   return pathname === route || pathname.startsWith(`${route}/`);
+}
+
+/** True when a nav item (or one of its children, for group items) matches the route. */
+function isNavItemActive(pathname: string, item: NavItem): boolean {
+  if (item.children && item.children.length > 0) {
+    return item.children.some((child) => isRouteWithin(pathname, child.url));
+  }
+  return isRouteWithin(pathname, item.url);
 }
 
 // ── Shared styling helpers ──
@@ -1042,11 +1073,7 @@ function SidebarNav({
                 {section.items.map((item) => {
                   const childItems = item.children ?? [];
                   const hasChildren = childItems.length > 0;
-                  const isActive =
-                    isRouteWithin(location.pathname, item.url) ||
-                    childItems.some((child) =>
-                      isRouteWithin(location.pathname, child.url),
-                    );
+                  const isActive = isNavItemActive(location.pathname, item);
                   const isExpanded = isSearching
                     ? hasChildren && !collapsedSearchGroups.has(item.title)
                     : expandedItem === item.title;
@@ -1209,12 +1236,8 @@ export function DashboardSidebar({
       setExpandedItem(null);
       return;
     }
-    const activeParent = visibleItems.find(
-      (item) =>
-        isRouteWithin(location.pathname, item.url) ||
-        item.children?.some((child) =>
-          isRouteWithin(location.pathname, child.url),
-        ),
+    const activeParent = visibleItems.find((item) =>
+      isNavItemActive(location.pathname, item),
     );
     if (activeParent?.children) {
       setExpandedItem(activeParent.title);

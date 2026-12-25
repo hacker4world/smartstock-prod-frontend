@@ -654,7 +654,7 @@ export function AiAssistant() {
           <div className="mt-6 flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
             <button
               type="button"
-              onClick={() => navigate("/config/ai")}
+              onClick={() => navigate("/config/ai/permissions")}
               className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgba(16,185,129,0.9)] transition-all hover:brightness-105 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
             >
               <Sparkles className="h-4 w-4" />

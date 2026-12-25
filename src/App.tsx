@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import { VerifiedAccounts } from "./pages/accounts/VerifiedAccounts";
 import { PendingAccounts } from "./pages/accounts/PendingAccounts";
@@ -14,6 +14,11 @@ import { Warehouses } from "./pages/config/Warehouses";
 import { Units } from "./pages/config/Unit";
 import { Tva } from "./pages/config/Tva";
 import { AiConfiguration } from "./pages/config/AiConfiguration";
+import { AiSkills } from "./pages/config/AiSkills";
+import { CreateAiSkillPage } from "./pages/config/CreateAiSkillPage";
+import { AiSkillDetails } from "./pages/config/AiSkillDetails";
+import { AiDocuments } from "./pages/config/AiDocuments";
+import { CreateAiDocumentPage } from "./pages/config/CreateAiDocumentPage";
 import { Login } from "./pages/Login";
 import { Signup } from "./pages/Signup";
 import { ForgotPassword } from "./pages/ForgotPassword";
@@ -469,9 +474,53 @@ const App = () => (
             />
             <Route
               path="/config/ai"
+              element={<Navigate to="/config/ai/permissions" replace />}
+            />
+            <Route
+              path="/config/ai/permissions"
               element={
                 <AuthGuard>
                   <AiConfiguration />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/config/ai/skills"
+              element={
+                <AuthGuard>
+                  <AiSkills />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/config/ai/skills/create"
+              element={
+                <AuthGuard>
+                  <CreateAiSkillPage />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/config/ai/skills/:id"
+              element={
+                <AuthGuard>
+                  <AiSkillDetails />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/config/ai/documents"
+              element={
+                <AuthGuard>
+                  <AiDocuments />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/config/ai/documents/create"
+              element={
+                <AuthGuard>
+                  <CreateAiDocumentPage />
                 </AuthGuard>
               }
             />

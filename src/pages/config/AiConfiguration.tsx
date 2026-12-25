@@ -482,7 +482,7 @@ export function AiConfiguration() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto w-full max-w-6xl pb-16">
+      <div className="w-full pb-16">
         {/* Page header */}
         <div className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-4">
