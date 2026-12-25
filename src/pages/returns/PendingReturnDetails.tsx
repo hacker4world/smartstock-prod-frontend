@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { NotFound } from "@/pages/NotFound";
+import { isNotFoundError, isValidId } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
@@ -25,6 +27,7 @@ export function PendingReturnDetails() {
   const [returnData, setReturnData] = useState<ReturnEntity | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
 
   // UI state
   const [isDeleting, setIsDeleting] = useState(false);
@@ -39,11 +42,22 @@ export function PendingReturnDetails() {
 
   useEffect(() => {
     async function loadReturn() {
+      const returnId = Number(id);
+      if (!isValidId(returnId)) {
+        setNotFound(true);
+        setIsLoading(false);
+        return;
+      }
       try {
         setIsLoading(true);
-        const response = await findOneReturn(Number(id));
+        setNotFound(false);
+        const response = await findOneReturn(returnId);
         setReturnData(response.data);
       } catch (err: unknown) {
+        if (isNotFoundError(err)) {
+          setNotFound(true);
+          return;
+        }
         const msg =
           err instanceof Error
             ? err.message
@@ -117,6 +131,10 @@ export function PendingReturnDetails() {
         </div>
       </DashboardLayout>
     );
+  }
+
+  if (notFound) {
+    return <NotFound />;
   }
 
   if (!returnData || fetchError) {

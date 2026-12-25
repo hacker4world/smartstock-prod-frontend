@@ -54,6 +54,7 @@ const destinations: { path: string; permission: PermissionName }[] = [
     permission: PermissionName.ACCESS_CATEGORIES_PAGE,
   },
   { path: "/calendar", permission: PermissionName.ACCESS_CALENDAR_PAGE },
+  { path: "/notifications", permission: PermissionName.RECEIVE_NOTIFICATIONS },
   { path: "/permissions", permission: PermissionName.ACCESS_ROLES_PAGE },
   {
     path: "/account-management/confirmed",

@@ -110,6 +110,10 @@ export default {
               "0 0 12px 3px hsl(160 84% 39% / 0.9), 0 0 0 4px hsl(160 84% 39% / 0.12)",
           },
         },
+        "toast-progress": {
+          from: { transform: "scaleX(1)" },
+          to: { transform: "scaleX(0)" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
@@ -118,6 +122,7 @@ export default {
         "slide-in": "slide-in 0.3s ease-out",
         "pulse-glow": "pulse-glow 2s ease-in-out infinite",
         "badge-glow": "badge-glow 1.8s ease-in-out infinite",
+        "toast-progress": "toast-progress 6s linear forwards",
       },
     },
   },

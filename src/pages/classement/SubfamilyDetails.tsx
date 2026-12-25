@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { NotFound } from "@/pages/NotFound";
+import { isNotFoundError, isValidId } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -78,6 +80,7 @@ export function SubfamilyDetails() {
   const [subfamily, setSubfamily] = useState<SubfamilyModel | null>(null);
   const [subfamilyLoading, setSubfamilyLoading] = useState(true);
   const [subfamilyError, setSubfamilyError] = useState<string | null>(null);
+  const [subfamilyNotFound, setSubfamilyNotFound] = useState(false);
 
   // ── Tab state ───────────────────────────────────────
   const [activeTab, setActiveTab] = useState<TabValue>("categories");
@@ -123,13 +126,22 @@ export function SubfamilyDetails() {
 
   // ── Fetch subfamily ─────────────────────────────────
   const fetchSubfamily = useCallback(async () => {
-    if (!subfamilyId) return;
+    if (!isValidId(subfamilyId)) {
+      setSubfamilyNotFound(true);
+      setSubfamilyLoading(false);
+      return;
+    }
+    setSubfamilyNotFound(false);
     setSubfamilyLoading(true);
     setSubfamilyError(null);
     try {
       const response = await getSubfamilyById(subfamilyId);
       setSubfamily(mapToSubfamilyModel(response.data));
     } catch (err: unknown) {
+      if (isNotFoundError(err)) {
+        setSubfamilyNotFound(true);
+        return;
+      }
       const message =
         err instanceof Error
           ? err.message
@@ -230,6 +242,11 @@ export function SubfamilyDetails() {
         </div>
       </DashboardLayout>
     );
+  }
+
+  // ── Not found state ─────────────────────────────────
+  if (subfamilyNotFound) {
+    return <NotFound />;
   }
 
   // ── Error state ─────────────────────────────────────

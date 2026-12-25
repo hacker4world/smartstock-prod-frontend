@@ -1,6 +1,7 @@
 import { apiClient } from "./axios.client";
 import type { ApiResponse } from "@/models/global.model";
 import type {
+  AllNotificationsData,
   InboxNotification,
   UnseenNotificationsData,
 } from "@/models/notification.model";
@@ -11,6 +12,26 @@ export async function fetchUnseenNotifications(): Promise<
 > {
   const { data } = await apiClient.get<ApiResponse<UnseenNotificationsData>>(
     "/notifications/unseen",
+  );
+  return data;
+}
+
+/** Every notification from the logged-in account's personal inbox. */
+export async function fetchAllNotifications(): Promise<
+  ApiResponse<AllNotificationsData>
+> {
+  const { data } = await apiClient.get<ApiResponse<AllNotificationsData>>(
+    "/notifications/inbox",
+  );
+  return data;
+}
+
+/** Removes every notification from the logged-in account's inbox. */
+export async function clearAllInboxNotifications(): Promise<
+  ApiResponse<null>
+> {
+  const { data } = await apiClient.delete<ApiResponse<null>>(
+    "/notifications/inbox",
   );
   return data;
 }

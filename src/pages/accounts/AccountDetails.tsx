@@ -18,6 +18,8 @@ import {
   Warehouse,
 } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { NotFound } from "@/pages/NotFound";
+import { isNotFoundError, isValidId } from "@/lib/api-error";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
@@ -346,26 +348,38 @@ export const AccountDetails = () => {
   const [account, setAccount] = useState<Account | null>(storedAccount);
   const [accountLoading, setAccountLoading] = useState(!storedAccount);
   const [accountError, setAccountError] = useState<string | null>(null);
+  const [accountNotFound, setAccountNotFound] = useState(false);
 
   useEffect(() => {
     if (storedAccount) {
       setAccount(storedAccount);
+      setAccountNotFound(false);
       setAccountLoading(false);
       return;
     }
 
-    if (!id) return;
+    const accountId = Number(id);
+    if (!id || !isValidId(accountId)) {
+      setAccountNotFound(true);
+      setAccountLoading(false);
+      return;
+    }
 
     const fetchAccount = async () => {
       try {
         setAccountLoading(true);
+        setAccountNotFound(false);
         setAccountError(null);
-        const response = await getAccountById(Number(id));
+        const response = await getAccountById(accountId);
         setAccount(response.data);
-      } catch (err: any) {
-        setAccountError(
-          err?.response?.data?.message || "Erreur lors du chargement du compte",
-        );
+      } catch (err: unknown) {
+        if (isNotFoundError(err)) {
+          setAccountNotFound(true);
+          return;
+        }
+        const apiMessage = (err as { response?: { data?: { message?: string } } })
+          ?.response?.data?.message;
+        setAccountError(apiMessage || "Erreur lors du chargement du compte");
       } finally {
         setAccountLoading(false);
       }
@@ -377,6 +391,10 @@ export const AccountDetails = () => {
   const isOwnAccount = Boolean(
     account?.id && currentAccount?.id === account.id,
   );
+
+  if (accountNotFound) {
+    return <NotFound />;
+  }
 
   if (accountLoading || (!account && !accountError)) {
     return (

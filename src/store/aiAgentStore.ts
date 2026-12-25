@@ -1,5 +1,10 @@
 import { create } from "zustand";
-import { aiService, getAiErrorMessage } from "@/services/ai.service";
+import {
+  aiService,
+  getAiErrorMessage,
+  type AiConversationDetail,
+  type AiStoredMessage,
+} from "@/services/ai.service";
 
 export interface AiChatMessage {
   id: string;
@@ -10,14 +15,36 @@ export interface AiChatMessage {
 }
 
 export interface AiConversation {
+  /** UI-local id (stable whether draft or persisted). */
   id: string;
+  /** Backend conversation id once the draft has been saved. */
+  remoteId?: number;
   title: string;
   updatedAt: string;
   messages: AiChatMessage[];
+  /** True for locally-created conversations not saved on the backend yet. */
+  isDraft?: boolean;
+  /** Whether full history has been fetched from the backend. */
+  messagesLoaded?: boolean;
 }
 
-function formatTime(date: Date = new Date()): string {
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+function formatTime(date: Date | string = new Date()): string {
+  const value = typeof date === "string" ? new Date(date) : date;
+  if (Number.isNaN(value.getTime())) return "";
+  return value.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function formatUpdatedAt(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) {
+    return formatTime(date);
+  }
+  return date.toLocaleDateString("fr-FR", {
+    day: "2-digit",
+    month: "2-digit",
+  });
 }
 
 const DEFAULT_CONVERSATION_TITLE = "Nouvelle conversation";
@@ -36,13 +63,50 @@ function createWelcomeMessage(): AiChatMessage {
   };
 }
 
-function createWelcomeConversation(): AiConversation {
+function createDraftConversation(): AiConversation {
   return {
-    id: makeId("conv"),
+    id: makeId("draft"),
     title: DEFAULT_CONVERSATION_TITLE,
     updatedAt: "À l'instant",
     messages: [createWelcomeMessage()],
+    isDraft: true,
+    messagesLoaded: true,
   };
+}
+
+/**
+ * Keeps the user-visible transcript (user turns and assistant answers) from
+ * the full persisted history, ignoring internal reasoning and tool payloads.
+ */
+function mapStoredMessages(messages: AiStoredMessage[]): AiChatMessage[] {
+  const mapped: AiChatMessage[] = [];
+  for (const message of messages) {
+    if (message.type === "user_message") {
+      mapped.push({
+        id: `stored-${message.id}`,
+        role: "user",
+        content: message.content ?? "",
+        timestamp: formatTime(message.createdAt),
+      });
+      continue;
+    }
+
+    if (
+      message.type === "final_message" ||
+      message.type === "assistant_message"
+    ) {
+      const content = message.content?.trim();
+      if (content) {
+        mapped.push({
+          id: `stored-${message.id}`,
+          role: "assistant",
+          content,
+          timestamp: formatTime(message.createdAt),
+        });
+      }
+    }
+  }
+  return mapped;
 }
 
 function withoutLoading(
@@ -57,65 +121,227 @@ function withoutLoading(
 interface AiAgentState {
   isOpen: boolean;
   loadingConversationIds: Record<string, boolean>;
+  loadingHistoryIds: Record<string, boolean>;
   conversations: AiConversation[];
   activeConversationId: string;
+  conversationsLoading: boolean;
+  conversationsError: string | null;
   toggleOpen: () => void;
   setOpen: (open: boolean) => void;
+  fetchConversations: () => Promise<void>;
   selectConversation: (id: string) => void;
+  loadConversationMessages: (id: string) => Promise<void>;
   createNewConversation: () => void;
-  deleteConversation: (id: string) => void;
+  deleteConversation: (id: string) => Promise<void>;
   sendMessage: (text: string) => Promise<void>;
   resetChat: () => void;
 }
 
 /** Incremented on reset so stale in-flight responses are ignored. */
 let sessionEpoch = 0;
+/** Deduplicates concurrent initial list fetches from multiple components. */
+let conversationsFetch: Promise<void> | null = null;
 
-const firstConversation = createWelcomeConversation();
+const initialDraft = createDraftConversation();
 
 export const useAiAgentStore = create<AiAgentState>((set, get) => ({
   isOpen: false,
   loadingConversationIds: {},
-  conversations: [firstConversation],
-  activeConversationId: firstConversation.id,
+  loadingHistoryIds: {},
+  conversations: [initialDraft],
+  activeConversationId: initialDraft.id,
+  conversationsLoading: false,
+  conversationsError: null,
 
   toggleOpen: () => set((state) => ({ isOpen: !state.isOpen })),
 
   setOpen: (open) => set({ isOpen: open }),
 
-  selectConversation: (id) => set({ activeConversationId: id }),
+  fetchConversations: async () => {
+    if (conversationsFetch) return conversationsFetch;
+
+    set({ conversationsLoading: true, conversationsError: null });
+    conversationsFetch = (async () => {
+      try {
+        const list = await aiService.listConversations();
+        set((state) => {
+          const existingByRemoteId = new Map<number, AiConversation>();
+          for (const conv of state.conversations) {
+            if (conv.remoteId !== undefined) {
+              existingByRemoteId.set(conv.remoteId, conv);
+            }
+          }
+
+          // Keep locally-created conversations (in-flight drafts and chats)
+          // that are not yet represented in the backend list.
+          const localConversations = state.conversations.filter(
+            (conv) => conv.remoteId === undefined,
+          );
+          const serverConversations = list.map((summary) => {
+            const existing = existingByRemoteId.get(summary.id);
+            if (existing) {
+              return { ...existing, title: existing.title || summary.name };
+            }
+            return {
+              id: `conv-${summary.id}`,
+              remoteId: summary.id,
+              title: summary.name || DEFAULT_CONVERSATION_TITLE,
+              updatedAt: "",
+              messages: [],
+              isDraft: false,
+              messagesLoaded: false,
+            } satisfies AiConversation;
+          });
+
+          const nextConversations = [
+            ...localConversations,
+            ...serverConversations,
+          ];
+          const activeStillExists = nextConversations.some(
+            (conv) => conv.id === state.activeConversationId,
+          );
+          return {
+            conversations: nextConversations,
+            activeConversationId: activeStillExists
+              ? state.activeConversationId
+              : (nextConversations[0]?.id ?? state.activeConversationId),
+            conversationsLoading: false,
+            conversationsError: null,
+          };
+        });
+      } catch (error) {
+        set({
+          conversationsLoading: false,
+          conversationsError: getAiErrorMessage(error),
+        });
+      } finally {
+        conversationsFetch = null;
+      }
+    })();
+
+    return conversationsFetch;
+  },
+
+  selectConversation: (id) => {
+    if (!get().conversations.some((conv) => conv.id === id)) return;
+    set({ activeConversationId: id });
+    void get().loadConversationMessages(id);
+  },
+
+  loadConversationMessages: async (id) => {
+    const state = get();
+    const conversation = state.conversations.find((conv) => conv.id === id);
+    if (
+      !conversation ||
+      conversation.remoteId === undefined ||
+      conversation.messagesLoaded ||
+      state.loadingHistoryIds[id]
+    ) {
+      return;
+    }
+
+    set((current) => ({
+      loadingHistoryIds: {
+        ...current.loadingHistoryIds,
+        [id]: true,
+      },
+      conversationsError: null,
+    }));
+
+    try {
+      const detail: AiConversationDetail = await aiService.getConversation(
+        conversation.remoteId,
+      );
+      set((current) => ({
+        conversations: current.conversations.map((conv) =>
+          conv.id === id
+            ? {
+                ...conv,
+                title: detail.name || conv.title,
+                updatedAt: formatUpdatedAt(detail.updatedAt),
+                messages: mapStoredMessages(detail.messages),
+                messagesLoaded: true,
+              }
+            : conv,
+        ),
+        loadingHistoryIds: withoutLoading(current.loadingHistoryIds, id),
+      }));
+    } catch (error) {
+      set((current) => ({
+        loadingHistoryIds: withoutLoading(current.loadingHistoryIds, id),
+        conversationsError: getAiErrorMessage(error),
+      }));
+    }
+  },
 
   createNewConversation: () => {
-    const newConv = createWelcomeConversation();
-    newConv.messages = [];
-    set((state) => ({
-      conversations: [newConv, ...state.conversations],
-      activeConversationId: newConv.id,
+    const state = get();
+    const existingEmptyDraft = state.conversations.find(
+      (conv) =>
+        conv.remoteId === undefined &&
+        !conv.messages.some((message) => message.role === "user") &&
+        !state.loadingConversationIds[conv.id],
+    );
+    if (existingEmptyDraft) {
+      set({
+        activeConversationId: existingEmptyDraft.id,
+        conversationsError: null,
+      });
+      return;
+    }
+
+    const draft = createDraftConversation();
+    set((current) => ({
+      conversations: [draft, ...current.conversations],
+      activeConversationId: draft.id,
+      conversationsError: null,
     }));
   },
 
-  deleteConversation: (id) => {
-    set((state) => {
-      const remaining = state.conversations.filter((c) => c.id !== id);
-      const loading = withoutLoading(state.loadingConversationIds, id);
-      if (remaining.length === 0) {
-        const fallback = createWelcomeConversation();
-        return {
-          conversations: [fallback],
-          activeConversationId: fallback.id,
-          loadingConversationIds: loading,
-        };
+  deleteConversation: async (id) => {
+    const state = get();
+    const conversation = state.conversations.find((conv) => conv.id === id);
+    if (!conversation) return;
+    // Avoid deleting a conversation while its assistant request is running.
+    if (state.loadingConversationIds[id]) return;
+
+    if (conversation.remoteId !== undefined) {
+      try {
+        await aiService.deleteConversation(conversation.remoteId);
+      } catch (error) {
+        set({ conversationsError: getAiErrorMessage(error) });
+        return;
       }
-      const nextActiveId =
-        state.activeConversationId === id
-          ? remaining[0].id
-          : state.activeConversationId;
+    }
+
+    let nextActiveId = "";
+    set((current) => {
+      let remaining = current.conversations.filter((conv) => conv.id !== id);
+      let activeId = current.activeConversationId;
+      if (activeId === id) {
+        activeId = remaining[0]?.id ?? "";
+      }
+      if (remaining.length === 0) {
+        const fallback = createDraftConversation();
+        remaining = [fallback];
+        activeId = fallback.id;
+      }
+      nextActiveId = activeId;
       return {
         conversations: remaining,
-        activeConversationId: nextActiveId,
-        loadingConversationIds: loading,
+        activeConversationId: activeId,
+        loadingConversationIds: withoutLoading(
+          current.loadingConversationIds,
+          id,
+        ),
+        loadingHistoryIds: withoutLoading(current.loadingHistoryIds, id),
+        conversationsError: null,
       };
     });
+
+    if (nextActiveId) {
+      void get().loadConversationMessages(nextActiveId);
+    }
   },
 
   sendMessage: async (text) => {
@@ -124,7 +350,16 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
 
     const stateBefore = get();
     const targetId = stateBefore.activeConversationId;
-    if (stateBefore.loadingConversationIds[targetId]) return;
+    const targetConversation = stateBefore.conversations.find(
+      (conv) => conv.id === targetId,
+    );
+    if (!targetConversation) return;
+    if (
+      stateBefore.loadingConversationIds[targetId] ||
+      stateBefore.loadingHistoryIds[targetId]
+    ) {
+      return;
+    }
 
     const epoch = sessionEpoch;
     const userMessage: AiChatMessage = {
@@ -135,36 +370,53 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
     };
 
     set((state) => ({
-      conversations: state.conversations.map((conv) => {
-        if (conv.id !== targetId) return conv;
-        const shouldRename =
-          conv.title === DEFAULT_CONVERSATION_TITLE &&
-          !conv.messages.some((message) => message.role === "user");
-        return {
-          ...conv,
-          title: shouldRename
-            ? trimmed.length > 36
-              ? `${trimmed.slice(0, 36)}...`
-              : trimmed
-            : conv.title,
-          updatedAt: "À l'instant",
-          messages: [...conv.messages, userMessage],
-        };
-      }),
+      conversations: state.conversations.map((conv) =>
+        conv.id === targetId
+          ? {
+              ...conv,
+              updatedAt: "À l'instant",
+              messages: [...conv.messages, userMessage],
+            }
+          : conv,
+      ),
       loadingConversationIds: {
         ...state.loadingConversationIds,
         [targetId]: true,
       },
+      conversationsError: null,
     }));
 
     try {
-      const reply = await aiService.chat(trimmed);
+      let remoteId = targetConversation.remoteId;
+      if (remoteId === undefined) {
+        // First message of a draft: persist the conversation with an
+        // AI-resolved name before running the chat turn.
+        const created = await aiService.createConversation(trimmed);
+        remoteId = created.id;
+        if (epoch !== sessionEpoch) return;
+
+        set((state) => ({
+          conversations: state.conversations.map((conv) =>
+            conv.id === targetId
+              ? {
+                  ...conv,
+                  remoteId: created.id,
+                  title: created.name || conv.title,
+                  isDraft: false,
+                  messagesLoaded: true,
+                }
+              : conv,
+          ),
+        }));
+      }
+
+      const response = await aiService.chat(remoteId, trimmed);
       if (epoch !== sessionEpoch) return;
 
       const assistantMessage: AiChatMessage = {
         id: makeId("assistant"),
         role: "assistant",
-        content: reply.trim() || "I could not generate a response. Please try again.",
+        content: response.reply.trim() || "I could not generate a response. Please try again.",
         timestamp: formatTime(),
       };
 
@@ -173,8 +425,10 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
           conv.id === targetId
             ? {
                 ...conv,
+                remoteId: conv.remoteId ?? response.conversationId,
                 updatedAt: "À l'instant",
                 messages: [...conv.messages, assistantMessage],
+                messagesLoaded: true,
               }
             : conv,
         ),
@@ -214,11 +468,20 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
 
   resetChat: () => {
     sessionEpoch += 1;
-    const fresh = createWelcomeConversation();
-    set({
-      conversations: [fresh],
+    const fresh = createDraftConversation();
+    set((state) => ({
+      conversations: [
+        fresh,
+        ...state.conversations.filter(
+          (conv) =>
+            conv.remoteId !== undefined ||
+            conv.messages.some((message) => message.role === "user"),
+        ),
+      ],
       activeConversationId: fresh.id,
       loadingConversationIds: {},
-    });
+      loadingHistoryIds: {},
+      conversationsError: null,
+    }));
   },
 }));

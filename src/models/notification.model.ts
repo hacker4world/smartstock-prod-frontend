@@ -7,6 +7,11 @@ export enum NotificationType {
   STOCK_ALERT = "stock-alert",
   EVENT_REMINDER = "event-reminder",
   TASK_COMPLETED = "task-completed",
+  IMPORT_CONFIRMED = "import-confirmed",
+  EXPORT_CONFIRMED = "export-confirmed",
+  PURCHASE_REQUEST_CONFIRMED = "purchase-request-confirmed",
+  REQUEST_CONFIRMED = "request-confirmed",
+  RETURN_CONFIRMED = "return-confirmed",
 }
 
 /**
@@ -26,3 +31,5 @@ export interface UnseenNotificationsData {
   items: InboxNotification[];
   unseenCount: number;
 }
+
+export type AllNotificationsData = UnseenNotificationsData;

@@ -248,6 +248,21 @@ export function DashboardHeader({ onOpenMobileMenu }: DashboardHeaderProps) {
                 </ul>
               )}
             </div>
+
+            <div className="border-t px-3 py-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="w-full justify-center text-xs"
+                onClick={() => {
+                  setNotifOpen(false);
+                  navigate("/notifications");
+                }}
+              >
+                Voir toutes les notifications
+              </Button>
+            </div>
           </PopoverContent>
         </Popover>
         )}

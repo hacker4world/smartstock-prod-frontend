@@ -66,6 +66,8 @@ import { AuthGuard } from "./components/guards/AuthGuard";
 import { HomeRedirect } from "./components/guards/HomeRedirect";
 import { PermissionName } from "./models/permissions.enum";
 import { AiAssistant } from "./pages/AiAssistant";
+import { NotificationsPage } from "./pages/notifications/NotificationsPage";
+import { NotFound } from "./pages/NotFound";
 
 const queryClient = new QueryClient();
 
@@ -564,6 +566,16 @@ const App = () => (
               }
             />
 
+            {/* ── Notifications ── */}
+            <Route
+              path="/notifications"
+              element={
+                <AuthGuard permission={PermissionName.RECEIVE_NOTIFICATIONS}>
+                  <NotificationsPage />
+                </AuthGuard>
+              }
+            />
+
             {/* ── Permissions (auth only, likely admin-only) ── */}
             <Route
               path="/permissions"
@@ -599,6 +611,9 @@ const App = () => (
                 </AuthGuard>
               }
             />
+
+            {/* ── Catch-all: unknown routes ── */}
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
       </TooltipProvider>

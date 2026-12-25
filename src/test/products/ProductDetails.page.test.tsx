@@ -444,17 +444,28 @@ describe("ProductDetails page", () => {
     ).toBeInTheDocument();
   });
 
-  it("stops loading and shows an error for a non-numeric product id", async () => {
+  it("stops loading and shows the 404 page for a non-numeric product id", async () => {
     renderPage("abc");
 
     expect(
-      await screen.findByText("Produit introuvable"),
+      await screen.findByRole("heading", { name: "Page introuvable" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByText("Chargement du produit..."),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows the 404 page when the product does not exist", async () => {
+    mocks.getById.mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 404, data: { message: "Produit introuvable" } },
+      message: "Request failed with status code 404",
+    });
+
+    renderPage();
+
     expect(
-      screen.getByText("Identifiant de produit invalide."),
+      await screen.findByRole("heading", { name: "Page introuvable" }),
     ).toBeInTheDocument();
   });
 });

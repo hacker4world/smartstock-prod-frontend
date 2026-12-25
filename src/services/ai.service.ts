@@ -4,6 +4,43 @@ import { apiClient } from "./axios.client";
 
 export interface AiChatResponse {
   reply: string;
+  conversationId: number;
+}
+
+export type AiMessageRole = "user" | "assistant" | "tool";
+
+export type AiMessageType =
+  | "user_message"
+  | "assistant_message"
+  | "reasoning"
+  | "tool_call"
+  | "tool_result"
+  | "final_message";
+
+export interface AiStoredMessage {
+  id: number;
+  sequence: number;
+  turnId: number | null;
+  role: AiMessageRole;
+  type: AiMessageType;
+  content: string | null;
+  toolCallId: string | null;
+  toolName: string | null;
+  toolArguments: string | null;
+  createdAt: string;
+}
+
+export interface AiConversationSummary {
+  id: number;
+  name: string;
+}
+
+export interface AiConversationDetail {
+  id: number;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  messages: AiStoredMessage[];
 }
 
 function extractServerMessage(error: unknown): string | null {
@@ -57,17 +94,65 @@ export function getAiErrorMessage(error: unknown): string {
 }
 
 export const aiService = {
+  /** GET /ai/conversations — summaries (id + AI-generated name) of owned conversations. */
+  async listConversations(): Promise<AiConversationSummary[]> {
+    const response =
+      await apiClient.get<ApiResponse<AiConversationSummary[]>>(
+        "/ai/conversations",
+      );
+    const conversations = response.data?.data;
+    if (!Array.isArray(conversations)) {
+      throw new Error("The server returned an unexpected conversations list.");
+    }
+    return conversations;
+  },
+
+  /** GET /ai/conversations/:id — one owned conversation with its ordered messages. */
+  async getConversation(id: number): Promise<AiConversationDetail> {
+    const response = await apiClient.get<ApiResponse<AiConversationDetail>>(
+      `/ai/conversations/${id}`,
+    );
+    const conversation = response.data?.data;
+    if (!conversation || !Array.isArray(conversation.messages)) {
+      throw new Error("The server returned an unexpected conversation.");
+    }
+    return conversation;
+  },
+
+  /**
+   * POST /ai/conversations — creates a conversation. Pass the first user
+   * message so the AI can resolve a meaningful conversation name.
+   */
+  async createConversation(
+    message?: string,
+  ): Promise<AiConversationSummary> {
+    const response = await apiClient.post<ApiResponse<AiConversationSummary>>(
+      "/ai/conversations",
+      message ? { message } : {},
+    );
+    const conversation = response.data?.data;
+    if (!conversation || typeof conversation.id !== "number") {
+      throw new Error("The server returned an unexpected conversation.");
+    }
+    return conversation;
+  },
+
+  /** DELETE /ai/conversations/:id — deletes an owned conversation and its messages. */
+  async deleteConversation(id: number): Promise<void> {
+    await apiClient.delete(`/ai/conversations/${id}`);
+  },
+
   /** POST /ai/chat — runs the SmartStock agent and returns its Markdown reply. */
-  async chat(message: string): Promise<string> {
+  async chat(conversationId: number, message: string): Promise<AiChatResponse> {
     const response = await apiClient.post<ApiResponse<AiChatResponse>>(
       "/ai/chat",
-      { message },
+      { conversationId, message },
       { timeout: 180000 },
     );
-    const reply = response.data?.data?.reply;
-    if (typeof reply !== "string") {
+    const data = response.data?.data;
+    if (!data || typeof data.reply !== "string") {
       throw new Error("The assistant returned an unexpected response.");
     }
-    return reply;
+    return data;
   },
 };

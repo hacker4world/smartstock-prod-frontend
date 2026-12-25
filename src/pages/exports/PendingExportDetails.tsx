@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { NotFound } from "@/pages/NotFound";
+import { isNotFoundError, isValidId } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { ConfirmActionModal } from "@/components/reusables/ConfirmActionModal";
@@ -29,6 +31,7 @@ export function PendingExportDetails() {
   const [exportData, setExportData] = useState<ExportEntity | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
 
   // 2. ALL hooks must be called unconditionally at the top level
   const {
@@ -47,11 +50,22 @@ export function PendingExportDetails() {
 
   useEffect(() => {
     async function loadExport() {
+      const exportId = Number(id);
+      if (!isValidId(exportId)) {
+        setNotFound(true);
+        setIsLoading(false);
+        return;
+      }
       try {
         setIsLoading(true);
-        const response = await findOneExport(Number(id));
+        setNotFound(false);
+        const response = await findOneExport(exportId);
         setExportData(response.data);
       } catch (err: any) {
+        if (isNotFoundError(err)) {
+          setNotFound(true);
+          return;
+        }
         setFetchError(
           err.response?.data?.message ||
             "Erreur lors du chargement de la sortie",
@@ -72,6 +86,10 @@ export function PendingExportDetails() {
         </div>
       </DashboardLayout>
     );
+  }
+
+  if (notFound) {
+    return <NotFound />;
   }
 
   if (!exportData || fetchError) {

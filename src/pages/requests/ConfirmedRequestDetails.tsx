@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { NotFound } from "@/pages/NotFound";
+import { isNotFoundError, isValidId } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { RequestDetailsView } from "@/components/requests/RequestDetailsView";
@@ -27,6 +29,7 @@ export function ConfirmedRequestDetails() {
   );
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
 
   // 2. Hook for handling actions
   const {
@@ -41,11 +44,22 @@ export function ConfirmedRequestDetails() {
 
   useEffect(() => {
     async function loadRequest() {
+      const requestId = Number(id);
+      if (!isValidId(requestId)) {
+        setNotFound(true);
+        setIsLoading(false);
+        return;
+      }
       try {
         setIsLoading(true);
-        const response = await findRequestById(Number(id));
+        setNotFound(false);
+        const response = await findRequestById(requestId);
         setRequestData(response.data);
       } catch (err: any) {
+        if (isNotFoundError(err)) {
+          setNotFound(true);
+          return;
+        }
         setFetchError(
           err.response?.data?.message ||
             "Erreur lors du chargement de la demande",
@@ -67,6 +81,10 @@ export function ConfirmedRequestDetails() {
         </div>
       </DashboardLayout>
     );
+  }
+
+  if (notFound) {
+    return <NotFound />;
   }
 
   if (!requestData || fetchError) {

@@ -2,6 +2,8 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { NotFound } from "@/pages/NotFound";
+import { isNotFoundError, isValidId } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -182,18 +184,28 @@ export function ConstructionSiteHistory() {
   // ── Site (for the informations tab & the header) ──
   const [site, setSite] = useState<SiteModel | null>(null);
   const [siteLoading, setSiteLoading] = useState(false);
+  const [siteNotFound, setSiteNotFound] = useState(false);
   const [completeModalOpen, setCompleteModalOpen] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
 
   const fetchSite = useCallback(async () => {
-    if (!siteId) return;
+    if (!isValidId(siteId)) {
+      setSiteNotFound(true);
+      setSiteLoading(false);
+      return;
+    }
+    setSiteNotFound(false);
     setSiteLoading(true);
     try {
       const response = await getConstructionSite(siteId);
       setSite(mapToSiteModel(response.data));
-    } catch (err: any) {
+    } catch (err: unknown) {
+      if (isNotFoundError(err)) {
+        setSiteNotFound(true);
+        return;
+      }
       toast.error("Erreur lors du chargement du chantier", {
-        description: err?.message,
+        description: err instanceof Error ? err.message : "Erreur inconnue",
       });
     } finally {
       setSiteLoading(false);
@@ -257,13 +269,14 @@ export function ConstructionSiteHistory() {
 
   // ── Fetch functions ──────────────────────────────
   const fetchExports = async (page: number) => {
-    if (!siteId) return;
+    if (!isValidId(siteId)) return;
     setExportsLoading(true);
     try {
       const response = await getSiteExports(siteId, page, exportsPageSize);
       setExports(response.data.items);
       setExportsTotal(response.data.total);
     } catch (err: any) {
+      if (isNotFoundError(err)) return;
       toast.error("Erreur lors du chargement des sorties", {
         description: err?.message,
       });
@@ -273,13 +286,14 @@ export function ConstructionSiteHistory() {
   };
 
   const fetchRequests = async (page: number) => {
-    if (!siteId) return;
+    if (!isValidId(siteId)) return;
     setRequestsLoading(true);
     try {
       const response = await getSiteRequests(siteId, page, requestsPageSize);
       setRequests(response.data.items);
       setRequestsTotal(response.data.total);
     } catch (err: any) {
+      if (isNotFoundError(err)) return;
       toast.error("Erreur lors du chargement des demandes", {
         description: err?.message,
       });
@@ -289,13 +303,14 @@ export function ConstructionSiteHistory() {
   };
 
   const fetchReturns = async (page: number) => {
-    if (!siteId) return;
+    if (!isValidId(siteId)) return;
     setReturnsLoading(true);
     try {
       const response = await getSiteReturns(siteId, page, returnsPageSize);
       setReturns(response.data.items);
       setReturnsTotal(response.data.total);
     } catch (err: any) {
+      if (isNotFoundError(err)) return;
       toast.error("Erreur lors du chargement des retours", {
         description: err?.message,
       });
@@ -305,7 +320,7 @@ export function ConstructionSiteHistory() {
   };
 
   const fetchTasks = async () => {
-    if (!siteId) return;
+    if (!isValidId(siteId)) return;
     setTasksLoading(true);
     try {
       const response = await getAllTasks();
@@ -363,6 +378,7 @@ export function ConstructionSiteHistory() {
   };
 
   const fetchCalendarEvents = useCallback(async () => {
+    if (!isValidId(siteId)) return;
     const month = calendarCurrentDate.getMonth() + 1;
     const year = calendarCurrentDate.getFullYear();
 
@@ -377,6 +393,7 @@ export function ConstructionSiteHistory() {
       const mapped = mapApiDataToEvents(response.data);
       setCalendarEvents(mapped);
     } catch (err: any) {
+      if (isNotFoundError(err)) return;
       const msg = err?.message ?? "Erreur inconnue";
       setCalendarError(msg);
       toast.error("Impossible de charger le calendrier", { description: msg });
@@ -489,6 +506,10 @@ export function ConstructionSiteHistory() {
 
   const tabTriggerClass =
     "gap-2 rounded-lg py-2 text-xs font-medium data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm sm:text-sm";
+
+  if (siteNotFound) {
+    return <NotFound />;
+  }
 
   return (
     <DashboardLayout>

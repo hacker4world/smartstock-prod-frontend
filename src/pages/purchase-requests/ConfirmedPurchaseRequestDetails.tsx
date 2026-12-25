@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { NotFound } from "@/pages/NotFound";
+import { isNotFoundError, isValidId } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { PurchaseRequestDetailsView } from "@/components/purchase-requests/PurchaseRequestDetailsView";
@@ -18,14 +20,26 @@ export function ConfirmedPurchaseRequestDetails() {
   );
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
     async function loadRequest() {
+      const requestId = Number(id);
+      if (!isValidId(requestId)) {
+        setNotFound(true);
+        setIsLoading(false);
+        return;
+      }
       try {
         setIsLoading(true);
-        const response = await findPurchaseRequestById(Number(id));
+        setNotFound(false);
+        const response = await findPurchaseRequestById(requestId);
         setRequestData(response.data);
       } catch (err: any) {
+        if (isNotFoundError(err)) {
+          setNotFound(true);
+          return;
+        }
         setFetchError(
           err.response?.data?.message ||
             "Erreur lors du chargement de la demande d’achat",
@@ -46,6 +60,10 @@ export function ConfirmedPurchaseRequestDetails() {
         </div>
       </DashboardLayout>
     );
+  }
+
+  if (notFound) {
+    return <NotFound />;
   }
 
   if (!requestData || fetchError) {

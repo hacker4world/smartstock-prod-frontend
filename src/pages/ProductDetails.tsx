@@ -9,6 +9,8 @@ import {
 } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { NotFound } from "@/pages/NotFound";
+import { isNotFoundError, isValidId } from "@/lib/api-error";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1943,6 +1945,7 @@ export function ProductDetails() {
   const [article, setArticle] = useState<ArticleModel | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
 
   // ── Page tab ─────────────────────────────────────────
   // Allows deep-linking straight to the edit form (e.g. from the product list)
@@ -1955,17 +1958,22 @@ export function ProductDetails() {
 
   // ── Fetch product ────────────────────────────────────
   const fetchProduct = useCallback(async () => {
-    if (!Number.isFinite(productId) || productId <= 0) {
-      setError("Identifiant de produit invalide.");
+    if (!isValidId(productId)) {
+      setNotFound(true);
       setLoading(false);
       return;
     }
+    setNotFound(false);
     setLoading(true);
     setError(null);
     try {
       const response = await productClient.getById(productId);
       setArticle(productToArticleModel(response.data.data));
     } catch (err: unknown) {
+      if (isNotFoundError(err)) {
+        setNotFound(true);
+        return;
+      }
       const message = extractApiErrorMessage(
         err,
         "Erreur lors du chargement du produit",
@@ -2002,6 +2010,11 @@ export function ProductDetails() {
         </div>
       </DashboardLayout>
     );
+  }
+
+  // ── Not found state ──────────────────────────────────
+  if (notFound) {
+    return <NotFound />;
   }
 
   // ── Error state ──────────────────────────────────────

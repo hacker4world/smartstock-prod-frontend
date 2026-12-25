@@ -17,10 +17,17 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const aiEnabled = useAiSettingsStore((state) => state.enabled);
   const fetchAiSettings = useAiSettingsStore((state) => state.fetchSettings);
   const setAgentOpen = useAiAgentStore((state) => state.setOpen);
+  const fetchConversations = useAiAgentStore(
+    (state) => state.fetchConversations,
+  );
 
   useEffect(() => {
     void fetchAiSettings();
   }, [fetchAiSettings]);
+
+  useEffect(() => {
+    void fetchConversations();
+  }, [fetchConversations]);
 
   useEffect(() => {
     if (!aiEnabled) setAgentOpen(false);

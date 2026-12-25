@@ -188,6 +188,10 @@ export function AiAssistant() {
     conversations,
     activeConversationId,
     loadingConversationIds,
+    loadingHistoryIds,
+    conversationsLoading,
+    conversationsError,
+    fetchConversations,
     selectConversation,
     createNewConversation,
     deleteConversation,
@@ -228,6 +232,10 @@ export function AiAssistant() {
   const isActiveLoading = Boolean(
     loadingConversationIds[activeConversation?.id ?? activeConversationId],
   );
+  const isHistoryLoading = Boolean(
+    loadingHistoryIds[activeConversation?.id ?? activeConversationId],
+  );
+  const isBusy = isActiveLoading || isHistoryLoading;
 
   /**
    * The store seeds every conversation with a welcome message. On the full page
@@ -238,7 +246,7 @@ export function AiAssistant() {
   const visibleMessages = hasUserMessage
     ? messages.filter((message, index) => !(index === 0 && message.role === "assistant"))
     : [];
-  const showHero = visibleMessages.length === 0;
+  const showHero = visibleMessages.length === 0 && !isHistoryLoading;
 
   const filteredConversations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -263,6 +271,10 @@ export function AiAssistant() {
   useEffect(() => {
     if (!aiSettingsInitialized) void fetchAiSettings();
   }, [aiSettingsInitialized, fetchAiSettings]);
+
+  useEffect(() => {
+    void fetchConversations();
+  }, [fetchConversations]);
 
   useEffect(() => {
     window.localStorage.setItem(
@@ -330,7 +342,7 @@ export function AiAssistant() {
   };
 
   const handleSend = () => {
-    if (!draft.trim() || isActiveLoading) return;
+    if (!draft.trim() || isBusy) return;
     nearBottomRef.current = true;
     void sendMessage(draft);
     setDraft("");
@@ -340,7 +352,7 @@ export function AiAssistant() {
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      if (!isActiveLoading) handleSend();
+      if (!isBusy) handleSend();
     }
   };
 
@@ -450,9 +462,19 @@ export function AiAssistant() {
             Historique
           </p>
           <span className="rounded-full bg-sidebar-accent px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground">
-            {filteredConversations.length}
+            {conversationsLoading ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              filteredConversations.length
+            )}
           </span>
         </div>
+
+        {conversationsError && (
+          <div className="mb-2 rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 py-2 text-[11px] leading-relaxed text-destructive">
+            {conversationsError}
+          </div>
+        )}
 
         {filteredConversations.length === 0 ? (
           <div className="flex flex-col items-center px-3 py-10 text-center">
@@ -475,7 +497,11 @@ export function AiAssistant() {
             {filteredConversations.map((conv) => {
               const isActive = conv.id === activeConversation?.id;
               const lastMsg = conv.messages[conv.messages.length - 1];
-              const preview = lastMsg ? toPreview(lastMsg.content) : "";
+              const preview = lastMsg
+                ? toPreview(lastMsg.content)
+                : conv.remoteId !== undefined && !conv.messagesLoaded
+                  ? "Ouvrir pour charger l'historique"
+                  : "";
 
               return (
                 <div
@@ -534,7 +560,7 @@ export function AiAssistant() {
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      deleteConversation(conv.id);
+                      void deleteConversation(conv.id);
                     }}
                     title="Supprimer la conversation"
                     aria-label={`Supprimer ${conv.title}`}
@@ -834,12 +860,12 @@ export function AiAssistant() {
                         key={item.title}
                         type="button"
                         onClick={() => {
-                          if (!isActiveLoading) {
+                          if (!isBusy) {
                             nearBottomRef.current = true;
                             void sendMessage(item.prompt);
                           }
                         }}
-                        disabled={isActiveLoading}
+                        disabled={isBusy}
                         style={{ animationDelay: `${index * 70}ms` }}
                         className="group relative animate-ai-message-in overflow-hidden rounded-2xl border border-border/70 bg-card/70 p-3 text-left shadow-sm backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-500/40 hover:bg-card hover:shadow-[0_18px_40px_-20px_rgba(16,185,129,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:cursor-not-allowed disabled:opacity-50 sm:p-3.5"
                       >
@@ -880,7 +906,13 @@ export function AiAssistant() {
                 </div>
 
                 <div className="space-y-6">
-                  {visibleMessages.map((msg) => {
+                  {isHistoryLoading ? (
+                    <div className="flex animate-ai-message-in items-center justify-center gap-2 py-14 text-sm text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Chargement de la conversation…
+                    </div>
+                  ) : (
+                    visibleMessages.map((msg) => {
                     const isUser = msg.role === "user";
                     const isCopied = copiedId === msg.id;
 
@@ -969,7 +1001,8 @@ export function AiAssistant() {
                         </div>
                       </div>
                     );
-                  })}
+                  })
+                  )}
 
                   {isActiveLoading && <ThinkingIndicator />}
                 </div>
@@ -1016,7 +1049,7 @@ export function AiAssistant() {
                   <button
                     type="button"
                     onClick={handleSend}
-                    disabled={!draft.trim() || isActiveLoading}
+                    disabled={!draft.trim() || isBusy}
                     aria-label="Envoyer le message"
                     className="mb-1.5 inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 px-3 text-sm font-semibold text-white shadow-[0_10px_22px_-10px_rgba(16,185,129,0.9)] transition-all hover:brightness-105 active:scale-95 disabled:cursor-not-allowed disabled:from-muted disabled:to-muted disabled:text-muted-foreground disabled:shadow-none sm:px-4"
                   >

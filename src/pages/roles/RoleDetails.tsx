@@ -23,6 +23,8 @@ import {
   Users,
 } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { NotFound } from "@/pages/NotFound";
+import { isNotFoundError, isValidId } from "@/lib/api-error";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import {
   ProductFormActions,
@@ -911,6 +913,7 @@ export function RoleDetails() {
   const [role, setRole] = useState<RoleResponse | null>(null);
   const [loadingRole, setLoadingRole] = useState(true);
   const [roleError, setRoleError] = useState<string | null>(null);
+  const [roleNotFound, setRoleNotFound] = useState(false);
 
   // ── Role users ───────────────────────────────────────
   const [users, setUsers] = useState<Account[]>([]);
@@ -937,18 +940,23 @@ export function RoleDetails() {
 
   const fetchRole = useCallback(
     async (showLoader = true) => {
-      if (!Number.isFinite(roleId) || roleId <= 0) {
-        setRoleError("Identifiant de rôle invalide.");
+      if (!isValidId(roleId)) {
+        setRoleNotFound(true);
         setLoadingRole(false);
         return;
       }
 
+      setRoleNotFound(false);
       if (showLoader) setLoadingRole(true);
       setRoleError(null);
       try {
         const response = await getRoleById(roleId);
         setRole(response.data);
       } catch (err: unknown) {
+        if (isNotFoundError(err)) {
+          setRoleNotFound(true);
+          return;
+        }
         const message = extractApiErrorMessage(
           err,
           "Erreur lors du chargement du rôle",
@@ -1089,6 +1097,11 @@ export function RoleDetails() {
         </div>
       </DashboardLayout>
     );
+  }
+
+  // ── Not found state ──────────────────────────────────
+  if (roleNotFound) {
+    return <NotFound />;
   }
 
   // ── Error state ──────────────────────────────────────

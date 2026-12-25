@@ -1,5 +1,6 @@
 import {
   ArrowUpRight,
+  Bell,
   Bolt,
   Box,
   Calendar,
@@ -19,7 +20,6 @@ import {
   ListRestart,
   Lock,
   LogOut,
-  Package,
   PackageCheck,
   PackageX,
   Percent,
@@ -47,6 +47,7 @@ import { useAiSettingsStore } from "@/store/aiSettingsStore";
 import { PermissionName } from "@/models/permissions.enum";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout } from "@/services/account.service";
+import logo from "@/assets/logo.jpg";
 import type { Account } from "@/models/Account.model";
 import { PrismMascot } from "@/components/ai/AiAgentWidget";
 import {
@@ -196,6 +197,13 @@ const navigationItems: NavItem[] = [
         section: "operations",
       },
     ],
+  },
+  {
+    title: "Notifications",
+    url: "/notifications",
+    icon: Bell,
+    permission: PermissionName.RECEIVE_NOTIFICATIONS,
+    section: "operations",
   },
   {
     title: "Chantiers",
@@ -376,8 +384,12 @@ function SidebarLogo({
         collapsed ? "justify-center px-0" : "gap-3 px-5",
       )}
     >
-      <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-emerald-600 text-primary-foreground shadow-lg shadow-primary/25 ring-1 ring-inset ring-white/15">
-        <Package className="h-[21px] w-[21px]" strokeWidth={2.2} />
+      <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white shadow-lg shadow-primary/25 ring-1 ring-inset ring-white/15">
+        <img
+          src={logo}
+          alt="SmartStock"
+          className="h-full w-full object-cover"
+        />
       </div>
       {!collapsed && (
         <div className="min-w-0 animate-fade-in">

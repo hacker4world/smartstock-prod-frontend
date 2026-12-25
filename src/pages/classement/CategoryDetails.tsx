@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { NotFound } from "@/pages/NotFound";
+import { isNotFoundError, isValidId } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -69,6 +71,7 @@ export function CategoryDetails() {
   const [category, setCategory] = useState<CategoryModel | null>(null);
   const [categoryLoading, setCategoryLoading] = useState(true);
   const [categoryError, setCategoryError] = useState<string | null>(null);
+  const [categoryNotFound, setCategoryNotFound] = useState(false);
 
   // ── Tab state ───────────────────────────────────────
   const [activeTab, setActiveTab] = useState<TabValue>("products");
@@ -114,7 +117,12 @@ export function CategoryDetails() {
 
   // ── Fetch category ──────────────────────────────────
   const fetchCategory = useCallback(async () => {
-    if (!categoryId) return;
+    if (!isValidId(categoryId)) {
+      setCategoryNotFound(true);
+      setCategoryLoading(false);
+      return;
+    }
+    setCategoryNotFound(false);
     setCategoryLoading(true);
     setCategoryError(null);
     try {
@@ -129,6 +137,10 @@ export function CategoryDetails() {
         updatedAt: cat.updatedAt,
       });
     } catch (err: unknown) {
+      if (isNotFoundError(err)) {
+        setCategoryNotFound(true);
+        return;
+      }
       const message =
         err instanceof Error
           ? err.message
@@ -228,6 +240,11 @@ export function CategoryDetails() {
         </div>
       </DashboardLayout>
     );
+  }
+
+  // ── Not found state ─────────────────────────────────
+  if (categoryNotFound) {
+    return <NotFound />;
   }
 
   // ── Error state ─────────────────────────────────────

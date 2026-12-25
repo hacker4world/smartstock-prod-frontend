@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { NotFound } from "@/pages/NotFound";
+import { isNotFoundError, isValidId } from "@/lib/api-error";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -84,6 +86,7 @@ export function ManufacturerDetails() {
   const [manufacturerError, setManufacturerError] = useState<string | null>(
     null,
   );
+  const [manufacturerNotFound, setManufacturerNotFound] = useState(false);
 
   // ── Stats ──────────────────────────────────────────────
   const [stats, setStats] = useState<{ importCount: number } | null>(null);
@@ -132,13 +135,22 @@ export function ManufacturerDetails() {
 
   // ── Fetch manufacturer ─────────────────────────────────
   const fetchManufacturer = useCallback(async () => {
-    if (!manufacturerId) return;
+    if (!isValidId(manufacturerId)) {
+      setManufacturerNotFound(true);
+      setManufacturerLoading(false);
+      return;
+    }
+    setManufacturerNotFound(false);
     setManufacturerLoading(true);
     setManufacturerError(null);
     try {
       const response = await getManufacturerById(manufacturerId);
       setManufacturer(response.data);
     } catch (err: unknown) {
+      if (isNotFoundError(err)) {
+        setManufacturerNotFound(true);
+        return;
+      }
       const message =
         err instanceof Error
           ? err.message
@@ -258,6 +270,11 @@ export function ManufacturerDetails() {
         </div>
       </DashboardLayout>
     );
+  }
+
+  // ── Not found state ────────────────────────────────────
+  if (manufacturerNotFound) {
+    return <NotFound />;
   }
 
   // ── Error state ────────────────────────────────────────

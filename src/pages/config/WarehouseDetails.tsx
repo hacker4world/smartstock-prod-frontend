@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { NotFound } from "@/pages/NotFound";
+import { isNotFoundError, isValidId } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -84,6 +86,7 @@ export function WarehouseDetails() {
   const [warehouse, setWarehouse] = useState<WarehouseModel | null>(null);
   const [warehouseLoading, setWarehouseLoading] = useState(true);
   const [warehouseError, setWarehouseError] = useState<string | null>(null);
+  const [warehouseNotFound, setWarehouseNotFound] = useState(false);
 
   // ── Outer tab (informations / edit) ────────────────────
   const [outerTab, setOuterTab] = useState<OuterTabValue>("informations");
@@ -129,13 +132,22 @@ export function WarehouseDetails() {
 
   // ── Fetch warehouse ────────────────────────────────────
   const fetchWarehouse = useCallback(async () => {
-    if (!warehouseId) return;
+    if (!isValidId(warehouseId)) {
+      setWarehouseNotFound(true);
+      setWarehouseLoading(false);
+      return;
+    }
+    setWarehouseNotFound(false);
     setWarehouseLoading(true);
     setWarehouseError(null);
     try {
       const response = await getWarehouseById(warehouseId);
       setWarehouse(response.data);
     } catch (err: unknown) {
+      if (isNotFoundError(err)) {
+        setWarehouseNotFound(true);
+        return;
+      }
       const message =
         err instanceof Error
           ? err.message
@@ -275,6 +287,11 @@ export function WarehouseDetails() {
         </div>
       </DashboardLayout>
     );
+  }
+
+  // ── Not found state ────────────────────────────────────
+  if (warehouseNotFound) {
+    return <NotFound />;
   }
 
   // ── Error state ────────────────────────────────────────

@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { NotFound } from "@/pages/NotFound";
+import { isNotFoundError, isValidId } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -69,6 +71,7 @@ export function UnitDetails() {
   const [unit, setUnit] = useState<UnitModel | null>(null);
   const [unitLoading, setUnitLoading] = useState(true);
   const [unitError, setUnitError] = useState<string | null>(null);
+  const [unitNotFound, setUnitNotFound] = useState(false);
 
   // ── Outer tab ──────────────────────────────────────────
   const [outerTab, setOuterTab] = useState<OuterTabValue>("informations");
@@ -104,13 +107,22 @@ export function UnitDetails() {
 
   // ── Fetch unit ─────────────────────────────────────────
   const fetchUnit = useCallback(async () => {
-    if (!unitId) return;
+    if (!isValidId(unitId)) {
+      setUnitNotFound(true);
+      setUnitLoading(false);
+      return;
+    }
+    setUnitNotFound(false);
     setUnitLoading(true);
     setUnitError(null);
     try {
       const response = await getUnitById(unitId);
       setUnit(response.data);
     } catch (err: unknown) {
+      if (isNotFoundError(err)) {
+        setUnitNotFound(true);
+        return;
+      }
       const message =
         err instanceof Error
           ? err.message
@@ -204,6 +216,11 @@ export function UnitDetails() {
         </div>
       </DashboardLayout>
     );
+  }
+
+  // ── Not found state ────────────────────────────────────
+  if (unitNotFound) {
+    return <NotFound />;
   }
 
   // ── Error state ────────────────────────────────────────

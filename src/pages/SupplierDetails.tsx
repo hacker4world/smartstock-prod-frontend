@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { NotFound } from "@/pages/NotFound";
+import { isNotFoundError, isValidId } from "@/lib/api-error";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -85,6 +87,7 @@ export function SupplierDetails() {
   const [supplier, setSupplier] = useState<SupplierModel | null>(null);
   const [supplierLoading, setSupplierLoading] = useState(true);
   const [supplierError, setSupplierError] = useState<string | null>(null);
+  const [supplierNotFound, setSupplierNotFound] = useState(false);
 
   // ── Stats ──────────────────────────────────────────────
   const [stats, setStats] = useState<{
@@ -145,13 +148,22 @@ export function SupplierDetails() {
 
   // ── Fetch supplier ─────────────────────────────────────
   const fetchSupplier = useCallback(async () => {
-    if (!supplierId) return;
+    if (!isValidId(supplierId)) {
+      setSupplierNotFound(true);
+      setSupplierLoading(false);
+      return;
+    }
+    setSupplierNotFound(false);
     setSupplierLoading(true);
     setSupplierError(null);
     try {
       const response = await getSupplierById(supplierId);
       setSupplier(response.data);
     } catch (err: unknown) {
+      if (isNotFoundError(err)) {
+        setSupplierNotFound(true);
+        return;
+      }
       const message =
         err instanceof Error
           ? err.message
@@ -309,6 +321,11 @@ export function SupplierDetails() {
         </div>
       </DashboardLayout>
     );
+  }
+
+  // ── Not found state ────────────────────────────────────
+  if (supplierNotFound) {
+    return <NotFound />;
   }
 
   // ── Error state ────────────────────────────────────────

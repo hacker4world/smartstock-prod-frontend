@@ -10,6 +10,7 @@ import {
   Warehouse,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import logo from "@/assets/logo.jpg";
 
 type AuthMode = "login" | "signup" | "reset";
 
@@ -72,8 +73,12 @@ export function AuthLayout({ mode, children }: AuthLayoutProps) {
         <div className="relative z-10 flex h-full flex-col p-10 xl:p-14">
           {/* Brand */}
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-green shadow-glow ring-1 ring-white/20">
-              <Boxes className="h-6 w-6 text-white" />
+            <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl bg-white shadow-glow ring-1 ring-white/20">
+              <img
+                src={logo}
+                alt="SmartStock"
+                className="h-full w-full object-cover"
+              />
             </div>
             <div>
               <p className="text-lg font-semibold tracking-tight">
@@ -205,8 +210,12 @@ export function AuthLayout({ mode, children }: AuthLayoutProps) {
         {/* Mobile top bar */}
         <div className="relative z-10 flex items-center justify-between px-5 py-5 sm:px-8 lg:hidden">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-green shadow-glow">
-              <Boxes className="h-5 w-5 text-white" />
+            <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-white shadow-glow ring-1 ring-black/5">
+              <img
+                src={logo}
+                alt="SmartStock"
+                className="h-full w-full object-cover"
+              />
             </div>
             <div>
               <p className="text-sm font-semibold leading-none text-foreground">

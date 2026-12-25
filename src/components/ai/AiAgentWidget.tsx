@@ -150,6 +150,7 @@ export function AiAgentWidget() {
   const {
     isOpen,
     loadingConversationIds,
+    loadingHistoryIds,
     conversations,
     activeConversationId,
     toggleOpen,
@@ -163,6 +164,10 @@ export function AiAgentWidget() {
   const isLoading = Boolean(
     loadingConversationIds[activeConversation?.id ?? activeConversationId],
   );
+  const isHistoryLoading = Boolean(
+    loadingHistoryIds[activeConversation?.id ?? activeConversationId],
+  );
+  const isBusy = isLoading || isHistoryLoading;
 
   const [input, setInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -182,7 +187,7 @@ export function AiAgentWidget() {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || isLoading) return;
+    if (!input.trim() || isBusy) return;
     void sendMessage(input);
     setInput("");
   };
@@ -261,6 +266,17 @@ export function AiAgentWidget() {
 
           {/* Messages */}
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
+            {isHistoryLoading && (
+              <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-emerald-500" />
+                Chargement de la conversation…
+              </div>
+            )}
+            {!isHistoryLoading && messages.length === 0 && (
+              <div className="flex items-center justify-center py-8 text-xs text-muted-foreground">
+                Posez une question pour démarrer la conversation.
+              </div>
+            )}
             {messages.map((msg) => {
               const isUser = msg.role === "user";
               return (
@@ -313,9 +329,9 @@ export function AiAgentWidget() {
               <button
                 key={prompt.label}
                 type="button"
-                disabled={isLoading}
+                disabled={isBusy}
                 onClick={() => {
-                  if (!isLoading) void sendMessage(prompt.prompt);
+                  if (!isBusy) void sendMessage(prompt.prompt);
                 }}
                 className="shrink-0 rounded-full border border-border bg-background/80 px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:border-emerald-600/50 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -340,7 +356,7 @@ export function AiAgentWidget() {
               />
               <button
                 type="submit"
-                disabled={!input.trim() || isLoading}
+                disabled={!input.trim() || isBusy}
                 aria-label="Envoyer le message"
                 className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-700 text-white transition-colors hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-40"
               >
@@ -348,9 +364,11 @@ export function AiAgentWidget() {
               </button>
             </div>
             <p className="mt-1.5 text-center text-[10px] text-muted-foreground">
-              {isLoading
-                ? "Analyse des données SmartStock en cours…"
-                : "Connecté à SmartStock • Données en direct"}
+              {isHistoryLoading
+                ? "Chargement de la conversation…"
+                : isLoading
+                  ? "Analyse des données SmartStock en cours…"
+                  : "Connecté à SmartStock • Données en direct"}
             </p>
           </form>
         </section>
