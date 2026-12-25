@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import type { AiAgentFeedbackEvent } from "@/models/AiAgentFeedback.model";
+import { subscribeToAgentFeedback } from "@/services/agent-feedback.service";
 import {
   aiService,
   getAiErrorMessage,
@@ -118,10 +120,23 @@ function withoutLoading(
   return next;
 }
 
+function withoutKey<T>(
+  record: Record<string, T>,
+  key: string,
+): Record<string, T> {
+  const next = { ...record };
+  delete next[key];
+  return next;
+}
+
 interface AiAgentState {
   isOpen: boolean;
   loadingConversationIds: Record<string, boolean>;
   loadingHistoryIds: Record<string, boolean>;
+  /** Realtime agent steps keyed by local conversation id. */
+  agentStepsByConversation: Record<string, AiAgentFeedbackEvent[]>;
+  /** In-flight request id keyed by local conversation id. */
+  activeRequestIds: Record<string, string>;
   conversations: AiConversation[];
   activeConversationId: string;
   conversationsLoading: boolean;
@@ -134,6 +149,7 @@ interface AiAgentState {
   createNewConversation: () => void;
   deleteConversation: (id: string) => Promise<void>;
   sendMessage: (text: string) => Promise<void>;
+  receiveAgentFeedback: (event: AiAgentFeedbackEvent) => void;
   resetChat: () => void;
 }
 
@@ -148,6 +164,8 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
   isOpen: false,
   loadingConversationIds: {},
   loadingHistoryIds: {},
+  agentStepsByConversation: {},
+  activeRequestIds: {},
   conversations: [initialDraft],
   activeConversationId: initialDraft.id,
   conversationsLoading: false,
@@ -335,6 +353,11 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
           id,
         ),
         loadingHistoryIds: withoutLoading(current.loadingHistoryIds, id),
+        agentStepsByConversation: withoutKey(
+          current.agentStepsByConversation,
+          id,
+        ),
+        activeRequestIds: withoutKey(current.activeRequestIds, id),
         conversationsError: null,
       };
     });
@@ -362,6 +385,7 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
     }
 
     const epoch = sessionEpoch;
+    const requestId = makeId("req");
     const userMessage: AiChatMessage = {
       id: makeId("user"),
       role: "user",
@@ -382,6 +406,14 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
       loadingConversationIds: {
         ...state.loadingConversationIds,
         [targetId]: true,
+      },
+      agentStepsByConversation: {
+        ...state.agentStepsByConversation,
+        [targetId]: [],
+      },
+      activeRequestIds: {
+        ...state.activeRequestIds,
+        [targetId]: requestId,
       },
       conversationsError: null,
     }));
@@ -410,7 +442,7 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
         }));
       }
 
-      const response = await aiService.chat(remoteId, trimmed);
+      const response = await aiService.chat(remoteId, trimmed, requestId);
       if (epoch !== sessionEpoch) return;
 
       const assistantMessage: AiChatMessage = {
@@ -436,6 +468,11 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
           state.loadingConversationIds,
           targetId,
         ),
+        agentStepsByConversation: withoutKey(
+          state.agentStepsByConversation,
+          targetId,
+        ),
+        activeRequestIds: withoutKey(state.activeRequestIds, targetId),
       }));
     } catch (error) {
       if (epoch !== sessionEpoch) return;
@@ -462,8 +499,35 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
           state.loadingConversationIds,
           targetId,
         ),
+        agentStepsByConversation: withoutKey(
+          state.agentStepsByConversation,
+          targetId,
+        ),
+        activeRequestIds: withoutKey(state.activeRequestIds, targetId),
       }));
     }
+  },
+
+  receiveAgentFeedback: (event) => {
+    const state = get();
+    const conversation = state.conversations.find(
+      (conv) => conv.remoteId === event.conversationId,
+    );
+    if (!conversation) return;
+    if (state.activeRequestIds[conversation.id] !== event.requestId) return;
+
+    const currentSteps = state.agentStepsByConversation[conversation.id] ?? [];
+    if (currentSteps.some((step) => step.step === event.step)) return;
+
+    const nextSteps = [...currentSteps, event].sort(
+      (first, second) => first.step - second.step,
+    );
+    set((current) => ({
+      agentStepsByConversation: {
+        ...current.agentStepsByConversation,
+        [conversation.id]: nextSteps,
+      },
+    }));
   },
 
   resetChat: () => {
@@ -481,7 +545,13 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
       activeConversationId: fresh.id,
       loadingConversationIds: {},
       loadingHistoryIds: {},
+      agentStepsByConversation: {},
+      activeRequestIds: {},
       conversationsError: null,
     }));
   },
 }));
+
+subscribeToAgentFeedback((event) => {
+  useAiAgentStore.getState().receiveAgentFeedback(event);
+});

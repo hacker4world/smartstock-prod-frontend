@@ -27,7 +27,12 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { PrismMascot } from "@/components/ai/AiAgentWidget";
+import {
+  AGENT_FEEDBACK_FALLBACK,
+  AgentFeedbackSteps,
+} from "@/components/ai/AgentFeedbackSteps";
 import { MarkdownMessage } from "@/components/ai/MarkdownMessage";
+import type { AiAgentFeedbackEvent } from "@/models/AiAgentFeedback.model";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   Select,
@@ -107,12 +112,6 @@ const STARTER_PROMPTS = [
   },
 ];
 
-const THINKING_STEPS = [
-  "Connexion aux données SmartStock…",
-  "Analyse des stocks et des dépôts…",
-  "Rédaction de la réponse…",
-];
-
 /** Strips the most common Markdown noise so conversation previews stay clean. */
 function toPreview(content: string): string {
   return content
@@ -132,17 +131,7 @@ function getInitials(
   return (username?.[0] ?? "U").toUpperCase();
 }
 
-function ThinkingIndicator() {
-  const [step, setStep] = useState(0);
-
-  useEffect(() => {
-    const id = window.setInterval(
-      () => setStep((current) => (current + 1) % THINKING_STEPS.length),
-      1700,
-    );
-    return () => window.clearInterval(id);
-  }, []);
-
+function ThinkingIndicator({ steps }: { steps: AiAgentFeedbackEvent[] }) {
   return (
     <div className="flex animate-ai-message-in items-start gap-3.5">
       <div className="relative mt-0.5 shrink-0">
@@ -162,20 +151,31 @@ function ThinkingIndicator() {
 
         <div
           aria-live="polite"
-          className="flex items-center gap-3 rounded-2xl rounded-tl-md border border-border/60 bg-card/80 px-4 py-3.5 shadow-sm backdrop-blur-sm"
+          className={cn(
+            "rounded-2xl rounded-tl-md border border-border/60 bg-card/80 shadow-sm backdrop-blur-sm",
+            steps.length > 0
+              ? "min-w-[260px] max-w-[560px] px-4 py-3"
+              : "flex items-center gap-3 px-4 py-3.5",
+          )}
         >
-          <span className="flex items-center gap-1">
-            {[0, 1, 2].map((dot) => (
-              <span
-                key={dot}
-                className="ai-typing-dot h-1.5 w-1.5 rounded-full bg-emerald-500"
-                style={{ animationDelay: `${dot * 0.16}s` }}
-              />
-            ))}
-          </span>
-          <span className="ai-text-shimmer text-xs font-medium">
-            {THINKING_STEPS[step]}
-          </span>
+          {steps.length > 0 ? (
+            <AgentFeedbackSteps steps={steps} />
+          ) : (
+            <>
+              <span className="flex items-center gap-1">
+                {[0, 1, 2].map((dot) => (
+                  <span
+                    key={dot}
+                    className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500 [animation-delay:-0.2s]"
+                    style={{ animationDelay: `${dot * 0.16}s` }}
+                  />
+                ))}
+              </span>
+              <span className="ai-text-shimmer text-xs font-medium">
+                {AGENT_FEEDBACK_FALLBACK}
+              </span>
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -189,6 +189,7 @@ export function AiAssistant() {
     activeConversationId,
     loadingConversationIds,
     loadingHistoryIds,
+    agentStepsByConversation,
     conversationsLoading,
     conversationsError,
     fetchConversations,
@@ -235,6 +236,9 @@ export function AiAssistant() {
   const isHistoryLoading = Boolean(
     loadingHistoryIds[activeConversation?.id ?? activeConversationId],
   );
+  const agentSteps =
+    agentStepsByConversation[activeConversation?.id ?? activeConversationId] ??
+    [];
   const isBusy = isActiveLoading || isHistoryLoading;
 
   /**
@@ -312,7 +316,7 @@ export function AiAssistant() {
   useEffect(() => {
     if (!nearBottomRef.current) return;
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages.length, isActiveLoading, activeConversationId]);
+  }, [messages.length, isActiveLoading, agentSteps.length, activeConversationId]);
 
   useEffect(() => {
     const textarea = textareaRef.current;
@@ -1004,7 +1008,7 @@ export function AiAssistant() {
                   })
                   )}
 
-                  {isActiveLoading && <ThinkingIndicator />}
+                  {isActiveLoading && <ThinkingIndicator steps={agentSteps} />}
                 </div>
 
                 <div ref={messagesEndRef} className="h-1" />

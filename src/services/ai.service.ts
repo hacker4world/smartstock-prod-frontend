@@ -143,10 +143,14 @@ export const aiService = {
   },
 
   /** POST /ai/chat — runs the SmartStock agent and returns its Markdown reply. */
-  async chat(conversationId: number, message: string): Promise<AiChatResponse> {
+  async chat(
+    conversationId: number,
+    message: string,
+    requestId?: string,
+  ): Promise<AiChatResponse> {
     const response = await apiClient.post<ApiResponse<AiChatResponse>>(
       "/ai/chat",
-      { conversationId, message },
+      { conversationId, message, ...(requestId ? { requestId } : {}) },
       { timeout: 180000 },
     );
     const data = response.data?.data;

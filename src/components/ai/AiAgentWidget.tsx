@@ -3,6 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { Maximize2, RotateCcw, Send, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAiAgentStore } from "@/store/aiAgentStore";
+import {
+  AGENT_FEEDBACK_FALLBACK,
+  getLatestAgentFeedbackMessage,
+} from "./AgentFeedbackSteps";
 import { MarkdownMessage } from "./MarkdownMessage";
 
 const QUICK_PROMPTS = [
@@ -151,6 +155,7 @@ export function AiAgentWidget() {
     isOpen,
     loadingConversationIds,
     loadingHistoryIds,
+    agentStepsByConversation,
     conversations,
     activeConversationId,
     toggleOpen,
@@ -167,6 +172,12 @@ export function AiAgentWidget() {
   const isHistoryLoading = Boolean(
     loadingHistoryIds[activeConversation?.id ?? activeConversationId],
   );
+  const agentSteps =
+    agentStepsByConversation[activeConversation?.id ?? activeConversationId] ??
+    [];
+  const loadingFeedback = isLoading
+    ? getLatestAgentFeedbackMessage(agentSteps)
+    : AGENT_FEEDBACK_FALLBACK;
   const isBusy = isLoading || isHistoryLoading;
 
   const [input, setInput] = useState("");
@@ -177,7 +188,7 @@ export function AiAgentWidget() {
     if (isOpen) {
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
-  }, [isOpen, messages, isLoading]);
+  }, [isOpen, messages, isLoading, loadingFeedback]);
 
   useEffect(() => {
     if (isOpen) {
@@ -312,10 +323,15 @@ export function AiAgentWidget() {
 
             {isLoading && (
               <div className="flex items-start">
-                <div className="flex items-center gap-1 rounded-2xl rounded-bl-sm border border-border/70 bg-muted/70 px-3.5 py-2.5">
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500 [animation-delay:-0.2s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500 [animation-delay:-0.1s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500" />
+                <div className="flex max-w-[88%] items-center gap-2 rounded-2xl rounded-bl-sm border border-border/70 bg-muted/70 px-3.5 py-2.5">
+                  <span className="flex shrink-0 items-center gap-1">
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500 [animation-delay:-0.2s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500 [animation-delay:-0.1s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500" />
+                  </span>
+                  <span className="ai-text-shimmer text-[11px] font-medium leading-snug">
+                    {loadingFeedback}
+                  </span>
                 </div>
               </div>
             )}

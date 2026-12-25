@@ -1,5 +1,4 @@
 import { Account, AccountRole } from "@/models/Account.model";
-import { PermissionName } from "@/models/permissions.enum";
 import {
   connectNotificationSocket,
   disconnectNotificationSocket,
@@ -31,17 +30,9 @@ export const useAuthStore = create<AuthState>()((set) => ({
       permissions,
     });
 
-    const canReceiveNotifications =
-      permissions?.some(
-        (permission) =>
-          permission.name === PermissionName.RECEIVE_NOTIFICATIONS,
-      ) ?? false;
-
-    if (canReceiveNotifications) {
-      connectNotificationSocket(account.id, token);
-    } else {
-      disconnectNotificationSocket();
-    }
+    // The shared realtime socket also carries the authenticated user's AI
+    // agent progress events, so every confirmed account must connect.
+    connectNotificationSocket(account.id, token);
   },
 
   clearAuth: () => {

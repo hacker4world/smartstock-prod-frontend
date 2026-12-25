@@ -3,7 +3,9 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
 import { AiChartMessage } from "./AiChartMessage";
-import { parseChartSpec, type AiChartSpec } from "./aiChart";
+import { AiFileMessage } from "./AiFileMessage";
+import { parseChartSpec } from "./aiChart";
+import { parseFileSpec } from "./aiFile";
 
 interface MarkdownMessageProps {
   content: string;
@@ -11,13 +13,21 @@ interface MarkdownMessageProps {
 }
 
 const CHART_CODE_LANGUAGES = new Set(["chart", "chart-json", "json", ""]);
+const FILE_CODE_LANGUAGES = new Set([
+  "file",
+  "file-json",
+  "fichier",
+  "document",
+  "json",
+  "",
+]);
 
-/**
- * Extracts a chart spec from a fenced code block. The agent is instructed to
- * wrap chart JSON in a ```chart block, but ```json and unlabelled blocks are
- * accepted too so a slightly different fence still renders as a chart.
- */
-function extractChartFromPre(children: ReactNode): AiChartSpec | null {
+interface FencedCodeBlock {
+  language: string;
+  text: string;
+}
+
+function extractFencedCode(children: ReactNode): FencedCodeBlock | null {
   const codeElement = Children.toArray(children).find(isValidElement);
   if (!codeElement) return null;
 
@@ -27,14 +37,32 @@ function extractChartFromPre(children: ReactNode): AiChartSpec | null {
   };
   const languageMatch = /language-([\w-]+)/.exec(props.className ?? "");
   const language = (languageMatch?.[1] ?? "").toLowerCase();
-  if (!CHART_CODE_LANGUAGES.has(language)) return null;
-
   const text = Children.toArray(props.children)
     .map((part) => (typeof part === "string" ? part : ""))
     .join("");
-  if (!text.trim()) return null;
+  return { language, text };
+}
 
-  return parseChartSpec(text);
+/**
+ * Extracts a chart spec from a fenced code block. The agent is instructed to
+ * wrap chart JSON in a ```chart block, but ```json and unlabelled blocks are
+ * accepted too so a slightly different fence still renders as a chart.
+ */
+function extractChartFromCode(block: FencedCodeBlock | null) {
+  if (!block || !CHART_CODE_LANGUAGES.has(block.language)) return null;
+  if (!block.text.trim()) return null;
+  return parseChartSpec(block.text);
+}
+
+/**
+ * Extracts a generated-document file card from a fenced code block. The agent
+ * is instructed to wrap the `generate_document` payload in a ```file block,
+ * while ```document, ```json and unlabelled blocks are accepted too.
+ */
+function extractFileFromCode(block: FencedCodeBlock | null) {
+  if (!block || !FILE_CODE_LANGUAGES.has(block.language)) return null;
+  if (!block.text.trim()) return null;
+  return parseFileSpec(block.text);
 }
 
 /**
@@ -53,9 +81,14 @@ export function MarkdownMessage({ content, className }: MarkdownMessageProps) {
         remarkPlugins={[remarkGfm]}
         components={{
           pre: ({ node: _node, children, ...props }) => {
-            const chart = extractChartFromPre(children);
+            const block = extractFencedCode(children);
+            const chart = extractChartFromCode(block);
             if (chart) {
               return <AiChartMessage spec={chart} />;
+            }
+            const file = extractFileFromCode(block);
+            if (file) {
+              return <AiFileMessage file={file} />;
             }
             return <pre {...props}>{children}</pre>;
           },

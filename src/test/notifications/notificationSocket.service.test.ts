@@ -34,6 +34,7 @@ import {
   disconnectNotificationSocket,
   isNotificationSocketConnected,
 } from "@/services/notification-socket.service";
+import { subscribeToAgentFeedback } from "@/services/agent-feedback.service";
 import { useNotificationStore } from "@/store/notificationStore";
 
 function getNotificationHandler(): (notification: InboxNotification) => void {
@@ -42,6 +43,14 @@ function getNotificationHandler(): (notification: InboxNotification) => void {
   );
   if (!call) throw new Error("notification handler was not registered");
   return call[1] as (notification: InboxNotification) => void;
+}
+
+function getAgentFeedbackHandler(): (event: unknown) => void {
+  const call = mocks.socket.on.mock.calls.find(
+    ([event]) => event === "ai:agent-feedback",
+  );
+  if (!call) throw new Error("agent feedback handler was not registered");
+  return call[1] as (event: unknown) => void;
 }
 
 describe("notification-socket.service", () => {
@@ -136,6 +145,35 @@ describe("notification-socket.service", () => {
     document.dispatchEvent(new Event("visibilitychange"));
 
     expect(document.title).toBe("SmartStock");
+  });
+
+  it("forwards valid AI agent feedback events to subscribers", () => {
+    connectNotificationSocket(5, "jwt-token");
+    const handler = getAgentFeedbackHandler();
+    const received: unknown[] = [];
+    const unsubscribe = subscribeToAgentFeedback((event) => {
+      received.push(event);
+    });
+
+    const event = {
+      conversationId: 7,
+      requestId: "req-1",
+      step: 2,
+      phase: "tool_call",
+      status: "active",
+      round: 1,
+      message: "Appel de l'outil « Santé des stocks »…",
+      toolName: "get_stock_health",
+      toolLabel: "Santé des stocks",
+      timestamp: "2026-12-25T10:00:00.000Z",
+    };
+    handler(event);
+    handler({ invalid: true });
+
+    expect(received).toEqual([event]);
+    unsubscribe();
+    handler(event);
+    expect(received).toHaveLength(1);
   });
 
   it("clears the connection on disconnect", () => {

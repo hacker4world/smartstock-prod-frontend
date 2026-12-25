@@ -49,7 +49,7 @@ describe("authStore notification socket lifecycle", () => {
     mocks.resetStore.mockClear();
   });
 
-  it("connects after login only when the account can receive notifications", () => {
+  it("connects after login for every authenticated account so it receives AI progress events", () => {
     useAuthStore
       .getState()
       .setAuth(
@@ -63,13 +63,16 @@ describe("authStore notification socket lifecycle", () => {
     );
   });
 
-  it("does not connect without the notifications permission", () => {
+  it("also connects without the notifications permission", () => {
     useAuthStore
       .getState()
       .setAuth(accountWithPermissions([PermissionName.ACCESS_PRODUCTS_PAGE]), "jwt-token");
 
-    expect(mocks.connectNotificationSocket).not.toHaveBeenCalled();
-    expect(mocks.disconnectNotificationSocket).toHaveBeenCalled();
+    expect(mocks.connectNotificationSocket).toHaveBeenCalledWith(
+      9,
+      "jwt-token",
+    );
+    expect(mocks.disconnectNotificationSocket).not.toHaveBeenCalled();
   });
 
   it("disconnects and resets notifications on logout", () => {

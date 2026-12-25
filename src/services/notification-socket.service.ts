@@ -3,6 +3,11 @@ import { io, type Socket } from "socket.io-client";
 import { toast } from "sonner";
 import type { InboxNotification } from "@/models/notification.model";
 import {
+  AI_AGENT_FEEDBACK_EVENT,
+  isAiAgentFeedbackEvent,
+} from "@/models/AiAgentFeedback.model";
+import { publishAgentFeedback } from "@/services/agent-feedback.service";
+import {
   NOTIFICATION_TOAST_DURATION,
   NotificationToast,
 } from "@/components/notifications/NotificationToast";
@@ -30,9 +35,10 @@ function getSocketUrl(): string {
 }
 
 /**
- * Opens (or reuses) the notifications WebSocket for the authenticated account.
- * The backend validates the JWT and RECEIVE_NOTIFICATIONS permission on the
- * handshake and only emits notifications addressed to this account.
+ * Opens (or reuses) the realtime WebSocket for the authenticated account.
+ * The backend validates the JWT on the handshake and only emits events
+ * addressed to this account: inbox notifications for permitted users and
+ * AI agent progress steps for the user who started a chat request.
  */
 export function connectNotificationSocket(
   accountId: number,
@@ -78,6 +84,11 @@ export function connectNotificationSocket(
         className: "!border-0 !bg-transparent !p-0 !shadow-none",
       },
     );
+  });
+
+  currentSocket.on(AI_AGENT_FEEDBACK_EVENT, (event: unknown) => {
+    if (!isAiAgentFeedbackEvent(event)) return;
+    publishAgentFeedback(event);
   });
 
   socket = currentSocket;
