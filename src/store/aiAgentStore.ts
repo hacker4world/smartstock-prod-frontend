@@ -133,8 +133,8 @@ interface AiAgentState {
   isOpen: boolean;
   loadingConversationIds: Record<string, boolean>;
   loadingHistoryIds: Record<string, boolean>;
-  /** Realtime agent steps keyed by local conversation id. */
-  agentStepsByConversation: Record<string, AiAgentFeedbackEvent[]>;
+  /** Latest realtime agent action keyed by local conversation id. */
+  agentFeedbackByConversation: Record<string, AiAgentFeedbackEvent>;
   /** In-flight request id keyed by local conversation id. */
   activeRequestIds: Record<string, string>;
   conversations: AiConversation[];
@@ -164,7 +164,7 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
   isOpen: false,
   loadingConversationIds: {},
   loadingHistoryIds: {},
-  agentStepsByConversation: {},
+  agentFeedbackByConversation: {},
   activeRequestIds: {},
   conversations: [initialDraft],
   activeConversationId: initialDraft.id,
@@ -353,8 +353,8 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
           id,
         ),
         loadingHistoryIds: withoutLoading(current.loadingHistoryIds, id),
-        agentStepsByConversation: withoutKey(
-          current.agentStepsByConversation,
+        agentFeedbackByConversation: withoutKey(
+          current.agentFeedbackByConversation,
           id,
         ),
         activeRequestIds: withoutKey(current.activeRequestIds, id),
@@ -407,10 +407,10 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
         ...state.loadingConversationIds,
         [targetId]: true,
       },
-      agentStepsByConversation: {
-        ...state.agentStepsByConversation,
-        [targetId]: [],
-      },
+      agentFeedbackByConversation: withoutKey(
+        state.agentFeedbackByConversation,
+        targetId,
+      ),
       activeRequestIds: {
         ...state.activeRequestIds,
         [targetId]: requestId,
@@ -468,8 +468,8 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
           state.loadingConversationIds,
           targetId,
         ),
-        agentStepsByConversation: withoutKey(
-          state.agentStepsByConversation,
+        agentFeedbackByConversation: withoutKey(
+          state.agentFeedbackByConversation,
           targetId,
         ),
         activeRequestIds: withoutKey(state.activeRequestIds, targetId),
@@ -499,8 +499,8 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
           state.loadingConversationIds,
           targetId,
         ),
-        agentStepsByConversation: withoutKey(
-          state.agentStepsByConversation,
+        agentFeedbackByConversation: withoutKey(
+          state.agentFeedbackByConversation,
           targetId,
         ),
         activeRequestIds: withoutKey(state.activeRequestIds, targetId),
@@ -516,16 +516,15 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
     if (!conversation) return;
     if (state.activeRequestIds[conversation.id] !== event.requestId) return;
 
-    const currentSteps = state.agentStepsByConversation[conversation.id] ?? [];
-    if (currentSteps.some((step) => step.step === event.step)) return;
+    // Keep only the latest action: the UI replaces the displayed step instead
+    // of accumulating a history list. Ignore stale/duplicate events.
+    const current = state.agentFeedbackByConversation[conversation.id];
+    if (current && event.step <= current.step) return;
 
-    const nextSteps = [...currentSteps, event].sort(
-      (first, second) => first.step - second.step,
-    );
-    set((current) => ({
-      agentStepsByConversation: {
-        ...current.agentStepsByConversation,
-        [conversation.id]: nextSteps,
+    set((currentState) => ({
+      agentFeedbackByConversation: {
+        ...currentState.agentFeedbackByConversation,
+        [conversation.id]: event,
       },
     }));
   },
@@ -545,7 +544,7 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
       activeConversationId: fresh.id,
       loadingConversationIds: {},
       loadingHistoryIds: {},
-      agentStepsByConversation: {},
+      agentFeedbackByConversation: {},
       activeRequestIds: {},
       conversationsError: null,
     }));

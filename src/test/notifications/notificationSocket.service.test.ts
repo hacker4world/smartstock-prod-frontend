@@ -162,9 +162,9 @@ describe("notification-socket.service", () => {
       phase: "tool_call",
       status: "active",
       round: 1,
-      message: "Appel de l'outil « Santé des stocks »…",
+      message: "Analyse de la santé des stocks…",
       toolName: "get_stock_health",
-      toolLabel: "Santé des stocks",
+      toolLabel: "Analyse de la santé des stocks",
       timestamp: "2026-12-25T10:00:00.000Z",
     };
     handler(event);

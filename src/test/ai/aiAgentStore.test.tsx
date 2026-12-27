@@ -23,7 +23,7 @@ describe("aiAgentStore with persisted conversations", () => {
       isOpen: false,
       loadingConversationIds: {},
       loadingHistoryIds: {},
-      agentStepsByConversation: {},
+      agentFeedbackByConversation: {},
       activeRequestIds: {},
       conversations: [],
       activeConversationId: "",
@@ -192,7 +192,7 @@ describe("aiAgentStore with persisted conversations", () => {
     expect(mocks.chat).toHaveBeenCalledWith(7, "Et par dépôt ?", expect.any(String));
   });
 
-  it("tracks realtime agent steps for the active request and clears them on completion", async () => {
+  it("keeps only the latest realtime agent action for the active request and clears it on completion", async () => {
     useAiAgentStore.setState((state) => ({
       conversations: state.conversations.map((conv) => ({
         ...conv,
@@ -232,37 +232,58 @@ describe("aiAgentStore with persisted conversations", () => {
       });
 
     feedback();
+    expect(
+      useAiAgentStore.getState().agentFeedbackByConversation[conversationId]
+        ?.message,
+    ).toBe("Analyse de votre demande…");
+
     feedback({
       step: 2,
-      phase: "tool_call",
+      phase: "thinking",
       round: 1,
-      message: "Appel de l'outil « Santé des stocks »…",
-      toolName: "get_stock_health",
-      toolLabel: "Santé des stocks",
+      message: "Analyse des données…",
     });
     feedback({
       step: 3,
-      phase: "tool_result",
-      status: "done",
+      phase: "tool_call",
       round: 1,
-      message: "Outil « Santé des stocks » terminé",
+      message: "Analyse de la santé des stocks…",
+      toolName: "get_stock_health",
+      toolLabel: "Analyse de la santé des stocks",
     });
     // Wrong request id or conversation must be ignored.
     feedback({ step: 4, requestId: "other-request", message: "Ignored" });
     feedback({ step: 5, conversationId: 99, message: "Ignored too" });
 
+    const displayed = useAiAgentStore.getState().agentFeedbackByConversation[
+      conversationId
+    ];
+    expect(displayed).toMatchObject({
+      step: 3,
+      phase: "tool_call",
+      message: "Analyse de la santé des stocks…",
+    });
+
+    feedback({
+      step: 4,
+      phase: "tool_result",
+      status: "done",
+      round: 1,
+      message: "Analyse de la santé des stocks",
+    });
     expect(
-      (
-        useAiAgentStore.getState().agentStepsByConversation[conversationId] ??
-        []
-      ).map((step) => step.step),
-    ).toEqual([1, 2, 3]);
+      useAiAgentStore.getState().agentFeedbackByConversation[conversationId],
+    ).toMatchObject({
+      step: 4,
+      phase: "tool_result",
+      message: "Analyse de la santé des stocks",
+    });
 
     resolveChat({ reply: "Voici la réponse.", conversationId: 7 });
     await sendPromise;
 
     const state = useAiAgentStore.getState();
-    expect(state.agentStepsByConversation[conversationId]).toBeUndefined();
+    expect(state.agentFeedbackByConversation[conversationId]).toBeUndefined();
     expect(state.activeRequestIds[conversationId]).toBeUndefined();
     expect(state.loadingConversationIds[conversationId]).toBeUndefined();
   });

@@ -17,6 +17,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  RotateCcw,
   Search,
   Send,
   Sparkles,
@@ -131,7 +132,11 @@ function getInitials(
   return (username?.[0] ?? "U").toUpperCase();
 }
 
-function ThinkingIndicator({ steps }: { steps: AiAgentFeedbackEvent[] }) {
+function ThinkingIndicator({
+  feedback,
+}: {
+  feedback?: AiAgentFeedbackEvent | null;
+}) {
   return (
     <div className="flex animate-ai-message-in items-start gap-3.5">
       <div className="relative mt-0.5 shrink-0">
@@ -153,13 +158,13 @@ function ThinkingIndicator({ steps }: { steps: AiAgentFeedbackEvent[] }) {
           aria-live="polite"
           className={cn(
             "rounded-2xl rounded-tl-md border border-border/60 bg-card/80 shadow-sm backdrop-blur-sm",
-            steps.length > 0
+            feedback
               ? "min-w-[260px] max-w-[560px] px-4 py-3"
               : "flex items-center gap-3 px-4 py-3.5",
           )}
         >
-          {steps.length > 0 ? (
-            <AgentFeedbackSteps steps={steps} />
+          {feedback ? (
+            <AgentFeedbackSteps step={feedback} />
           ) : (
             <>
               <span className="flex items-center gap-1">
@@ -189,7 +194,7 @@ export function AiAssistant() {
     activeConversationId,
     loadingConversationIds,
     loadingHistoryIds,
-    agentStepsByConversation,
+    agentFeedbackByConversation,
     conversationsLoading,
     conversationsError,
     fetchConversations,
@@ -236,9 +241,8 @@ export function AiAssistant() {
   const isHistoryLoading = Boolean(
     loadingHistoryIds[activeConversation?.id ?? activeConversationId],
   );
-  const agentSteps =
-    agentStepsByConversation[activeConversation?.id ?? activeConversationId] ??
-    [];
+  const agentFeedback =
+    agentFeedbackByConversation[activeConversation?.id ?? activeConversationId];
   const isBusy = isActiveLoading || isHistoryLoading;
 
   /**
@@ -316,7 +320,7 @@ export function AiAssistant() {
   useEffect(() => {
     if (!nearBottomRef.current) return;
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages.length, isActiveLoading, agentSteps.length, activeConversationId]);
+  }, [messages.length, isActiveLoading, agentFeedback, activeConversationId]);
 
   useEffect(() => {
     const textarea = textareaRef.current;
@@ -358,6 +362,13 @@ export function AiAssistant() {
       e.preventDefault();
       if (!isBusy) handleSend();
     }
+  };
+
+  const handleRetryMessage = (content: string) => {
+    if (isBusy || !content.trim()) return;
+    nearBottomRef.current = true;
+    void sendMessage(content);
+    textareaRef.current?.focus();
   };
 
   const handleCopy = (id: string, text: string) => {
@@ -916,9 +927,15 @@ export function AiAssistant() {
                       Chargement de la conversation…
                     </div>
                   ) : (
-                    visibleMessages.map((msg) => {
+                    visibleMessages.map((msg, index) => {
                     const isUser = msg.role === "user";
                     const isCopied = copiedId === msg.id;
+                    const nextMessage = visibleMessages[index + 1];
+                    const canRetry =
+                      isUser &&
+                      nextMessage?.role === "assistant" &&
+                      Boolean(nextMessage.isError) &&
+                      index + 2 === visibleMessages.length;
 
                     if (isUser) {
                       return (
@@ -930,9 +947,25 @@ export function AiAssistant() {
                             <div className="whitespace-pre-wrap rounded-2xl rounded-tr-md bg-gradient-to-br from-emerald-600 to-emerald-700 px-4 py-3 text-sm leading-relaxed text-white shadow-[0_10px_30px_-14px_rgba(5,150,105,0.8)]">
                               {msg.content}
                             </div>
-                            <span className="px-1 text-[11px] text-muted-foreground/80">
-                              Vous · {msg.timestamp}
-                            </span>
+                            <div className="flex items-center gap-1.5 px-1">
+                              {canRetry && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleRetryMessage(msg.content)
+                                  }
+                                  disabled={isBusy}
+                                  title="Réessayer d'envoyer ce message"
+                                  aria-label="Réessayer d'envoyer ce message"
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:text-emerald-400"
+                                >
+                                  <RotateCcw className="h-3 w-3" />
+                                </button>
+                              )}
+                              <span className="px-1 text-[11px] text-muted-foreground/80">
+                                Vous · {msg.timestamp}
+                              </span>
+                            </div>
                           </div>
                         </div>
                       );
@@ -1008,7 +1041,9 @@ export function AiAssistant() {
                   })
                   )}
 
-                  {isActiveLoading && <ThinkingIndicator steps={agentSteps} />}
+                  {isActiveLoading && (
+                    <ThinkingIndicator feedback={agentFeedback} />
+                  )}
                 </div>
 
                 <div ref={messagesEndRef} className="h-1" />

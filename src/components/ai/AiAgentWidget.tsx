@@ -155,7 +155,7 @@ export function AiAgentWidget() {
     isOpen,
     loadingConversationIds,
     loadingHistoryIds,
-    agentStepsByConversation,
+    agentFeedbackByConversation,
     conversations,
     activeConversationId,
     toggleOpen,
@@ -172,11 +172,9 @@ export function AiAgentWidget() {
   const isHistoryLoading = Boolean(
     loadingHistoryIds[activeConversation?.id ?? activeConversationId],
   );
-  const agentSteps =
-    agentStepsByConversation[activeConversation?.id ?? activeConversationId] ??
-    [];
+  const agentFeedback = agentFeedbackByConversation[activeConversation?.id ?? activeConversationId];
   const loadingFeedback = isLoading
-    ? getLatestAgentFeedbackMessage(agentSteps)
+    ? getLatestAgentFeedbackMessage(agentFeedback)
     : AGENT_FEEDBACK_FALLBACK;
   const isBusy = isLoading || isHistoryLoading;
 
@@ -288,8 +286,14 @@ export function AiAgentWidget() {
                 Posez une question pour démarrer la conversation.
               </div>
             )}
-            {messages.map((msg) => {
+            {messages.map((msg, index) => {
               const isUser = msg.role === "user";
+              const nextMessage = messages[index + 1];
+              const canRetry =
+                isUser &&
+                nextMessage?.role === "assistant" &&
+                Boolean(nextMessage.isError) &&
+                index + 2 === messages.length;
               return (
                 <div
                   key={msg.id}
@@ -314,9 +318,25 @@ export function AiAgentWidget() {
                       <MarkdownMessage content={msg.content} />
                     )}
                   </div>
-                  <span className="px-1 text-[10px] text-muted-foreground">
-                    {msg.timestamp}
-                  </span>
+                  <div className="flex items-center gap-1.5 px-1">
+                    {canRetry && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!isBusy) void sendMessage(msg.content);
+                        }}
+                        disabled={isBusy}
+                        title="Réessayer d'envoyer ce message"
+                        aria-label="Réessayer d'envoyer ce message"
+                        className="inline-flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:text-emerald-400"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                      </button>
+                    )}
+                    <span className="text-[10px] text-muted-foreground">
+                      {msg.timestamp}
+                    </span>
+                  </div>
                 </div>
               );
             })}
