@@ -1,12 +1,16 @@
 import { create } from "zustand";
+import { resolveAiFileUrl } from "@/components/ai/aiFile";
+import type { AiDisplayImage } from "@/components/ai/AiImageAttachments";
 import type { AiAgentFeedbackEvent } from "@/models/AiAgentFeedback.model";
 import { subscribeToAgentFeedback } from "@/services/agent-feedback.service";
 import {
   aiService,
+  extractAiMessageAttachments,
   getAiErrorMessage,
   type AiConversationDetail,
   type AiStoredMessage,
 } from "@/services/ai.service";
+import { base_url } from "@/services/axios.client";
 
 export interface AiChatMessage {
   id: string;
@@ -14,6 +18,7 @@ export interface AiChatMessage {
   content: string;
   timestamp: string;
   isError?: boolean;
+  images?: AiDisplayImage[];
 }
 
 export interface AiConversation {
@@ -50,6 +55,34 @@ function formatUpdatedAt(iso: string): string {
 }
 
 const DEFAULT_CONVERSATION_TITLE = "Nouvelle conversation";
+const DEFAULT_IMAGE_CONVERSATION_TITLE = "Analyse d'image";
+
+function safeCreateObjectUrl(file: File): string | undefined {
+  if (typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
+    return undefined;
+  }
+  try {
+    return URL.createObjectURL(file);
+  } catch {
+    return undefined;
+  }
+}
+
+function safeRevokeObjectUrl(url: string | undefined): void {
+  if (
+    !url ||
+    !url.startsWith("blob:") ||
+    typeof URL === "undefined" ||
+    typeof URL.revokeObjectURL !== "function"
+  ) {
+    return;
+  }
+  try {
+    URL.revokeObjectURL(url);
+  } catch {
+    // Best-effort cleanup.
+  }
+}
 
 function makeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -84,11 +117,18 @@ function mapStoredMessages(messages: AiStoredMessage[]): AiChatMessage[] {
   const mapped: AiChatMessage[] = [];
   for (const message of messages) {
     if (message.type === "user_message") {
+      const attachments = extractAiMessageAttachments(message.metadata);
+      const images: AiDisplayImage[] = attachments.map((item) => ({
+        id: item.id,
+        fileName: item.fileName,
+        url: resolveAiFileUrl(item.url, base_url),
+      }));
       mapped.push({
         id: `stored-${message.id}`,
         role: "user",
         content: message.content ?? "",
         timestamp: formatTime(message.createdAt),
+        ...(images.length > 0 ? { images } : {}),
       });
       continue;
     }
@@ -148,7 +188,8 @@ interface AiAgentState {
   loadConversationMessages: (id: string) => Promise<void>;
   createNewConversation: () => void;
   deleteConversation: (id: string) => Promise<void>;
-  sendMessage: (text: string) => Promise<void>;
+  sendMessage: (text: string, files?: File[]) => Promise<void>;
+  retryMessage: (messageId: string) => Promise<void>;
   receiveAgentFeedback: (event: AiAgentFeedbackEvent) => void;
   resetChat: () => void;
 }
@@ -157,6 +198,23 @@ interface AiAgentState {
 let sessionEpoch = 0;
 /** Deduplicates concurrent initial list fetches from multiple components. */
 let conversationsFetch: Promise<void> | null = null;
+/** Retains local files for failed image turns so retry can re-upload them. */
+const retryFilesByMessageId = new Map<string, File[]>();
+/** Tracks created object URLs per conversation so they can be revoked cleanly. */
+const objectUrlsByConversationId = new Map<string, string[]>();
+
+function trackConversationUrls(conversationId: string, urls: string[]): void {
+  if (urls.length === 0) return;
+  const existing = objectUrlsByConversationId.get(conversationId) ?? [];
+  objectUrlsByConversationId.set(conversationId, [...existing, ...urls]);
+}
+
+function revokeConversationUrls(conversationId: string): void {
+  const urls = objectUrlsByConversationId.get(conversationId);
+  if (!urls) return;
+  for (const url of urls) safeRevokeObjectUrl(url);
+  objectUrlsByConversationId.delete(conversationId);
+}
 
 const initialDraft = createDraftConversation();
 
@@ -333,6 +391,10 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
     }
 
     let nextActiveId = "";
+    revokeConversationUrls(id);
+    for (const message of conversation.messages) {
+      retryFilesByMessageId.delete(message.id);
+    }
     set((current) => {
       let remaining = current.conversations.filter((conv) => conv.id !== id);
       let activeId = current.activeConversationId;
@@ -367,9 +429,10 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
     }
   },
 
-  sendMessage: async (text) => {
+  sendMessage: async (text, files = []) => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    const attachedFiles = files.filter(Boolean);
+    if (!trimmed && attachedFiles.length === 0) return;
 
     const stateBefore = get();
     const targetId = stateBefore.activeConversationId;
@@ -386,11 +449,29 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
 
     const epoch = sessionEpoch;
     const requestId = makeId("req");
+    const localPreviewUrls: string[] = [];
+    const optimisticImages: AiDisplayImage[] = attachedFiles.map((file) => {
+      const previewUrl = safeCreateObjectUrl(file);
+      if (previewUrl) localPreviewUrls.push(previewUrl);
+      return {
+        fileName: file.name,
+        url: previewUrl ?? "",
+        previewUrl,
+      };
+    });
+    trackConversationUrls(targetId, localPreviewUrls);
+
+    const userMessageId = makeId("user");
+    if (attachedFiles.length > 0) {
+      retryFilesByMessageId.set(userMessageId, attachedFiles);
+    }
+
     const userMessage: AiChatMessage = {
-      id: makeId("user"),
+      id: userMessageId,
       role: "user",
       content: trimmed,
       timestamp: formatTime(),
+      ...(optimisticImages.length > 0 ? { images: optimisticImages } : {}),
     };
 
     set((state) => ({
@@ -419,11 +500,42 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
     }));
 
     try {
+      let uploadedAttachmentIds: number[] = [];
+      if (attachedFiles.length > 0) {
+        const uploaded = await Promise.all(
+          attachedFiles.map((file) => aiService.uploadAttachment(file)),
+        );
+        if (epoch !== sessionEpoch) return;
+        uploadedAttachmentIds = uploaded.map((item) => item.id);
+        const resolvedImages: AiDisplayImage[] = uploaded.map((item, idx) => ({
+          id: item.id,
+          fileName: item.fileName,
+          url: resolveAiFileUrl(item.url, base_url),
+          previewUrl: optimisticImages[idx]?.previewUrl,
+        }));
+        set((state) => ({
+          conversations: state.conversations.map((conv) =>
+            conv.id === targetId
+              ? {
+                  ...conv,
+                  messages: conv.messages.map((msg) =>
+                    msg.id === userMessageId
+                      ? { ...msg, images: resolvedImages }
+                      : msg,
+                  ),
+                }
+              : conv,
+          ),
+        }));
+      }
+
       let remoteId = targetConversation.remoteId;
       if (remoteId === undefined) {
         // First message of a draft: persist the conversation with an
         // AI-resolved name before running the chat turn.
-        const created = await aiService.createConversation(trimmed);
+        const created = await aiService.createConversation(
+          trimmed || DEFAULT_IMAGE_CONVERSATION_TITLE,
+        );
         remoteId = created.id;
         if (epoch !== sessionEpoch) return;
 
@@ -442,8 +554,18 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
         }));
       }
 
-      const response = await aiService.chat(remoteId, trimmed, requestId);
+      const response =
+        uploadedAttachmentIds.length > 0
+          ? await aiService.chat(
+              remoteId,
+              trimmed,
+              requestId,
+              uploadedAttachmentIds,
+            )
+          : await aiService.chat(remoteId, trimmed, requestId);
       if (epoch !== sessionEpoch) return;
+
+      retryFilesByMessageId.delete(userMessageId);
 
       const assistantMessage: AiChatMessage = {
         id: makeId("assistant"),
@@ -508,6 +630,17 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
     }
   },
 
+  retryMessage: async (messageId) => {
+    const state = get();
+    const active = state.conversations.find(
+      (conv) => conv.id === state.activeConversationId,
+    );
+    const message = active?.messages.find((msg) => msg.id === messageId);
+    if (!message || message.role !== "user") return;
+    const files = retryFilesByMessageId.get(messageId) ?? [];
+    await get().sendMessage(message.content, files);
+  },
+
   receiveAgentFeedback: (event) => {
     const state = get();
     const conversation = state.conversations.find(
@@ -531,6 +664,10 @@ export const useAiAgentStore = create<AiAgentState>((set, get) => ({
 
   resetChat: () => {
     sessionEpoch += 1;
+    for (const convId of Array.from(objectUrlsByConversationId.keys())) {
+      revokeConversationUrls(convId);
+    }
+    retryFilesByMessageId.clear();
     const fresh = createDraftConversation();
     set((state) => ({
       conversations: [

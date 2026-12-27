@@ -7,7 +7,8 @@ const base_url = import.meta.env.VITE_API_BASE_URL;
 export const apiClient = axios.create({
   baseURL: base_url,
   withCredentials: true,
-  timeout: 10000,
+  // 0 disables Axios' default timeout (no client-side request timeout).
+  timeout: 0,
   headers: {
     "Content-Type": "application/json",
     Accept: "application/json",

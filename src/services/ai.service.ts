@@ -17,6 +17,14 @@ export type AiMessageType =
   | "tool_result"
   | "final_message";
 
+export interface AiAttachmentDto {
+  id: number;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  url: string;
+}
+
 export interface AiStoredMessage {
   id: number;
   sequence: number;
@@ -27,7 +35,37 @@ export interface AiStoredMessage {
   toolCallId: string | null;
   toolName: string | null;
   toolArguments: string | null;
+  metadata?: Record<string, unknown> | null;
   createdAt: string;
+}
+
+export function extractAiMessageAttachments(
+  metadata: Record<string, unknown> | null | undefined,
+): AiAttachmentDto[] {
+  const raw = metadata?.attachments;
+  if (!Array.isArray(raw)) return [];
+  const items: AiAttachmentDto[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const record = entry as Record<string, unknown>;
+    if (
+      typeof record.id !== "number" ||
+      typeof record.fileName !== "string" ||
+      typeof record.mimeType !== "string" ||
+      typeof record.size !== "number" ||
+      typeof record.url !== "string"
+    ) {
+      continue;
+    }
+    items.push({
+      id: record.id,
+      fileName: record.fileName,
+      mimeType: record.mimeType,
+      size: record.size,
+      url: record.url,
+    });
+  }
+  return items;
 }
 
 export interface AiConversationSummary {
@@ -142,16 +180,41 @@ export const aiService = {
     await apiClient.delete(`/ai/conversations/${id}`);
   },
 
+  /** POST /ai/attachments — uploads one image attachment for an AI chat turn. */
+  async uploadAttachment(file: File): Promise<AiAttachmentDto> {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await apiClient.post<ApiResponse<AiAttachmentDto>>(
+      "/ai/attachments",
+      formData,
+      {
+        headers: { "Content-Type": "multipart/form-data" },
+      },
+    );
+    const attachment = response.data?.data;
+    if (!attachment || typeof attachment.id !== "number") {
+      throw new Error("The server returned an unexpected attachment.");
+    }
+    return attachment;
+  },
+
   /** POST /ai/chat — runs the SmartStock agent and returns its Markdown reply. */
   async chat(
     conversationId: number,
     message: string,
     requestId?: string,
+    attachmentIds?: number[],
   ): Promise<AiChatResponse> {
     const response = await apiClient.post<ApiResponse<AiChatResponse>>(
       "/ai/chat",
-      { conversationId, message, ...(requestId ? { requestId } : {}) },
-      { timeout: 180000 },
+      {
+        conversationId,
+        message,
+        ...(requestId ? { requestId } : {}),
+        ...(attachmentIds?.length ? { attachmentIds } : {}),
+      },
+      // 0 disables Axios' client-side timeout so long-running agent turns can finish.
+      { timeout: 0 },
     );
     const data = response.data?.data;
     if (!data || typeof data.reply !== "string") {

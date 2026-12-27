@@ -32,6 +32,15 @@ import {
   AGENT_FEEDBACK_FALLBACK,
   AgentFeedbackSteps,
 } from "@/components/ai/AgentFeedbackSteps";
+import {
+  AiAttachmentButton,
+  AiAttachmentPreviewStrip,
+  AiMessageImages,
+  downscaleAiImageIfNeeded,
+  extractClipboardImage,
+  extractDroppedImage,
+  validateAiImageFile,
+} from "@/components/ai/AiImageAttachments";
 import { MarkdownMessage } from "@/components/ai/MarkdownMessage";
 import type { AiAgentFeedbackEvent } from "@/models/AiAgentFeedback.model";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -70,7 +79,7 @@ const AGENT_MODES: ReadonlyArray<{
     label: "Équilibré",
     description: "Bon compromis entre rapidité et profondeur d'analyse",
     icon: Sparkles,
-    iconClass: "text-emerald-600 dark:text-emerald-400",
+    iconClass: "text-cyan-600 dark:text-cyan-400",
   },
   {
     value: "powerful",
@@ -140,7 +149,7 @@ function ThinkingIndicator({
   return (
     <div className="flex animate-ai-message-in items-start gap-3.5">
       <div className="relative mt-0.5 shrink-0">
-        <span className="pointer-events-none absolute -inset-1 rounded-full bg-emerald-500/20 blur-md" />
+        <span className="pointer-events-none absolute -inset-1 rounded-full bg-cyan-400/25 blur-md" />
         <PrismMascot size="sm" active />
       </div>
 
@@ -149,7 +158,7 @@ function ThinkingIndicator({
           <span className="text-xs font-semibold text-foreground">
             SmartStock AI
           </span>
-          <span className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
+          <span className="rounded-md border border-indigo-500/25 bg-indigo-500/10 px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-300">
             IA
           </span>
         </div>
@@ -171,7 +180,7 @@ function ThinkingIndicator({
                 {[0, 1, 2].map((dot) => (
                   <span
                     key={dot}
-                    className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500 [animation-delay:-0.2s]"
+                    className="h-1.5 w-1.5 animate-bounce rounded-full bg-cyan-400 [animation-delay:-0.2s]"
                     style={{ animationDelay: `${dot * 0.16}s` }}
                   />
                 ))}
@@ -202,6 +211,7 @@ export function AiAssistant() {
     createNewConversation,
     deleteConversation,
     sendMessage,
+    retryMessage,
   } = useAiAgentStore();
   const account = useAuthStore((state) => state.account);
   const aiEnabled = useAiSettingsStore((state) => state.enabled);
@@ -217,6 +227,12 @@ export function AiAssistant() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [draft, setDraft] = useState("");
+  const [pendingImage, setPendingImage] = useState<{
+    file: File;
+    previewUrl: string;
+  } | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [isDraggingImage, setIsDraggingImage] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [agentMode, setAgentMode] = useState<AgentMode>(() => {
@@ -349,11 +365,51 @@ export function AiAssistant() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   };
 
+  const clearPendingImage = () => {
+    setPendingImage((prev) => {
+      if (prev?.previewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(prev.previewUrl);
+      }
+      return null;
+    });
+    setImageError(null);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (pendingImage?.previewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(pendingImage.previewUrl);
+      }
+    };
+  }, [pendingImage]);
+
+  const handleSelectImage = async (file: File) => {
+    const validationError = validateAiImageFile(file);
+    if (validationError) {
+      setImageError(validationError);
+      return;
+    }
+    setImageError(null);
+    const prepared = await downscaleAiImageIfNeeded(file);
+    const previewUrl =
+      typeof URL.createObjectURL === "function"
+        ? URL.createObjectURL(prepared)
+        : "";
+    setPendingImage((prev) => {
+      if (prev?.previewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(prev.previewUrl);
+      }
+      return { file: prepared, previewUrl };
+    });
+  };
+
   const handleSend = () => {
-    if (!draft.trim() || isBusy) return;
+    if ((!draft.trim() && !pendingImage) || isBusy) return;
     nearBottomRef.current = true;
-    void sendMessage(draft);
+    const files = pendingImage ? [pendingImage.file] : undefined;
+    void sendMessage(draft, files);
     setDraft("");
+    clearPendingImage();
     textareaRef.current?.focus();
   };
 
@@ -364,10 +420,10 @@ export function AiAssistant() {
     }
   };
 
-  const handleRetryMessage = (content: string) => {
-    if (isBusy || !content.trim()) return;
+  const handleRetryMessage = (messageId: string) => {
+    if (isBusy) return;
     nearBottomRef.current = true;
-    void sendMessage(content);
+    void retryMessage(messageId);
     textareaRef.current?.focus();
   };
 
@@ -395,7 +451,7 @@ export function AiAssistant() {
       {/* Brand */}
       <div className="flex items-center gap-3 border-b border-sidebar-border/60 px-4 py-4">
         <div className="relative flex h-10 w-10 shrink-0 items-center justify-center">
-          <span className="pointer-events-none absolute inset-0 rounded-full bg-emerald-500/20 blur-md" />
+          <span className="pointer-events-none absolute inset-0 rounded-full bg-cyan-400/20 blur-md" />
           <PrismMascot size="sm" active />
         </div>
         <div className="min-w-0 flex-1">
@@ -403,8 +459,8 @@ export function AiAssistant() {
             <p className="truncate text-sm font-semibold tracking-tight text-foreground">
               SmartStock AI
             </p>
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
-              <span className="h-1 w-1 rounded-full bg-emerald-500" />
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-cyan-600 dark:text-cyan-300">
+              <span className="h-1 w-1 rounded-full bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.9)]" />
               En direct
             </span>
           </div>
@@ -425,7 +481,7 @@ export function AiAssistant() {
               ? "Réduire le panneau des conversations"
               : "Fermer le panneau des conversations"
           }
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40"
         >
           {variant === "desktop" ? (
             <PanelLeftClose className="h-4 w-4" />
@@ -440,14 +496,14 @@ export function AiAssistant() {
         <button
           type="button"
           onClick={handleNewChat}
-          className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 px-3 py-2.5 text-sm font-semibold text-white shadow-[0_10px_25px_-12px_rgba(16,185,129,0.9)] transition-all duration-200 hover:brightness-105 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar"
+          className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-cyan-500 via-indigo-500 to-fuchsia-500 px-3 py-2.5 text-sm font-semibold text-white shadow-[0_10px_25px_-12px_rgba(99,102,241,0.9)] transition-all duration-200 hover:brightness-105 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar"
         >
           <span className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/20 to-transparent opacity-70" />
           <Plus className="relative h-4 w-4" />
           <span className="relative">Nouvelle conversation</span>
         </button>
 
-        <div className="flex items-center gap-2 rounded-xl border border-sidebar-border/70 bg-background/50 px-3 py-2 transition-all focus-within:border-emerald-500/50 focus-within:bg-background focus-within:ring-2 focus-within:ring-emerald-500/10">
+        <div className="flex items-center gap-2 rounded-xl border border-sidebar-border/70 bg-background/50 px-3 py-2 transition-all focus-within:border-cyan-500/50 focus-within:bg-background focus-within:ring-2 focus-within:ring-cyan-500/10">
           <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           <input
             type="text"
@@ -513,7 +569,8 @@ export function AiAssistant() {
               const isActive = conv.id === activeConversation?.id;
               const lastMsg = conv.messages[conv.messages.length - 1];
               const preview = lastMsg
-                ? toPreview(lastMsg.content)
+                ? toPreview(lastMsg.content) ||
+                  (lastMsg.images?.length ? "Analyse d'image" : "")
                 : conv.remoteId !== undefined && !conv.messagesLoaded
                   ? "Ouvrir pour charger l'historique"
                   : "";
@@ -531,21 +588,21 @@ export function AiAssistant() {
                     }
                   }}
                   className={cn(
-                    "group relative flex cursor-pointer items-start gap-2.5 rounded-xl border px-2.5 py-2.5 outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-emerald-500/40",
+                    "group relative flex cursor-pointer items-start gap-2.5 rounded-xl border px-2.5 py-2.5 outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-cyan-500/40",
                     isActive
-                      ? "border-emerald-500/30 bg-gradient-to-r from-emerald-500/[0.14] via-emerald-500/[0.06] to-transparent shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
+                      ? "border-cyan-500/30 bg-gradient-to-r from-cyan-500/[0.14] via-indigo-500/[0.08] to-fuchsia-500/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
                       : "border-transparent hover:bg-sidebar-accent/70",
                   )}
                 >
                   {isActive && (
-                    <span className="absolute left-0 top-1/2 h-7 w-[3px] -translate-y-1/2 rounded-r-full bg-gradient-to-b from-emerald-400 to-teal-500" />
+                    <span className="absolute left-0 top-1/2 h-7 w-[3px] -translate-y-1/2 rounded-r-full bg-gradient-to-b from-cyan-400 via-indigo-400 to-fuchsia-400" />
                   )}
 
                   <span
                     className={cn(
                       "mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors",
                       isActive
-                        ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                        ? "border-cyan-500/30 bg-cyan-500/15 text-cyan-600 dark:text-cyan-300"
                         : "border-sidebar-border/60 bg-background/40 text-muted-foreground",
                     )}
                   >
@@ -595,16 +652,16 @@ export function AiAssistant() {
         <button
           type="button"
           onClick={() => navigate("/")}
-          className="group flex w-full items-center gap-2.5 rounded-xl border border-sidebar-border/70 bg-background/50 px-3 py-2.5 text-xs font-medium text-foreground transition-all hover:border-emerald-500/40 hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+          className="group flex w-full items-center gap-2.5 rounded-xl border border-sidebar-border/70 bg-background/50 px-3 py-2.5 text-xs font-medium text-foreground transition-all hover:border-cyan-500/40 hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40"
         >
-          <LayoutDashboard className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-emerald-500" />
+          <LayoutDashboard className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-cyan-500" />
           Tableau de bord
           <ArrowLeft className="ml-auto h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:-translate-x-0.5" />
         </button>
 
         {account && (
           <div className="flex items-center gap-2.5 px-1 py-1">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-[11px] font-semibold text-white shadow-sm">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 via-indigo-500 to-fuchsia-500 text-[11px] font-semibold text-white shadow-sm">
               {initials}
             </span>
             <div className="min-w-0">
@@ -670,7 +727,7 @@ export function AiAssistant() {
             <button
               type="button"
               onClick={() => navigate("/config/ai/permissions")}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgba(16,185,129,0.9)] transition-all hover:brightness-105 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgba(99,102,241,0.9)] transition-all hover:from-cyan-400 hover:to-indigo-400 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40"
             >
               <Sparkles className="h-4 w-4" />
               Configurer l'IA
@@ -678,7 +735,7 @@ export function AiAssistant() {
             <button
               type="button"
               onClick={() => navigate("/")}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40"
             >
               <LayoutDashboard className="h-4 w-4" />
               Tableau de bord
@@ -723,11 +780,11 @@ export function AiAssistant() {
             className="absolute inset-0"
             style={{
               background:
-                "radial-gradient(ellipse 70% 48% at 50% -8%, rgba(16,185,129,0.16), transparent 72%)",
+                "radial-gradient(ellipse 70% 48% at 50% -8%, rgba(34,211,238,0.16), transparent 72%), radial-gradient(ellipse 45% 40% at 88% 12%, rgba(168,85,247,0.10), transparent 70%)",
             }}
           />
-          <div className="absolute -bottom-40 -left-24 h-80 w-80 rounded-full bg-teal-500/10 blur-3xl" />
-          <div className="absolute -right-24 top-1/3 h-72 w-72 rounded-full bg-emerald-500/[0.07] blur-3xl" />
+          <div className="absolute -bottom-40 -left-24 h-80 w-80 rounded-full bg-indigo-500/10 blur-3xl" />
+          <div className="absolute -right-24 top-1/3 h-72 w-72 rounded-full bg-fuchsia-500/[0.08] blur-3xl" />
           <div
             className="absolute inset-0"
             style={{
@@ -749,7 +806,7 @@ export function AiAssistant() {
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
               aria-label="Ouvrir le panneau des conversations"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border/60 bg-card/60 text-muted-foreground transition-colors hover:border-emerald-500/40 hover:text-foreground lg:hidden"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border/60 bg-card/60 text-muted-foreground transition-colors hover:border-cyan-500/40 hover:text-foreground lg:hidden"
             >
               <PanelLeftOpen className="h-4 w-4" />
             </button>
@@ -764,7 +821,7 @@ export function AiAssistant() {
                 "hidden h-9 w-9 items-center justify-center rounded-xl transition-all lg:inline-flex",
                 sidebarOpen
                   ? "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  : "border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/15 dark:text-emerald-400",
+                  : "border border-cyan-500/30 bg-cyan-500/10 text-cyan-600 hover:bg-cyan-500/15 dark:text-cyan-300",
               )}
             >
               {sidebarOpen ? (
@@ -781,10 +838,10 @@ export function AiAssistant() {
                 <h1 className="truncate text-sm font-semibold text-foreground">
                   {activeConversation?.title ?? "SmartStock AI"}
                 </h1>
-                <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300 sm:inline-flex">
+                <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-2 py-0.5 text-[10px] font-medium text-cyan-700 dark:text-cyan-300 sm:inline-flex">
                   <span className="relative flex h-1.5 w-1.5">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-400 opacity-75" />
+                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.9)]" />
                   </span>
                   Données en direct
                 </span>
@@ -801,7 +858,7 @@ export function AiAssistant() {
               type="button"
               onClick={handleNewChat}
               title="Nouvelle conversation"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-2.5 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 dark:text-emerald-300 sm:px-3"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-2.5 text-xs font-medium text-cyan-700 transition-colors hover:bg-cyan-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 dark:text-cyan-300 sm:px-3"
             >
               <Plus className="h-4 w-4" />
               <span className="hidden md:inline">Nouvelle conversation</span>
@@ -809,7 +866,7 @@ export function AiAssistant() {
             <button
               type="button"
               onClick={() => navigate("/")}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border/70 bg-card/70 px-2.5 text-xs font-medium text-foreground shadow-sm transition-colors hover:border-emerald-500/40 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 sm:px-3"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border/70 bg-card/70 px-2.5 text-xs font-medium text-foreground shadow-sm transition-colors hover:border-cyan-500/40 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 sm:px-3"
             >
               <ArrowLeft className="h-4 w-4" />
               <span className="hidden sm:inline">Tableau de bord</span>
@@ -828,26 +885,26 @@ export function AiAssistant() {
               <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col px-4 py-4 sm:px-6">
                 <div className="my-auto flex flex-col items-center text-center">
                 <div className="relative flex h-24 w-24 items-center justify-center">
-                  <span className="pointer-events-none absolute inset-0 animate-ai-breathe rounded-full bg-emerald-500/15 blur-2xl" />
-                  <span className="pointer-events-none absolute inset-1.5 rounded-full border border-emerald-500/15" />
+                  <span className="pointer-events-none absolute inset-0 animate-ai-breathe rounded-full bg-gradient-to-br from-cyan-500/20 via-indigo-500/10 to-fuchsia-500/20 blur-2xl" />
+                  <span className="pointer-events-none absolute inset-1.5 rounded-full border border-cyan-500/15" />
                   <span
-                    className="pointer-events-none absolute inset-0 rounded-full border border-dashed border-emerald-500/25"
+                    className="pointer-events-none absolute inset-0 rounded-full border border-dashed border-indigo-500/25"
                     style={{ animation: "ai-spin-slow 26s linear infinite" }}
                   >
-                    <span className="absolute left-1/2 top-0 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-400 shadow-[0_0_12px_2px_rgba(52,211,153,0.65)]" />
+                    <span className="absolute left-1/2 top-0 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-300 shadow-[0_0_12px_2px_rgba(34,211,238,0.75)]" />
                   </span>
-                  <span className="pointer-events-none absolute inset-4 rounded-full bg-emerald-500/10 blur-md" />
+                  <span className="pointer-events-none absolute inset-4 rounded-full bg-indigo-500/10 blur-md" />
                   <PrismMascot size="xl" active />
                 </div>
 
-                <span className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/[0.08] px-3 py-1 text-[11px] font-medium text-emerald-700 backdrop-blur-sm dark:text-emerald-300">
+                <span className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-cyan-500/25 bg-gradient-to-r from-cyan-500/[0.10] via-indigo-500/[0.08] to-fuchsia-500/[0.10] px-3 py-1 text-[11px] font-medium text-cyan-700 backdrop-blur-sm dark:text-cyan-300">
                   <Sparkles className="h-3.5 w-3.5" />
                   Propulsé par les données SmartStock en direct
                 </span>
 
                 <h2 className="mt-3 max-w-2xl text-balance text-2xl font-semibold leading-tight tracking-tight text-foreground sm:text-[28px]">
                   {firstName ? `Bonjour ${firstName}, ` : "Bonjour, "}
-                  <span className="bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-500 bg-clip-text text-transparent dark:from-emerald-400 dark:via-teal-300 dark:to-emerald-400">
+                  <span className="bg-gradient-to-r from-cyan-500 via-indigo-500 to-fuchsia-500 bg-clip-text text-transparent dark:from-cyan-300 dark:via-indigo-300 dark:to-fuchsia-300">
                     comment puis-je vous aider
                   </span>{" "}
                   ?
@@ -882,14 +939,14 @@ export function AiAssistant() {
                         }}
                         disabled={isBusy}
                         style={{ animationDelay: `${index * 70}ms` }}
-                        className="group relative animate-ai-message-in overflow-hidden rounded-2xl border border-border/70 bg-card/70 p-3 text-left shadow-sm backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-500/40 hover:bg-card hover:shadow-[0_18px_40px_-20px_rgba(16,185,129,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:cursor-not-allowed disabled:opacity-50 sm:p-3.5"
+                        className="group relative animate-ai-message-in overflow-hidden rounded-2xl border border-border/70 bg-card/70 p-3 text-left shadow-sm backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-cyan-500/40 hover:bg-card hover:shadow-[0_18px_40px_-20px_rgba(99,102,241,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 disabled:cursor-not-allowed disabled:opacity-50 sm:p-3.5"
                       >
                         <span
                           aria-hidden="true"
-                          className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-emerald-500/0 blur-2xl transition-all duration-500 group-hover:bg-emerald-500/15"
+                          className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-indigo-500/0 blur-2xl transition-all duration-500 group-hover:bg-indigo-500/15"
                         />
                         <span className="relative flex items-start gap-3">
-                          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/15 to-teal-500/5 text-emerald-600 shadow-sm transition-all duration-300 group-hover:scale-105 group-hover:border-emerald-500/40 dark:text-emerald-400">
+                          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/15 via-indigo-500/10 to-fuchsia-500/10 text-cyan-600 shadow-sm transition-all duration-300 group-hover:scale-105 group-hover:border-cyan-500/40 dark:text-cyan-300">
                             <Icon className="h-[18px] w-[18px]" />
                           </span>
                           <span className="min-w-0 flex-1">
@@ -897,7 +954,7 @@ export function AiAssistant() {
                               <span className="text-sm font-semibold text-foreground">
                                 {item.title}
                               </span>
-                              <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-emerald-500" />
+                              <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-cyan-500" />
                             </span>
                             <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
                               {item.description}
@@ -944,20 +1001,21 @@ export function AiAssistant() {
                           className="flex animate-ai-message-in justify-end"
                         >
                           <div className="flex max-w-[88%] flex-col items-end gap-1.5 sm:max-w-[75%]">
-                            <div className="whitespace-pre-wrap rounded-2xl rounded-tr-md bg-gradient-to-br from-emerald-600 to-emerald-700 px-4 py-3 text-sm leading-relaxed text-white shadow-[0_10px_30px_-14px_rgba(5,150,105,0.8)]">
+                            <div className="whitespace-pre-wrap rounded-2xl rounded-tr-md bg-gradient-to-br from-cyan-600 via-indigo-600 to-violet-600 px-4 py-3 text-sm leading-relaxed text-white shadow-[0_10px_30px_-14px_rgba(79,70,229,0.8)]">
+                              {msg.images && msg.images.length > 0 && (
+                                <AiMessageImages images={msg.images} />
+                              )}
                               {msg.content}
                             </div>
                             <div className="flex items-center gap-1.5 px-1">
                               {canRetry && (
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    handleRetryMessage(msg.content)
-                                  }
+                                  onClick={() => handleRetryMessage(msg.id)}
                                   disabled={isBusy}
                                   title="Réessayer d'envoyer ce message"
                                   aria-label="Réessayer d'envoyer ce message"
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:text-emerald-400"
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-cyan-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:text-cyan-300"
                                 >
                                   <RotateCcw className="h-3 w-3" />
                                 </button>
@@ -977,7 +1035,7 @@ export function AiAssistant() {
                         className="group flex animate-ai-message-in items-start gap-3.5"
                       >
                         <div className="relative mt-0.5 shrink-0">
-                          <span className="pointer-events-none absolute -inset-1 rounded-full bg-emerald-500/15 blur-md" />
+                          <span className="pointer-events-none absolute -inset-1 rounded-full bg-cyan-400/15 blur-md" />
                           <PrismMascot size="sm" active />
                         </div>
 
@@ -986,7 +1044,7 @@ export function AiAssistant() {
                             <span className="text-xs font-semibold text-foreground">
                               SmartStock AI
                             </span>
-                            <span className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
+                            <span className="rounded-md border border-indigo-500/25 bg-indigo-500/10 px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-300">
                               IA
                             </span>
                             <span className="text-[11px] text-muted-foreground/80">
@@ -997,9 +1055,9 @@ export function AiAssistant() {
                               type="button"
                               onClick={() => handleCopy(msg.id, msg.content)}
                               className={cn(
-                                "ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition-all hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40",
+                                "ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition-all hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40",
                                 isCopied
-                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  ? "text-cyan-600 dark:text-cyan-300"
                                   : "text-muted-foreground hover:text-foreground",
                                 "opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100",
                               )}
@@ -1056,7 +1114,7 @@ export function AiAssistant() {
               type="button"
               onClick={scrollToBottom}
               aria-label="Aller au dernier message"
-              className="absolute bottom-3 left-1/2 z-20 inline-flex h-9 w-9 -translate-x-1/2 animate-ai-message-in items-center justify-center rounded-full border border-border/70 bg-card/95 text-foreground shadow-lg backdrop-blur transition-all hover:border-emerald-500/40 hover:text-emerald-600 dark:hover:text-emerald-400"
+              className="absolute bottom-3 left-1/2 z-20 inline-flex h-9 w-9 -translate-x-1/2 animate-ai-message-in items-center justify-center rounded-full border border-border/70 bg-card/95 text-foreground shadow-lg backdrop-blur transition-all hover:border-cyan-500/40 hover:text-cyan-600 dark:hover:text-cyan-300"
             >
               <ChevronDown className="h-4 w-4" />
             </button>
@@ -1071,26 +1129,67 @@ export function AiAssistant() {
             <div className="relative mx-auto w-full max-w-6xl">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -inset-x-4 -bottom-3 -top-3 rounded-[32px] bg-gradient-to-r from-emerald-500/15 via-teal-400/10 to-emerald-500/15 blur-2xl"
+                className="pointer-events-none absolute -inset-x-4 -bottom-3 -top-3 rounded-[32px] bg-gradient-to-r from-cyan-500/15 via-indigo-500/10 to-fuchsia-500/15 blur-2xl"
               />
-              <div className="relative rounded-[24px] border border-border/70 bg-card/90 shadow-[0_18px_50px_-22px_rgba(15,23,42,0.35)] backdrop-blur-xl transition-all duration-200 focus-within:border-emerald-500/50 focus-within:shadow-[0_18px_50px_-22px_rgba(16,185,129,0.45)] focus-within:ring-4 focus-within:ring-emerald-500/10">
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDraggingImage(true);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                    setIsDraggingImage(false);
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDraggingImage(false);
+                  const file = extractDroppedImage(e);
+                  if (file) void handleSelectImage(file);
+                }}
+                className={cn(
+                  "relative rounded-[24px] border bg-card/90 shadow-[0_18px_50px_-22px_rgba(15,23,42,0.35)] backdrop-blur-xl transition-all duration-200 focus-within:border-cyan-500/50 focus-within:shadow-[0_18px_50px_-22px_rgba(99,102,241,0.5)] focus-within:ring-4 focus-within:ring-cyan-500/10",
+                  isDraggingImage
+                    ? "border-cyan-500 ring-4 ring-cyan-500/20"
+                    : "border-border/70",
+                )}
+              >
+                <AiAttachmentPreviewStrip
+                  file={pendingImage?.file ?? null}
+                  previewUrl={pendingImage?.previewUrl ?? null}
+                  error={imageError}
+                  uploading={isActiveLoading && Boolean(pendingImage)}
+                  onRemove={clearPendingImage}
+                />
                 <div className="flex items-end gap-2 px-4 pb-1.5 pt-2.5 sm:px-5">
+                  <AiAttachmentButton
+                    disabled={isBusy}
+                    onFileSelected={(file) => void handleSelectImage(file)}
+                    className="mb-1.5 h-10 w-10 rounded-2xl border border-border/70 bg-background/70 text-muted-foreground hover:border-cyan-500/40 hover:bg-cyan-500/[0.06] hover:text-cyan-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 dark:hover:text-cyan-300"
+                  />
                   <textarea
                     ref={textareaRef}
                     rows={1}
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     onKeyDown={handleKeyDown}
-                    placeholder="Posez votre question sur les stocks, dépôts ou importations…"
+                    onPaste={(e) => {
+                      const file = extractClipboardImage(e);
+                      if (file) {
+                        e.preventDefault();
+                        void handleSelectImage(file);
+                      }
+                    }}
+                    placeholder="Posez votre question ou joignez une image (capture, photo produit)…"
                     aria-label="Message à envoyer à SmartStock AI"
                     className="max-h-[200px] min-h-[44px] flex-1 resize-none bg-transparent py-1.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground/80 focus:outline-none sm:text-[15px]"
                   />
                   <button
                     type="button"
                     onClick={handleSend}
-                    disabled={!draft.trim() || isBusy}
+                    disabled={(!draft.trim() && !pendingImage) || isBusy}
                     aria-label="Envoyer le message"
-                    className="mb-1.5 inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 px-3 text-sm font-semibold text-white shadow-[0_10px_22px_-10px_rgba(16,185,129,0.9)] transition-all hover:brightness-105 active:scale-95 disabled:cursor-not-allowed disabled:from-muted disabled:to-muted disabled:text-muted-foreground disabled:shadow-none sm:px-4"
+                    className="mb-1.5 inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-500 px-3 text-sm font-semibold text-white shadow-[0_10px_22px_-10px_rgba(99,102,241,0.9)] transition-all hover:from-cyan-400 hover:to-indigo-400 active:scale-95 disabled:cursor-not-allowed disabled:from-muted disabled:to-muted disabled:text-muted-foreground disabled:shadow-none sm:px-4"
                   >
                     {isActiveLoading ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -1107,8 +1206,8 @@ export function AiAssistant() {
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted-foreground">
                     <div className="flex items-center gap-2">
                       <span className="relative flex h-1.5 w-1.5">
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-400 opacity-70" />
+                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.9)]" />
                       </span>
                       {isActiveLoading
                         ? "Analyse des données SmartStock en cours…"
@@ -1129,7 +1228,7 @@ export function AiAssistant() {
                     >
                       <SelectTrigger
                         aria-label="Mode de l'agent"
-                        className="h-7 w-auto gap-1.5 rounded-lg border-border/70 bg-background/70 px-2 text-[11px] font-medium text-foreground shadow-none transition-colors hover:border-emerald-500/40 hover:bg-emerald-500/[0.06] focus:ring-2 focus:ring-emerald-500/30 focus:ring-offset-0 data-[state=open]:border-emerald-500/50 data-[state=open]:ring-2 data-[state=open]:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:opacity-55"
+                        className="h-7 w-auto gap-1.5 rounded-lg border-border/70 bg-background/70 px-2 text-[11px] font-medium text-foreground shadow-none transition-colors hover:border-cyan-500/40 hover:bg-cyan-500/[0.06] focus:ring-2 focus:ring-cyan-500/30 focus:ring-offset-0 data-[state=open]:border-cyan-500/50 data-[state=open]:ring-2 data-[state=open]:ring-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:opacity-55"
                       >
                         <div className="flex items-center gap-1.5 whitespace-nowrap">
                           {(() => {
@@ -1169,7 +1268,7 @@ export function AiAssistant() {
                               value={mode.value}
                               textValue={mode.label}
                               className={cn(
-                                "cursor-pointer rounded-xl py-2.5 pl-8 pr-2.5 transition-colors focus:bg-emerald-500/[0.08] focus:text-foreground data-[state=checked]:bg-emerald-500/[0.08]",
+                                "cursor-pointer rounded-xl py-2.5 pl-8 pr-2.5 transition-colors focus:bg-indigo-500/[0.08] focus:text-foreground data-[state=checked]:bg-indigo-500/[0.08]",
                                 isSelected && "text-foreground",
                               )}
                             >

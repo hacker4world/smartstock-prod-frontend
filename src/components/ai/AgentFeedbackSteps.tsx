@@ -39,9 +39,9 @@ export function AgentFeedbackSteps({
       {isError ? (
         <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-destructive" />
       ) : isDone ? (
-        <Check className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <Check className="mt-0.5 h-3 w-3 shrink-0 text-cyan-600 dark:text-cyan-300" />
       ) : (
-        <Loader2 className="mt-0.5 h-3 w-3 shrink-0 animate-spin text-emerald-500" />
+        <Loader2 className="mt-0.5 h-3 w-3 shrink-0 animate-spin text-cyan-400" />
       )}
       <span
         className={cn(

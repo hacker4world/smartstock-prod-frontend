@@ -7,6 +7,15 @@ import {
   AGENT_FEEDBACK_FALLBACK,
   getLatestAgentFeedbackMessage,
 } from "./AgentFeedbackSteps";
+import {
+  AiAttachmentButton,
+  AiAttachmentPreviewStrip,
+  AiMessageImages,
+  downscaleAiImageIfNeeded,
+  extractClipboardImage,
+  extractDroppedImage,
+  validateAiImageFile,
+} from "./AiImageAttachments";
 import { MarkdownMessage } from "./MarkdownMessage";
 
 const QUICK_PROMPTS = [
@@ -161,6 +170,7 @@ export function AiAgentWidget() {
     toggleOpen,
     setOpen,
     sendMessage,
+    retryMessage,
     resetChat,
   } = useAiAgentStore();
   const activeConversation =
@@ -179,8 +189,52 @@ export function AiAgentWidget() {
   const isBusy = isLoading || isHistoryLoading;
 
   const [input, setInput] = useState("");
+  const [pendingImage, setPendingImage] = useState<{
+    file: File;
+    previewUrl: string;
+  } | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [isDraggingImage, setIsDraggingImage] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const clearPendingImage = () => {
+    setPendingImage((prev) => {
+      if (prev?.previewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(prev.previewUrl);
+      }
+      return null;
+    });
+    setImageError(null);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (pendingImage?.previewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(pendingImage.previewUrl);
+      }
+    };
+  }, [pendingImage]);
+
+  const handleSelectImage = async (file: File) => {
+    const validationError = validateAiImageFile(file);
+    if (validationError) {
+      setImageError(validationError);
+      return;
+    }
+    setImageError(null);
+    const prepared = await downscaleAiImageIfNeeded(file);
+    const previewUrl =
+      typeof URL.createObjectURL === "function"
+        ? URL.createObjectURL(prepared)
+        : "";
+    setPendingImage((prev) => {
+      if (prev?.previewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(prev.previewUrl);
+      }
+      return { file: prepared, previewUrl };
+    });
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -196,9 +250,11 @@ export function AiAgentWidget() {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || isBusy) return;
-    void sendMessage(input);
+    if ((!input.trim() && !pendingImage) || isBusy) return;
+    const files = pendingImage ? [pendingImage.file] : undefined;
+    void sendMessage(input, files);
     setInput("");
+    clearPendingImage();
   };
 
   const handleOpenFullPage = () => {
@@ -313,7 +369,12 @@ export function AiAgentWidget() {
                     )}
                   >
                     {isUser ? (
-                      msg.content
+                      <>
+                        {msg.images && msg.images.length > 0 && (
+                          <AiMessageImages images={msg.images} compact />
+                        )}
+                        {msg.content}
+                      </>
                     ) : (
                       <MarkdownMessage content={msg.content} />
                     )}
@@ -323,7 +384,7 @@ export function AiAgentWidget() {
                       <button
                         type="button"
                         onClick={() => {
-                          if (!isBusy) void sendMessage(msg.content);
+                          if (!isBusy) void retryMessage(msg.id);
                         }}
                         disabled={isBusy}
                         title="Réessayer d'envoyer ce message"
@@ -379,20 +440,63 @@ export function AiAgentWidget() {
           {/* Input Footer */}
           <form
             onSubmit={handleSubmit}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDraggingImage(true);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                setIsDraggingImage(false);
+              }
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDraggingImage(false);
+              const file = extractDroppedImage(e);
+              if (file) void handleSelectImage(file);
+            }}
             className="border-t border-border bg-card px-3 py-2.5"
           >
-            <div className="flex items-center gap-2 rounded-xl border border-input bg-background/80 px-3 py-1.5 focus-within:ring-2 focus-within:ring-emerald-600/40">
+            <AiAttachmentPreviewStrip
+              file={pendingImage?.file ?? null}
+              previewUrl={pendingImage?.previewUrl ?? null}
+              error={imageError}
+              uploading={isLoading && Boolean(pendingImage)}
+              onRemove={clearPendingImage}
+              compact
+            />
+            <div
+              className={cn(
+                "mt-1 flex items-center gap-1.5 rounded-xl border bg-background/80 px-2 py-1.5 focus-within:ring-2 focus-within:ring-emerald-600/40",
+                isDraggingImage
+                  ? "border-emerald-500 ring-2 ring-emerald-500/30"
+                  : "border-input",
+              )}
+            >
+              <AiAttachmentButton
+                disabled={isBusy}
+                onFileSelected={(file) => void handleSelectImage(file)}
+                className="h-7 w-7 rounded-lg text-muted-foreground hover:bg-muted hover:text-emerald-600 dark:hover:text-emerald-400"
+                iconClassName="h-3.5 w-3.5"
+              />
               <input
                 ref={inputRef}
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
+                onPaste={(e) => {
+                  const file = extractClipboardImage(e);
+                  if (file) {
+                    e.preventDefault();
+                    void handleSelectImage(file);
+                  }
+                }}
                 placeholder="Demandez à SmartStock AI…"
                 className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
               />
               <button
                 type="submit"
-                disabled={!input.trim() || isBusy}
+                disabled={(!input.trim() && !pendingImage) || isBusy}
                 aria-label="Envoyer le message"
                 className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-700 text-white transition-colors hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-40"
               >
