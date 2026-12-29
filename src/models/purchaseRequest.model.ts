@@ -32,6 +32,7 @@ export interface PurchaseRequestFilters {
   dateFrom?: string;
   dateTo?: string;
   productId?: number;
+  accountId?: number;
 }
 
 export interface ListPurchaseRequestDto {

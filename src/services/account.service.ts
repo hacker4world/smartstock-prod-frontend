@@ -11,6 +11,10 @@ import {
   AccountActivity,
   AccountActivityType,
 } from "../models/Account.model";
+import {
+  ListPurchaseRequestDto,
+  PaginatedPurchaseRequests,
+} from "../models/purchaseRequest.model";
 
 const BASE_URL = "/accounts";
 
@@ -81,6 +85,16 @@ export const getAccountActivity = async (
     `${BASE_URL}/${id}/activity`,
     { params: type ? { type } : undefined },
   );
+  return data;
+};
+
+export const listAccountPurchaseRequests = async (
+  id: number,
+  dto: ListPurchaseRequestDto = {},
+): Promise<SuccessResponse<PaginatedPurchaseRequests>> => {
+  const { data } = await apiClient.post<
+    SuccessResponse<PaginatedPurchaseRequests>
+  >(`${BASE_URL}/${id}/purchase-requests`, dto);
   return data;
 };
 

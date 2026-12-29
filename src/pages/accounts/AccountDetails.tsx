@@ -13,6 +13,7 @@ import {
   NotepadText,
   RotateCcw,
   ShieldPlus,
+  ShoppingCart,
   Truck,
   User,
   Warehouse,
@@ -31,6 +32,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { StatusBanner } from "@/components/reusables/status-banner";
 import { AccountInformationsTab } from "@/components/accounts/AccountInformationsTab";
+import { AccountPurchaseRequestsTab } from "@/components/accounts/AccountPurchaseRequestsTab";
 import { Account, AccountActivityType } from "@/models/Account.model";
 import { useAccountActivity } from "@/hooks/verified-accounts/useAccountActivity";
 import { useVerifiedAccountStore } from "@/store/verifiedAccountStore";
@@ -327,11 +329,24 @@ const ACTIVITY_TABS: {
   },
 ];
 
+const PURCHASE_REQUESTS_TAB = {
+  value: "purchaseRequests",
+  label: "Demandes d’achat",
+  icon: ShoppingCart,
+} as const;
+
+type AccountDetailsActivityTab =
+  | AccountActivityType
+  | typeof PURCHASE_REQUESTS_TAB.value;
+
 export const AccountDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const currentAccount = useAuthStore((state) => state.account);
   const [activePageTab, setActivePageTab] = useState("history");
+  const [activeActivityTab, setActiveActivityTab] =
+    useState<AccountDetailsActivityTab>("imports");
+  const [purchaseRequestsCount, setPurchaseRequestsCount] = useState(0);
 
   const {
     activeType,
@@ -340,7 +355,11 @@ export const AccountDetails = () => {
     counts: activityCounts,
     isLoading: activityLoading,
     error: activityError,
-  } = useAccountActivity(id ? Number(id) : undefined, activePageTab === "history");
+  } = useAccountActivity(
+    id ? Number(id) : undefined,
+    activePageTab === "history" &&
+      activeActivityTab !== PURCHASE_REQUESTS_TAB.value,
+  );
 
   const accounts = useVerifiedAccountStore((state) => state.accounts);
   const storedAccount = accounts.find((a) => a.id.toString() === id) || null;
@@ -430,6 +449,14 @@ export const AccountDetails = () => {
 
   const tabTriggerClass =
     "gap-2 rounded-lg py-2 text-xs font-medium data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm sm:text-sm";
+
+  const handleActivityTabChange = (value: string) => {
+    const tab = value as AccountDetailsActivityTab;
+    setActiveActivityTab(tab);
+    if (tab !== PURCHASE_REQUESTS_TAB.value) {
+      setActiveType(tab);
+    }
+  };
 
   const statTiles: {
     title: string;
@@ -587,19 +614,15 @@ export const AccountDetails = () => {
 
               {/* Activity Tabs */}
               <Tabs
-                value={activeType}
-                onValueChange={(value) =>
-                  setActiveType(value as AccountActivityType)
-                }
+                value={activeActivityTab}
+                onValueChange={handleActivityTabChange}
                 className="w-full space-y-4"
               >
                 {/* Mobile Select */}
                 <div className="sm:hidden">
                   <Select
-                    value={activeType}
-                    onValueChange={(value) =>
-                      setActiveType(value as AccountActivityType)
-                    }
+                    value={activeActivityTab}
+                    onValueChange={handleActivityTabChange}
                   >
                     <SelectTrigger className="h-11 w-full rounded-xl bg-card">
                       <SelectValue placeholder="Sélectionner une activité" />
@@ -620,12 +643,21 @@ export const AccountDetails = () => {
                           </SelectItem>
                         );
                       })}
+                      <SelectItem value={PURCHASE_REQUESTS_TAB.value}>
+                        <span className="flex items-center gap-2">
+                          <PURCHASE_REQUESTS_TAB.icon className="h-4 w-4 text-primary" />
+                          <span>{PURCHASE_REQUESTS_TAB.label}</span>
+                          <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                            {purchaseRequestsCount}
+                          </span>
+                        </span>
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
                 {/* Tablet & Desktop Tabs */}
-                <TabsList className="hidden h-auto w-full grid-cols-5 gap-1 rounded-xl bg-muted/70 p-1 sm:grid">
+                <TabsList className="hidden h-auto w-full grid-cols-6 gap-1 rounded-xl bg-muted/70 p-1 sm:grid">
                   {ACTIVITY_TABS.map((tab) => {
                     const TabIcon = tab.icon;
                     const count = activityCounts?.[tab.value] ?? 0;
@@ -643,6 +675,16 @@ export const AccountDetails = () => {
                       </TabsTrigger>
                     );
                   })}
+                  <TabsTrigger
+                    value={PURCHASE_REQUESTS_TAB.value}
+                    className={tabTriggerClass}
+                  >
+                    <PURCHASE_REQUESTS_TAB.icon className="h-4 w-4" />
+                    <span>{PURCHASE_REQUESTS_TAB.label}</span>
+                    <span className="rounded-full bg-muted-foreground/10 px-1.5 py-0.5 text-xs text-muted-foreground">
+                      {purchaseRequestsCount}
+                    </span>
+                  </TabsTrigger>
                 </TabsList>
 
                 {ACTIVITY_TABS.map((tab) => (
@@ -662,6 +704,20 @@ export const AccountDetails = () => {
                     />
                   </TabsContent>
                 ))}
+
+                <TabsContent
+                  value={PURCHASE_REQUESTS_TAB.value}
+                  className="mt-4 focus-visible:outline-none"
+                >
+                  <AccountPurchaseRequestsTab
+                    accountId={account.id}
+                    active={
+                      activePageTab === "history" &&
+                      activeActivityTab === PURCHASE_REQUESTS_TAB.value
+                    }
+                    onTotalChange={setPurchaseRequestsCount}
+                  />
+                </TabsContent>
               </Tabs>
             </>
           )}
