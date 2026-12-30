@@ -8,6 +8,7 @@ import {
 } from "@/models/export.model";
 import { apiClient } from "./axios.client";
 import { ProductRequestEntity } from "@/models/request.model";
+import type { CreateHistoryExportDto } from "@/models/siteAction.model";
 
 const BASE_PATH = "/exports";
 
@@ -16,6 +17,17 @@ export async function createExport(
 ): Promise<SuccessResponse<ExportEntity>> {
   const { data } = await apiClient.post<SuccessResponse<ExportEntity>>(
     BASE_PATH,
+    dto,
+  );
+  return data;
+}
+
+/** POST /exports/history-actions — add an already-confirmed export to a completed site. */
+export async function createExportHistoryAction(
+  dto: CreateHistoryExportDto,
+): Promise<SuccessResponse<ExportEntity>> {
+  const { data } = await apiClient.post<SuccessResponse<ExportEntity>>(
+    `${BASE_PATH}/history-actions`,
     dto,
   );
   return data;

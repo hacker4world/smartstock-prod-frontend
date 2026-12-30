@@ -2,6 +2,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { createConstructionSite } from "@/services/construction-site.service";
+import { createProject } from "@/services/project.service";
 import { useConstructionSiteStore } from "@/store/constructionSiteStore";
 import { useRemoteManagerOptions } from "@/hooks/sites/useRemoteManagerOptions";
 import { toast } from "sonner";
@@ -26,7 +27,10 @@ interface UseCreateSiteReturn {
   handleManagerOpen: () => void;
   handleManagerSearch: (query: string) => Promise<void>;
   handleManagerLoadMore: () => void;
-  onSubmit: (data: CreateSiteFormData) => Promise<void>;
+  onSubmit: (
+    data: CreateSiteFormData,
+    projectNames?: string[],
+  ) => Promise<void>;
   reset: () => void;
 }
 
@@ -63,7 +67,10 @@ export function useCreateSite(onSuccess: () => void): UseCreateSiteReturn {
     selected: watchedManagerIds.map((id) => ({ id })),
   });
 
-  const onSubmit = async (data: CreateSiteFormData) => {
+  const onSubmit = async (
+    data: CreateSiteFormData,
+    projectNames: string[] = [],
+  ) => {
     setIsLoading(true);
     setError(null);
 
@@ -81,7 +88,30 @@ export function useCreateSite(onSuccess: () => void): UseCreateSiteReturn {
 
       useConstructionSiteStore.getState().addSite(siteModel);
 
-      toast("Chantier ajouté avec succès");
+      const failedProjects: string[] = [];
+      for (const projectName of projectNames) {
+        try {
+          await createProject({
+            name: projectName,
+            constructionSiteId: response.data.id,
+            status: "in_progress",
+          });
+        } catch {
+          failedProjects.push(projectName);
+        }
+      }
+
+      if (failedProjects.length > 0) {
+        toast.error(
+          "Chantier ajouté, mais certains projets n'ont pas pu être créés",
+          { description: failedProjects.join(", ") },
+        );
+      } else if (projectNames.length > 0) {
+        toast("Chantier et projets ajoutés avec succès");
+      } else {
+        toast("Chantier ajouté avec succès");
+      }
+
       form.reset();
       onSuccess();
     } catch (err: unknown) {

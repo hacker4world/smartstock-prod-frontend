@@ -1,3 +1,5 @@
+import type { ProjectStatus } from "./Project.model";
+
 export type TaskStatus = "pending" | "in_progress" | "completed";
 
 /** The Task entity shape as returned by the API */
@@ -8,7 +10,13 @@ export interface Task {
   startDate: string;
   deadline: string;
   status: TaskStatus;
-  constructionSiteId: number;
+  projectId: number;
+  project?: {
+    id: number;
+    name: string;
+    status: ProjectStatus;
+    constructionSiteId?: number;
+  } | null;
   createdAt: string;
 }
 
@@ -17,7 +25,7 @@ export interface CreateTaskRequest {
   description?: string;
   startDate: string;
   deadline: string;
-  constructionSiteId: number;
+  projectId: number;
 }
 
 export interface UpdateTaskRequest {

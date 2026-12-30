@@ -6,6 +6,7 @@ import {
   PaginatedReturns,
   CreateReturnDto,
 } from "@/models/return.model";
+import type { CreateHistoryReturnDto } from "@/models/siteAction.model";
 
 const BASE_PATH = "/product-return";
 
@@ -24,6 +25,17 @@ export async function createReturn(
 ): Promise<SuccessResponse<ReturnEntity>> {
   const { data } = await apiClient.post<SuccessResponse<ReturnEntity>>(
     BASE_PATH,
+    dto,
+  );
+  return data;
+}
+
+/** POST /product-return/history-actions — add an already-confirmed return to a completed site. */
+export async function createReturnHistoryAction(
+  dto: CreateHistoryReturnDto,
+): Promise<SuccessResponse<ReturnEntity>> {
+  const { data } = await apiClient.post<SuccessResponse<ReturnEntity>>(
+    `${BASE_PATH}/history-actions`,
     dto,
   );
   return data;

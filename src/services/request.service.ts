@@ -6,6 +6,7 @@ import {
 } from "@/models/request.model";
 import { apiClient } from "./axios.client";
 import { SuccessResponse } from "@/models/Account.model";
+import type { CreateHistoryRequestDto } from "@/models/siteAction.model";
 
 const BASE_PATH = "/product-request";
 
@@ -27,6 +28,17 @@ export async function createRequest(
 ): Promise<SuccessResponse<ProductRequestEntity>> {
   const { data } = await apiClient.post<SuccessResponse<ProductRequestEntity>>(
     BASE_PATH,
+    dto,
+  );
+  return data;
+}
+
+/** POST /product-request/history-actions — add an already-confirmed request to a completed site. */
+export async function createRequestHistoryAction(
+  dto: CreateHistoryRequestDto,
+): Promise<SuccessResponse<ProductRequestEntity>> {
+  const { data } = await apiClient.post<SuccessResponse<ProductRequestEntity>>(
+    `${BASE_PATH}/history-actions`,
     dto,
   );
   return data;

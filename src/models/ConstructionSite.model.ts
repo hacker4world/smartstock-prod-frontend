@@ -21,6 +21,7 @@ export interface ConstructionSite {
   lat: number | null;
   long: number | null;
   status: ConstructionSiteStatus;
+  completedAt: string | null;
   managers: Account[];
   createdAt: string;
   updatedAt: string;

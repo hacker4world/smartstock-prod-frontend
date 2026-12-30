@@ -41,6 +41,7 @@ import { CreateRolePage } from "./pages/roles/CreateRolePage";
 import { RoleDetails } from "./pages/roles/RoleDetails";
 import { ProductDetails } from "./pages/ProductDetails";
 import { ConstructionSiteHistory } from "./pages/history/ConstructionSiteHistory";
+import { AddSiteActionPage } from "./pages/history/AddSiteActionPage";
 import { AccountDetails } from "./pages/accounts/AccountDetails";
 import { PasswordResetRequests } from "./pages/accounts/PasswordResetRequests";
 import { PendingImportDetails } from "./pages/imports/PendingImportDetails";
@@ -601,6 +602,14 @@ const App = () => (
               element={
                 <AuthGuard permission={PermissionName.VIEW_CONSTRUCTION_SITE}>
                   <ConstructionSiteHistory />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/construction-site/:id/add-action"
+              element={
+                <AuthGuard permission={PermissionName.VIEW_CONSTRUCTION_SITE}>
+                  <AddSiteActionPage />
                 </AuthGuard>
               }
             />

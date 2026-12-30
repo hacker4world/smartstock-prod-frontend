@@ -18,6 +18,7 @@ export interface SiteModel {
   lat: number | null;
   long: number | null;
   status: ConstructionSiteStatus;
+  completedAt: string | null;
   managers: SiteManager[];
   createdAt: string;
   updatedAt: string;
@@ -40,6 +41,7 @@ export function mapToSiteModel(site: ConstructionSite): SiteModel {
     lat: site.lat ?? null,
     long: site.long ?? null,
     status: site.status ?? "not_started",
+    completedAt: site.completedAt ?? null,
     managers,
     createdAt: site.createdAt,
     updatedAt: site.updatedAt,

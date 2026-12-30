@@ -37,6 +37,7 @@ import {
   List,
   CheckCircle2,
   User,
+  FolderKanban,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SiteStatusBadge } from "@/lib/site-status";
@@ -52,13 +53,20 @@ import {
 } from "date-fns";
 import { fr } from "date-fns/locale";
 import {
+  exportConstructionSiteHistoryToExcel,
   getSiteExports,
   getSiteReturns,
   getSiteRequests,
-  getAllTasks,
+  getTasksBySite,
   updateTaskStatus,
   deleteTask,
 } from "@/services/construction-site.service";
+import { useExcelExport } from "@/hooks/useExcelExport";
+import {
+  deleteProject,
+  getProjectsByConstructionSite,
+  updateProject,
+} from "@/services/project.service";
 import { fetchSiteCalendar } from "@/services/calendar.service";
 import {
   getConstructionSite,
@@ -71,6 +79,9 @@ import { toast } from "sonner";
 import axios from "axios";
 import { CreateTaskModal } from "@/components/modals/sites/CreateTaskModal";
 import { EditTaskNameModal } from "@/components/modals/sites/EditTaskNameModal";
+import { ProjectFormModal } from "@/components/modals/sites/ProjectFormModal";
+import { SiteProjectsTab } from "@/components/sites/SiteProjectsTab";
+import { ProjectStatusBadge } from "@/lib/project-status";
 import { ConfirmDeleteModal } from "@/components/reusables/DeleteConfirmation";
 import { ConfirmActionModal } from "@/components/reusables/ConfirmActionModal";
 import { TasksTable } from "@/components/dashboard/TasksTable";
@@ -81,6 +92,7 @@ import {
   type SiteModel,
 } from "@/models/Site.model";
 import type { Task, TaskStatus } from "@/models/Task.model";
+import type { Project } from "@/models/Project.model";
 
 // ── Calendar types & helpers ───────────────────────
 type EventType = "export" | "request" | "retour";
@@ -155,7 +167,13 @@ const EventBadge = ({ type, title }: { type: EventType; title: string }) => {
 };
 
 // ── Main component ──────────────────────────────────
-type TabValue = "sorties" | "demandes" | "retours" | "tasks" | "calendar";
+type TabValue =
+  | "sorties"
+  | "demandes"
+  | "retours"
+  | "projects"
+  | "tasks"
+  | "calendar";
 type OuterTabValue = "historique" | "informations";
 
 export function ConstructionSiteHistory() {
@@ -180,6 +198,16 @@ export function ConstructionSiteHistory() {
     }
     setSearchParams(next, { replace: true });
   };
+
+  // ── Full history Excel export ──────────────────────
+  const {
+    isExporting: isExportingHistory,
+    handleExportExcel: handleExportHistory,
+  } = useExcelExport(
+    () => exportConstructionSiteHistoryToExcel(siteId),
+    `historique-chantier-${siteId}`,
+    "Erreur lors de l'export de l'historique du chantier",
+  );
 
   // ── Site (for the informations tab & the header) ──
   const [site, setSite] = useState<SiteModel | null>(null);
@@ -229,6 +257,15 @@ export function ConstructionSiteHistory() {
     PermissionName.UPDATE_TASK_STATUS,
   );
   const canDeleteTask = permissionSet.has(PermissionName.DELETE_TASK);
+  const canCreateProject = permissionSet.has(
+    PermissionName.CREATE_CONSTRUCTION_SITE,
+  );
+  const canUpdateProject = permissionSet.has(
+    PermissionName.UPDATE_CONSTRUCTION_SITE,
+  );
+  const canDeleteProject = permissionSet.has(
+    PermissionName.DELETE_CONSTRUCTION_SITE,
+  );
 
   const [activeTab, setActiveTab] = useState<TabValue>("sorties");
 
@@ -250,6 +287,17 @@ export function ConstructionSiteHistory() {
   const [returnsLoading, setReturnsLoading] = useState(false);
   const [returnsPage, setReturnsPage] = useState(1);
   const returnsPageSize = 10;
+
+  // ── Projects state ───────────────────────────────
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
+  const [selectedProjectId, setSelectedProjectId] = useState<number | null>(
+    null,
+  );
+  const [createProjectOpen, setCreateProjectOpen] = useState(false);
+  const [editProject, setEditProject] = useState<Project | null>(null);
+  const [deleteProjectTarget, setDeleteProjectTarget] =
+    useState<Project | null>(null);
 
   // ── Tasks state ──────────────────────────────────
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -319,19 +367,94 @@ export function ConstructionSiteHistory() {
     }
   };
 
+  const fetchProjects = async () => {
+    if (!isValidId(siteId)) return;
+    setProjectsLoading(true);
+    try {
+      const response = await getProjectsByConstructionSite(siteId);
+      const siteProjects = response.data;
+      setProjects(siteProjects);
+      setSelectedProjectId((prev) => {
+        if (prev !== null && siteProjects.some((p) => p.id === prev)) {
+          return prev;
+        }
+        const active = siteProjects.find((p) => p.status === "in_progress");
+        return active?.id ?? siteProjects[0]?.id ?? null;
+      });
+    } catch (err: any) {
+      if (isNotFoundError(err)) return;
+      toast.error("Erreur lors du chargement des projets", {
+        description: err?.message,
+      });
+    } finally {
+      setProjectsLoading(false);
+    }
+  };
+
   const fetchTasks = async () => {
     if (!isValidId(siteId)) return;
     setTasksLoading(true);
     try {
-      const response = await getAllTasks();
-      // Filter to only tasks belonging to this site (no pagination on backend)
-      setTasks(response.data.filter((t) => t.constructionSiteId === siteId));
+      const response = await getTasksBySite(siteId);
+      setTasks(response.data);
     } catch (err: any) {
       toast.error("Erreur lors du chargement des tâches", {
         description: err?.message,
       });
     } finally {
       setTasksLoading(false);
+    }
+  };
+
+  const selectedProject = useMemo(
+    () => projects.find((p) => p.id === selectedProjectId) ?? null,
+    [projects, selectedProjectId],
+  );
+
+  const selectedProjectTasks = useMemo(
+    () =>
+      selectedProjectId === null
+        ? []
+        : tasks.filter((t) => t.projectId === selectedProjectId),
+    [tasks, selectedProjectId],
+  );
+
+  const handleToggleProjectStatus = async (project: Project) => {
+    const nextStatus =
+      project.status === "completed" ? "in_progress" : "completed";
+    try {
+      const response = await updateProject(project.id, { status: nextStatus });
+      setProjects((prev) =>
+        prev.map((p) => (p.id === project.id ? response.data : p)),
+      );
+      toast(
+        nextStatus === "completed"
+          ? "Projet marqué comme terminé"
+          : "Projet rouvert",
+      );
+    } catch (err: any) {
+      toast.error("Erreur lors de la mise à jour du statut du projet", {
+        description: err?.message,
+      });
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    if (!deleteProjectTarget) return;
+    const targetId = deleteProjectTarget.id;
+    try {
+      await deleteProject(targetId);
+      setProjects((prev) => prev.filter((p) => p.id !== targetId));
+      setTasks((prev) => prev.filter((t) => t.projectId !== targetId));
+      setSelectedProjectId((prev) => (prev === targetId ? null : prev));
+      toast("Projet supprimé");
+      setDeleteProjectTarget(null);
+      await fetchProjects();
+    } catch (err: any) {
+      toast.error("Erreur lors de la suppression du projet", {
+        description: err?.message,
+      });
+      setDeleteProjectTarget(null);
     }
   };
 
@@ -404,6 +527,12 @@ export function ConstructionSiteHistory() {
 
   // ── Effects ──────────────────────────────────────
   useEffect(() => {
+    if (!isValidId(siteId)) return;
+    fetchProjects();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [siteId]);
+
+  useEffect(() => {
     switch (activeTab) {
       case "sorties":
         fetchExports(exportsPage);
@@ -414,7 +543,11 @@ export function ConstructionSiteHistory() {
       case "retours":
         fetchReturns(returnsPage);
         break;
+      case "projects":
+        fetchProjects();
+        break;
       case "tasks":
+        fetchProjects();
         fetchTasks();
         break;
       case "calendar":
@@ -560,6 +693,18 @@ export function ConstructionSiteHistory() {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            {site && site.status === "completed" && (
+              <Button
+                variant="default"
+                className="h-10 gap-2 shadow-sm"
+                onClick={() =>
+                  navigate(`/construction-site/${siteId}/add-action`)
+                }
+              >
+                <CalendarPlus className="h-4 w-4" />
+                Ajouter une action
+              </Button>
+            )}
             {canUpdateSite && site && site.status !== "completed" && (
               <Button
                 variant="default"
@@ -576,8 +721,14 @@ export function ConstructionSiteHistory() {
             <Button
               variant="outline"
               className="h-10 gap-2 border-border shadow-sm"
+              onClick={handleExportHistory}
+              disabled={isExportingHistory || !isValidId(siteId)}
             >
-              <ArrowDown className="h-4 w-4" />
+              {isExportingHistory ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <ArrowDown className="h-4 w-4" />
+              )}
               Exporter historique
             </Button>
           </div>
@@ -586,7 +737,7 @@ export function ConstructionSiteHistory() {
 
       {/* ── Stat Cards ──────────────────────────────────── */}
       <div className="mb-6 rounded-2xl border border-border bg-card p-4 shadow-sm">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-border/70 bg-background p-4 shadow-sm">
             <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
               <Truck className="h-3.5 w-3.5" />
@@ -597,6 +748,18 @@ export function ConstructionSiteHistory() {
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               Sorties enregistrées pour ce chantier
+            </p>
+          </div>
+          <div className="rounded-xl border border-border/70 bg-background p-4 shadow-sm">
+            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <FolderKanban className="h-3.5 w-3.5" />
+              Projets
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
+              {projects.length}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Projets associés à ce chantier
             </p>
           </div>
           <div className="rounded-xl border border-border/70 bg-background p-4 shadow-sm">
@@ -651,7 +814,7 @@ export function ConstructionSiteHistory() {
         <TabsList
           className={cn(
             "grid h-auto w-full gap-1 rounded-xl bg-muted/70 p-1",
-            canViewTask ? "grid-cols-5" : "grid-cols-4",
+            canViewTask ? "grid-cols-6" : "grid-cols-5",
           )}
         >
           <TabsTrigger value="sorties" className={tabTriggerClass}>
@@ -662,6 +825,9 @@ export function ConstructionSiteHistory() {
           </TabsTrigger>
           <TabsTrigger value="retours" className={tabTriggerClass}>
             <AlertCircle className="h-4 w-4" /> Retours
+          </TabsTrigger>
+          <TabsTrigger value="projects" className={tabTriggerClass}>
+            <FolderKanban className="h-4 w-4" /> Projets
           </TabsTrigger>
           {canViewTask && (
             <TabsTrigger value="tasks" className={tabTriggerClass}>
@@ -1111,36 +1277,178 @@ export function ConstructionSiteHistory() {
           )}
         </TabsContent>
 
-        {/* Tasks Tab */}
-        <TabsContent value="tasks" className="mt-6 space-y-4">
-          <TasksTable
-            tasks={tasks}
-            loading={tasksLoading}
-            canUpdateTask={canUpdateTask && site?.status !== "completed"}
-            canUpdateTaskStatus={
-              canUpdateTaskStatus && site?.status !== "completed"
-            }
-            canDeleteTask={canDeleteTask && site?.status !== "completed"}
-            canCreateTask={canCreateTask && site?.status !== "completed"}
-            statusUpdatingIds={statusUpdatingIds}
-            onUpdateStatus={handleUpdateTaskStatus}
-            onEdit={(task) => {
-              if (site?.status === "completed") return;
-              setEditTask(task);
-            }}
-            onDelete={setDeleteTaskId}
-            onCreate={() => {
-              if (site?.status === "completed") return;
-              setCreateTaskOpen(true);
+        {/* Projects Tab */}
+        <TabsContent value="projects" className="mt-6 space-y-4">
+          <SiteProjectsTab
+            projects={projects}
+            loading={projectsLoading}
+            canCreate={canCreateProject && site?.status !== "completed"}
+            canUpdate={canUpdateProject && site?.status !== "completed"}
+            canDelete={canDeleteProject && site?.status !== "completed"}
+            onCreate={() => setCreateProjectOpen(true)}
+            onEdit={(project) => setEditProject(project)}
+            onDelete={(project) => setDeleteProjectTarget(project)}
+            onToggleStatus={handleToggleProjectStatus}
+            onOpenTasks={(project) => {
+              setSelectedProjectId(project.id);
+              setActiveTab("tasks");
             }}
           />
 
-          <CreateTaskModal
-            open={createTaskOpen && site?.status !== "completed"}
-            onOpenChange={setCreateTaskOpen}
+          <ProjectFormModal
+            open={createProjectOpen}
+            onOpenChange={setCreateProjectOpen}
             constructionSiteId={siteId}
-            onSuccess={fetchTasks}
+            onSuccess={fetchProjects}
           />
+
+          <ProjectFormModal
+            open={editProject !== null}
+            onOpenChange={(open) => {
+              if (!open) setEditProject(null);
+            }}
+            constructionSiteId={siteId}
+            project={editProject}
+            onSuccess={fetchProjects}
+          />
+
+          <ConfirmDeleteModal
+            open={deleteProjectTarget !== null}
+            onOpenChange={(open) => {
+              if (!open) setDeleteProjectTarget(null);
+            }}
+            onConfirm={handleDeleteProject}
+            title="Supprimer le projet"
+            description={
+              deleteProjectTarget
+                ? `Êtes-vous sûr de vouloir supprimer le projet "${deleteProjectTarget.name}" ? Toutes ses tâches seront également supprimées. Cette action est irréversible.`
+                : "Êtes-vous sûr de vouloir supprimer ce projet ?"
+            }
+          />
+        </TabsContent>
+
+        {/* Tasks Tab */}
+        <TabsContent value="tasks" className="mt-6 space-y-4">
+          {projectsLoading && projects.length === 0 ? (
+            <div className="flex items-center justify-center gap-3 rounded-xl border border-border bg-card py-10 text-sm text-muted-foreground">
+              <Loader2 className="h-5 w-5 animate-spin" />
+              Chargement des projets...
+            </div>
+          ) : projects.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card py-14 text-center shadow-sm">
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <FolderKanban className="h-6 w-6" />
+              </div>
+              <p className="text-sm font-medium text-foreground">
+                Aucun projet sur ce chantier
+              </p>
+              <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+                Les tâches sont rattachées à des projets. Créez d'abord un
+                projet pour pouvoir ajouter des tâches.
+              </p>
+              <Button
+                size="sm"
+                onClick={() => setActiveTab("projects")}
+                className="mt-4 h-8 gap-1.5"
+              >
+                <FolderKanban className="h-3.5 w-3.5" />
+                Gérer les projets
+              </Button>
+            </div>
+          ) : (
+            <>
+              <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
+                <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Projet
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {projects.map((project) => {
+                    const isSelected = project.id === selectedProjectId;
+                    return (
+                      <button
+                        key={project.id}
+                        type="button"
+                        onClick={() => setSelectedProjectId(project.id)}
+                        className={cn(
+                          "inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
+                          isSelected
+                            ? "border-primary bg-primary/10 text-primary"
+                            : "border-border bg-background text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                        )}
+                      >
+                        <FolderKanban className="h-3.5 w-3.5" />
+                        {project.name}
+                        <ProjectStatusBadge
+                          status={project.status}
+                          className="ml-1 px-1.5 py-0 text-[10px]"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {selectedProject?.status === "completed" && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+                  Le projet « {selectedProject.name} » est terminé : aucune
+                  nouvelle tâche ne peut y être ajoutée.
+                </div>
+              )}
+
+              <TasksTable
+                tasks={selectedProjectTasks}
+                loading={tasksLoading}
+                canUpdateTask={canUpdateTask && site?.status !== "completed"}
+                canUpdateTaskStatus={
+                  canUpdateTaskStatus && site?.status !== "completed"
+                }
+                canDeleteTask={canDeleteTask && site?.status !== "completed"}
+                canCreateTask={
+                  canCreateTask &&
+                  site?.status !== "completed" &&
+                  projects.some((p) => p.status !== "completed")
+                }
+                statusUpdatingIds={statusUpdatingIds}
+                onUpdateStatus={handleUpdateTaskStatus}
+                onEdit={(task) => {
+                  if (site?.status === "completed") return;
+                  setEditTask(task);
+                }}
+                onDelete={setDeleteTaskId}
+                onCreate={() => {
+                  if (
+                    site?.status === "completed" ||
+                    !projects.some((p) => p.status !== "completed")
+                  )
+                    return;
+                  setCreateTaskOpen(true);
+                }}
+              />
+            </>
+          )}
+
+          {projects.length > 0 && (
+            <CreateTaskModal
+              open={
+                createTaskOpen &&
+                site?.status !== "completed" &&
+                projects.some((p) => p.status !== "completed")
+              }
+              onOpenChange={setCreateTaskOpen}
+              constructionSiteId={siteId}
+              defaultProjectId={
+                selectedProject && selectedProject.status !== "completed"
+                  ? selectedProject.id
+                  : null
+              }
+              onSuccess={(task) => {
+                if (task && task.projectId !== selectedProjectId) {
+                  setSelectedProjectId(task.projectId);
+                }
+                fetchTasks();
+              }}
+            />
+          )}
 
           <EditTaskNameModal
             open={editTask !== null && site?.status !== "completed"}

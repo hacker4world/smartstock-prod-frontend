@@ -99,6 +99,7 @@ export function SiteInformationsTab({
     lat: null,
     long: null,
     status: "not_started",
+    completedAt: null,
     managers: [],
     createdAt: "",
     updatedAt: "",

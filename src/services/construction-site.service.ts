@@ -46,6 +46,18 @@ export function exportConstructionSitesToExcel() {
 }
 
 /**
+ * GET /construction-sites/:id/export/excel
+ * Download the full history of a single construction site (information,
+ * managers, exports, requests and returns) as an Excel file.
+ */
+export function exportConstructionSiteHistoryToExcel(siteId: number) {
+  return apiClient.get<Blob>(`/construction-sites/${siteId}/export/excel`, {
+    responseType: "blob",
+    timeout: 60000,
+  });
+}
+
+/**
  * Get a paginated, filtered list of construction sites.
  * POST /construction-sites/list
  */
@@ -154,6 +166,32 @@ export const getSiteRequests = (
  */
 export async function getAllTasks(): Promise<SuccessResponse<Task[]>> {
   const response = await apiClient.get<SuccessResponse<Task[]>>("/tasks");
+  return response.data;
+}
+
+/**
+ * Get all tasks belonging to a project.
+ * GET /tasks/project/:projectId
+ */
+export async function getTasksByProject(
+  projectId: number,
+): Promise<SuccessResponse<Task[]>> {
+  const response = await apiClient.get<SuccessResponse<Task[]>>(
+    `/tasks/project/${projectId}`,
+  );
+  return response.data;
+}
+
+/**
+ * Get all tasks belonging to any project of a construction site.
+ * GET /tasks/site/:siteId
+ */
+export async function getTasksBySite(
+  siteId: number,
+): Promise<SuccessResponse<Task[]>> {
+  const response = await apiClient.get<SuccessResponse<Task[]>>(
+    `/tasks/site/${siteId}`,
+  );
   return response.data;
 }
 

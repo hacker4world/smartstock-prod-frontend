@@ -13,6 +13,13 @@ export const createTaskSchema = z
       .refine((value) => value >= todayISO(), {
         message: "La date limite ne peut pas être dans le passé",
       }),
+    projectId: z
+      .number({
+        required_error: "Le projet est requis",
+        invalid_type_error: "Le projet est requis",
+      })
+      .int("Le projet est requis")
+      .positive("Le projet est requis"),
   })
   .refine((data) => !data.startDate || data.startDate <= data.deadline, {
     message: "La date limite doit être postérieure ou égale à la date de début",
