@@ -68,6 +68,12 @@ export const notificationTypeConfig: Record<
     color: "text-amber-600 dark:text-amber-400",
     bg: "bg-amber-500/10",
   },
+  [NotificationType.NEW_TASK]: {
+    label: "Nouvelle tâche",
+    icon: ClipboardList,
+    color: "text-blue-600 dark:text-blue-400",
+    bg: "bg-blue-500/10",
+  },
   [NotificationType.TASK_COMPLETED]: {
     label: "Tâche terminée",
     icon: CheckCircle2,

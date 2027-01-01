@@ -6,6 +6,7 @@ export enum NotificationType {
   NEW_RETURN = "new-return",
   STOCK_ALERT = "stock-alert",
   EVENT_REMINDER = "event-reminder",
+  NEW_TASK = "new-task",
   TASK_COMPLETED = "task-completed",
   IMPORT_CONFIRMED = "import-confirmed",
   EXPORT_CONFIRMED = "export-confirmed",

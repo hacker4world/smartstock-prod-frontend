@@ -4,6 +4,7 @@ import {
   disconnectNotificationSocket,
 } from "@/services/notification-socket.service";
 import { useNotificationStore } from "@/store/notificationStore";
+import { useMobileNotificationStore } from "@/store/mobileNotificationStore";
 import { create } from "zustand";
 
 export interface AuthState {
@@ -38,6 +39,7 @@ export const useAuthStore = create<AuthState>()((set) => ({
   clearAuth: () => {
     disconnectNotificationSocket();
     useNotificationStore.getState().reset();
+    useMobileNotificationStore.getState().reset();
     set({ account: null, token: null, role: null, permissions: null });
   },
 }));

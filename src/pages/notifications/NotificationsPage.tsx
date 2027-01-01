@@ -14,6 +14,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Smartphone,
   Tag,
   Trash2,
   X,
@@ -33,16 +34,27 @@ import { formatNotificationDate } from "@/lib/notificationDate";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/authStore";
 import { useNotificationStore } from "@/store/notificationStore";
+import { useMobileNotificationStore } from "@/store/mobileNotificationStore";
+import { PermissionName } from "@/models/permissions.enum";
 
 type TypeFilter = "all" | NotificationType;
+type NotificationTab = "general" | "mobile";
 
 export function NotificationsPage() {
   const accountId = useAuthStore((state) => state.account?.id ?? null);
-  const allNotifications = useNotificationStore(
+  const permissions = useAuthStore((state) => state.permissions);
+  const canAccessMobile =
+    permissions?.some(
+      (permission) => permission.name === PermissionName.ACCESS_MOBILE_APP,
+    ) ?? false;
+
+  const generalNotifications = useNotificationStore(
     (state) => state.allNotifications,
   );
-  const isLoadingAll = useNotificationStore((state) => state.isLoadingAll);
-  const allError = useNotificationStore((state) => state.allError);
+  const generalIsLoadingAll = useNotificationStore(
+    (state) => state.isLoadingAll,
+  );
+  const generalAllError = useNotificationStore((state) => state.allError);
   const hydrateAllForAccount = useNotificationStore(
     (state) => state.hydrateAllForAccount,
   );
@@ -53,6 +65,37 @@ export function NotificationsPage() {
   const markAllAsSeen = useNotificationStore((state) => state.markAllAsSeen);
   const clearAll = useNotificationStore((state) => state.clearAll);
 
+  const mobileNotifications = useMobileNotificationStore(
+    (state) => state.allMobileNotifications,
+  );
+  const mobileIsLoadingAll = useMobileNotificationStore(
+    (state) => state.isLoading,
+  );
+  const mobileAllError = useMobileNotificationStore((state) => state.error);
+  const hydrateMobileAllForAccount = useMobileNotificationStore(
+    (state) => state.hydrateAllForAccount,
+  );
+  const refreshMobileAllForAccount = useMobileNotificationStore(
+    (state) => state.refreshAllForAccount,
+  );
+  const markMobileOneAsSeen = useMobileNotificationStore(
+    (state) => state.markOneAsSeen,
+  );
+  const markMobileAllAsSeen = useMobileNotificationStore(
+    (state) => state.markAllAsSeen,
+  );
+  const clearMobileAll = useMobileNotificationStore((state) => state.clearAll);
+
+  const [activeTab, setActiveTab] = useState<NotificationTab>("general");
+  const isMobileTab = activeTab === "mobile" && canAccessMobile;
+  const allNotifications = isMobileTab
+    ? mobileNotifications
+    : generalNotifications;
+  const isLoadingAll = isMobileTab
+    ? mobileIsLoadingAll
+    : generalIsLoadingAll;
+  const allError = isMobileTab ? mobileAllError : generalAllError;
+
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -62,10 +105,27 @@ export function NotificationsPage() {
   const [clearError, setClearError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (accountId != null) {
+    if (accountId == null) return;
+    if (isMobileTab) {
+      if (canAccessMobile) {
+        void hydrateMobileAllForAccount(accountId);
+      }
+    } else {
       void hydrateAllForAccount(accountId);
     }
-  }, [accountId, hydrateAllForAccount]);
+  }, [
+    accountId,
+    isMobileTab,
+    canAccessMobile,
+    hydrateAllForAccount,
+    hydrateMobileAllForAccount,
+  ]);
+
+  useEffect(() => {
+    if (!canAccessMobile && activeTab === "mobile") {
+      setActiveTab("general");
+    }
+  }, [canAccessMobile, activeTab]);
 
   const unseenCount = useMemo(
     () => allNotifications.filter((notification) => !notification.isSeen).length,
@@ -137,7 +197,10 @@ export function NotificationsPage() {
   };
 
   const handleRefresh = () => {
-    if (accountId != null) {
+    if (accountId == null) return;
+    if (isMobileTab) {
+      void refreshMobileAllForAccount(accountId);
+    } else {
       void refreshAllForAccount(accountId);
     }
   };
@@ -146,9 +209,16 @@ export function NotificationsPage() {
     if (isMarkingAll || unseenCount === 0) return;
     setIsMarkingAll(true);
     try {
-      await markAllAsSeen();
-      if (useNotificationStore.getState().notifications.length === 0) {
-        toast.success("Toutes les notifications sont marquées comme lues.");
+      if (isMobileTab) {
+        await markMobileAllAsSeen();
+        toast.success(
+          "Toutes les notifications mobiles sont marquées comme lues.",
+        );
+      } else {
+        await markAllAsSeen();
+        if (useNotificationStore.getState().notifications.length === 0) {
+          toast.success("Toutes les notifications sont marquées comme lues.");
+        }
       }
     } finally {
       setIsMarkingAll(false);
@@ -156,14 +226,23 @@ export function NotificationsPage() {
   };
 
   const handleMarkOneAsSeen = (id: number) => {
-    void markOneAsSeen(id);
+    if (isMobileTab) {
+      void markMobileOneAsSeen(id);
+    } else {
+      void markOneAsSeen(id);
+    }
   };
 
   const handleConfirmClear = async () => {
     setClearError(null);
     try {
-      await clearAll();
-      toast.success("Toutes les notifications ont été supprimées.");
+      if (isMobileTab) {
+        await clearMobileAll();
+        toast.success("Toutes les notifications mobiles ont été supprimées.");
+      } else {
+        await clearAll();
+        toast.success("Toutes les notifications ont été supprimées.");
+      }
       return true;
     } catch {
       setClearError(
@@ -274,6 +353,46 @@ export function NotificationsPage() {
           </Button>
         </div>
       </div>
+
+      {/* ── Notification scope tabs ─────────────────────── */}
+      {canAccessMobile && (
+        <div
+          role="tablist"
+          aria-label="Type de notifications"
+          className="mb-6 inline-flex rounded-xl border border-border bg-card p-1 shadow-sm"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!isMobileTab}
+            onClick={() => setActiveTab("general")}
+            className={cn(
+              "inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors",
+              !isMobileTab
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            <Bell className="h-4 w-4" />
+            Générales
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isMobileTab}
+            onClick={() => setActiveTab("mobile")}
+            className={cn(
+              "inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors",
+              isMobileTab
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            <Smartphone className="h-4 w-4" />
+            Notifications mobile
+          </button>
+        </div>
+      )}
 
       {/* ── Search & filter toolbar ─────────────────────── */}
       <div className="mb-6 rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -694,8 +813,16 @@ export function NotificationsPage() {
           setShowClearModal(open);
         }}
         onConfirm={handleConfirmClear}
-        title="Effacer toutes les notifications"
-        description="Voulez-vous vraiment supprimer toutes vos notifications ? Cette action est irréversible."
+        title={
+          isMobileTab
+            ? "Effacer toutes les notifications mobiles"
+            : "Effacer toutes les notifications"
+        }
+        description={
+          isMobileTab
+            ? "Voulez-vous vraiment supprimer toutes vos notifications mobiles ? Cette action est irréversible."
+            : "Voulez-vous vraiment supprimer toutes vos notifications ? Cette action est irréversible."
+        }
         confirmLabel="Tout effacer"
         error={clearError}
       />

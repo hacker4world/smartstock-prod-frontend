@@ -20,6 +20,7 @@ import {
   ListChecks,
   KeyRound,
   Bell,
+  ClipboardCheck,
 } from "lucide-react";
 
 export interface PermissionGroup {
@@ -280,6 +281,18 @@ export const permissionGroups: PermissionGroup[] = [
     ],
   },
   {
+    entity: "Corrections d'inventaire",
+    icon: ClipboardCheck,
+    permissions: [
+      "ACCESS_INVENTORY_CORRECTIONS_PAGE",
+      "VIEW_INVENTORY_CORRECTION",
+      "CREATE_INVENTORY_CORRECTION",
+      "UPDATE_INVENTORY_CORRECTION",
+      "COMPLETE_INVENTORY_CORRECTION",
+      "CANCEL_INVENTORY_CORRECTION",
+    ],
+  },
+  {
     entity: "Application mobile",
     icon: Smartphone,
     permissions: ["ACCESS_MOBILE_APP", "MANAGE_ALL_CONSTRUCTION_SITES"],
@@ -413,6 +426,13 @@ export const permissionLabels: Record<string, string> = {
   CREATE_TVA: "Créer",
   UPDATE_TVA: "Modifier",
   DELETE_TVA: "Supprimer",
+  // Inventory corrections
+  ACCESS_INVENTORY_CORRECTIONS_PAGE: "Accès à la page",
+  VIEW_INVENTORY_CORRECTION: "Voir",
+  CREATE_INVENTORY_CORRECTION: "Créer / démarrer",
+  UPDATE_INVENTORY_CORRECTION: "Saisir le stock compté",
+  COMPLETE_INVENTORY_CORRECTION: "Finaliser",
+  CANCEL_INVENTORY_CORRECTION: "Annuler",
   // Mobile app
   ACCESS_MOBILE_APP: "Accéder à l'application mobile",
   MANAGE_ALL_CONSTRUCTION_SITES: "Gérer tous les chantiers",

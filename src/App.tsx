@@ -8,6 +8,9 @@ import { VerifiedAccounts } from "./pages/accounts/VerifiedAccounts";
 import { PendingAccounts } from "./pages/accounts/PendingAccounts";
 import { Products } from "./pages/Articles";
 import { CreateProductPage } from "./pages/CreateProductPage";
+import { InventoryCorrections } from "./pages/inventory-corrections/InventoryCorrections";
+import { InventoryCorrectionDetails } from "./pages/inventory-corrections/InventoryCorrectionDetails";
+import { AnalyticsOverview } from "./pages/analytics/AnalyticsOverview";
 import { Suppliers } from "./pages/Suppliers";
 import { Manufacturers } from "./pages/Manufacturers";
 import { Warehouses } from "./pages/config/Warehouses";
@@ -96,6 +99,16 @@ const App = () => (
               element={
                 <AuthGuard>
                   <HomeRedirect />
+                </AuthGuard>
+              }
+            />
+
+            {/* ── Analytics overview (all authenticated users) ── */}
+            <Route
+              path="/analytics"
+              element={
+                <AuthGuard>
+                  <AnalyticsOverview />
                 </AuthGuard>
               }
             />
@@ -388,6 +401,28 @@ const App = () => (
               element={
                 <AuthGuard permission={PermissionName.VIEW_PRODUCT}>
                   <ProductDetails />
+                </AuthGuard>
+              }
+            />
+
+            {/* ── Inventory corrections ── */}
+            <Route
+              path="/inventory-corrections"
+              element={
+                <AuthGuard
+                  permission={PermissionName.ACCESS_INVENTORY_CORRECTIONS_PAGE}
+                >
+                  <InventoryCorrections />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/inventory-corrections/:id"
+              element={
+                <AuthGuard
+                  permission={PermissionName.VIEW_INVENTORY_CORRECTION}
+                >
+                  <InventoryCorrectionDetails />
                 </AuthGuard>
               }
             />

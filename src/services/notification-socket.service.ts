@@ -12,6 +12,7 @@ import {
   NotificationToast,
 } from "@/components/notifications/NotificationToast";
 import { useNotificationStore } from "@/store/notificationStore";
+import { useMobileNotificationStore } from "@/store/mobileNotificationStore";
 import {
   registerNotificationTitleListeners,
   resetNotificationTitle,
@@ -70,6 +71,26 @@ export function connectNotificationSocket(
     if (!notification || typeof notification !== "object") return;
 
     const added = useNotificationStore
+      .getState()
+      .receiveNotification(accountId, notification);
+    if (!added) return;
+
+    showPendingNotificationInTitle();
+
+    toast.custom(
+      (toastId) =>
+        createElement(NotificationToast, { notification, toastId }),
+      {
+        duration: NOTIFICATION_TOAST_DURATION,
+        className: "!border-0 !bg-transparent !p-0 !shadow-none",
+      },
+    );
+  });
+
+  currentSocket.on("mobile-notification", (notification: InboxNotification) => {
+    if (!notification || typeof notification !== "object") return;
+
+    const added = useMobileNotificationStore
       .getState()
       .receiveNotification(accountId, notification);
     if (!added) return;

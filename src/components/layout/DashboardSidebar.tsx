@@ -17,6 +17,7 @@ import {
   HardHat,
   KeyRound,
   Layers,
+  LayoutDashboard,
   ListChecks,
   ListRestart,
   Lock,
@@ -85,10 +86,24 @@ const NAV_SECTIONS: { id: NavSectionId; label: string }[] = [
 // ── Navigation configuration ──
 const navigationItems: NavItem[] = [
   {
+    title: "Vue d’ensemble",
+    url: "/analytics",
+    icon: LayoutDashboard,
+    permission: null,
+    section: "operations",
+  },
+  {
     title: "Produits",
     url: "/products",
     icon: Box,
     permission: PermissionName.ACCESS_PRODUCTS_PAGE,
+    section: "operations",
+  },
+  {
+    title: "Corrections d'inventaire",
+    url: "/inventory-corrections",
+    icon: ClipboardCheck,
+    permission: PermissionName.ACCESS_INVENTORY_CORRECTIONS_PAGE,
     section: "operations",
   },
   {

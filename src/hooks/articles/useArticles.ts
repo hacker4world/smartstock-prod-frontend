@@ -6,6 +6,7 @@ import {
   saveExcelResponse,
 } from "@/lib/excel-download";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { isAxiosError } from "axios";
 
@@ -25,6 +26,7 @@ function extractDeleteErrorMessage(err: unknown): string {
 }
 
 export function useArticles() {
+  const [searchParams] = useSearchParams();
   const [selectedArticle, setSelectedArticle] = useState<ArticleModel>();
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -84,8 +86,19 @@ export function useArticles() {
 
   // Always load page 1 fresh from the API on mount, and drop the page cache
   // (plus all listing state) as soon as the page is left.
+  // A `?stockType=limited|out_of_stock` query param (used by the overview deep
+  // links) is applied before the first fetch so the list is filtered directly.
   useEffect(() => {
-    fetchArticles(true);
+    const requestedStockType = searchParams.get("stockType");
+    if (
+      requestedStockType === "limited" ||
+      requestedStockType === "out_of_stock"
+    ) {
+      setStockTypeFilter(requestedStockType);
+      void applyFilters().catch(() => {});
+    } else {
+      fetchArticles(true);
+    }
     return () => {
       reset();
     };

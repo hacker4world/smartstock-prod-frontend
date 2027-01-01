@@ -8,8 +8,18 @@ import { PermissionName } from "@/models/permissions.enum";
  * The former dashboard page has been removed, so authenticated users are sent
  * to the first page they are allowed to access instead of a blank root URL.
  */
-const destinations: { path: string; permission: PermissionName }[] = [
+const destinations: {
+  path: string;
+  permission: PermissionName | null;
+}[] = [
+  // The overview is available to every authenticated user, so it is the
+  // default landing page. The remaining entries stay as a sensible fallback.
+  { path: "/analytics", permission: null },
   { path: "/products", permission: PermissionName.ACCESS_PRODUCTS_PAGE },
+  {
+    path: "/inventory-corrections",
+    permission: PermissionName.ACCESS_INVENTORY_CORRECTIONS_PAGE,
+  },
   { path: "/imports/pending", permission: PermissionName.ACCESS_IMPORTS_PAGE },
   { path: "/exports/pending", permission: PermissionName.ACCESS_EXPORTS_PAGE },
   {
@@ -74,8 +84,8 @@ export function HomeRedirect() {
   const permissions = useAuthStore((state) => state.permissions);
   const permissionSet = new Set(permissions?.map((p) => p.name) ?? []);
 
-  const destination = destinations.find((item) =>
-    permissionSet.has(item.permission),
+  const destination = destinations.find(
+    (item) => item.permission === null || permissionSet.has(item.permission),
   );
 
   return <Navigate to={destination?.path ?? "/ai-assistant"} replace />;

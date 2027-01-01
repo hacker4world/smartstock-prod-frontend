@@ -117,9 +117,9 @@ const toAxiosError = (message: string) => ({
   response: { data: { message } },
 });
 
-const renderPage = () =>
+const renderPage = (initialEntry = "/products") =>
   render(
-    <MemoryRouter initialEntries={["/products"]}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route path="/products" element={<Products />} />
         <Route
@@ -184,6 +184,22 @@ describe("Products page", () => {
     expect(screen.getByText("Produits épuisés").parentElement).toHaveTextContent(
       "1",
     );
+  });
+
+  it("applies the stockType deep link filter before the first fetch", async () => {
+    renderPage("/products?stockType=out_of_stock");
+
+    expect(await screen.findByText("Ciment")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mocks.getFiltered).toHaveBeenCalledWith({
+        page: 1,
+        pageSize: 20,
+        filters: { stockType: "out_of_stock" },
+      }),
+    );
+    expect(screen.getByText("Rupture de stock")).toBeInTheDocument();
+    expect(screen.getByText(/Liste filtrée/)).toBeInTheDocument();
+    expect(mocks.getFiltered).toHaveBeenCalledTimes(1);
   });
 
   it("renders without crashing when filter state is partially defined", async () => {

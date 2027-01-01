@@ -267,7 +267,20 @@ export function ConstructionSiteHistory() {
     PermissionName.DELETE_CONSTRUCTION_SITE,
   );
 
-  const [activeTab, setActiveTab] = useState<TabValue>("sorties");
+  const [activeTab, setActiveTab] = useState<TabValue>(() => {
+    const requestedTab = searchParams.get("tab");
+    const validTabs: TabValue[] = [
+      "sorties",
+      "demandes",
+      "retours",
+      "projects",
+      "tasks",
+      "calendar",
+    ];
+    return validTabs.includes(requestedTab as TabValue)
+      ? (requestedTab as TabValue)
+      : "sorties";
+  });
 
   // ── Table states ─────────────────────────────────
   const [exports, setExports] = useState<any[]>([]);
@@ -292,7 +305,12 @@ export function ConstructionSiteHistory() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(false);
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(
-    null,
+    () => {
+      const requestedProjectId = Number(searchParams.get("projectId"));
+      return Number.isInteger(requestedProjectId) && requestedProjectId > 0
+        ? requestedProjectId
+        : null;
+    },
   );
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
   const [editProject, setEditProject] = useState<Project | null>(null);

@@ -38,7 +38,7 @@ import { fetchGlobalCalendarMonth } from "@/services/calendar.service";
 import type { CalendarMonthData } from "@/models/calendar.model";
 import { toast } from "sonner";
 import { createCustomEvent } from "@/services/event.service";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 // --- Types ---
 type EventType = "import" | "export" | "request" | "retour" | "event";
@@ -280,7 +280,15 @@ function NewEventModal({ open, onOpenChange, onSuccess }: NewEventModalProps) {
 
 // --- Main Calendar Page ---
 export const Calendar = () => {
-  const [currentDate, setCurrentDate] = useState(new Date());
+  const [searchParams] = useSearchParams();
+  const [currentDate, setCurrentDate] = useState(() => {
+    const dateParam = searchParams.get("date");
+    if (dateParam) {
+      const parsed = parseISO(dateParam);
+      if (!Number.isNaN(parsed.getTime())) return parsed;
+    }
+    return new Date();
+  });
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
